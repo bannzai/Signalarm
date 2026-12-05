@@ -1,3 +1,6 @@
+# build-and-test は macOS の runner を 5 分以上使うため PR の push では動かさない (ubuntu の functions は PR で動かす)。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^firebase/|^scripts/(site|api-proxy)/
 name: ci
 
 concurrency:
@@ -19,7 +22,7 @@ jobs:
   # public repo のため macOS runner は無料 (private では使わない方針の例外)
   build-and-test:
     runs-on: macos-26
-    if: ${{ !contains(github.event.pull_request.title, '[Skip CI]') }}
+    if: ${{ github.event_name != 'pull_request' && !contains(github.event.pull_request.title, '[Skip CI]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

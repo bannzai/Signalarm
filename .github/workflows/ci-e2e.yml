@@ -1,15 +1,15 @@
 # managed-by: setup-ci (bannzai/castle)
+# snapshot-ui-tests は macOS の runner を 5 分以上使うため PR の push では動かさない。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる
+# dispatch-before-merge: paths=^\.github/workflows/ci-e2e\.yml$
 name: ci-e2e
 
 on:
   schedule:
     # 日本時間の朝に結果を確認できる時刻とし、毎時 0 分の混雑を避ける。
     - cron: '23 20 * * *'
+  # workflow 自体の導入・変更は、マージの前にこの起動で実行を確かめる。
   workflow_dispatch:
-  # workflow 自体の導入・変更はマージ前に実行確認する。
-  pull_request:
-    paths:
-      - '.github/workflows/ci-e2e.yml'
 
 permissions:
   contents: read
