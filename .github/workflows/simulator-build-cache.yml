@@ -1,0 +1,46 @@
+# simulator-session.yml の検証用アプリのビルドが復元する、ビルドの中間成果物のキャッシュを作る。
+# ブランチの run は同じブランチとデフォルトブランチのキャッシュしか読めないため、main への push で保存する。
+# 参照: https://github.com/bannzai/simtunnel の PROJECT.md「アプリのビルドキャッシュ」
+name: simulator-build-cache
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Alarmify*/**" # アプリ本体・Widget・通知の Extension・xcodeproj
+      - "Makefile"
+      - "scripts/prepare_license_list_plugin.sh"
+      - ".github/workflows/simulator-build-cache.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: simulator-build-cache
+  cancel-in-progress: true
+
+jobs:
+  build-cache:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ビルドキャッシュを復元
+        id: restore
+        uses: bannzai/simtunnel/actions/build-cache-restore@e2bcf5492bde278d0def4c5fe317802b74e7ba1d # main 2026-12-09
+        with:
+          path: tmp/DerivedData
+          key-prefix: alarmify-dd-Debug
+      - name: ライセンス生成プラグインを準備
+        run: bash scripts/prepare_license_list_plugin.sh
+      - name: 検証用アプリをビルド
+        run: make build-ios
+      - name: ビルドキャッシュを保存
+        uses: bannzai/simtunnel/actions/build-cache-save@e2bcf5492bde278d0def4c5fe317802b74e7ba1d # main 2026-12-09
+        with:
+          path: tmp/DerivedData
+          key: ${{ steps.restore.outputs.key }}
+          cache-hit: ${{ steps.restore.outputs.cache-hit }}
