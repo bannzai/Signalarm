@@ -50,11 +50,52 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
     let delivery: Delivery?
     /// 端末側の反映結果。返さない古いバックエンドからの応答では空
     let deviceReports: [DeviceReport]
+    /// 発火時刻が登録したトークンの鳴らさない時間帯に入るため、サーバーが受け付けたが端末では鳴らさない登録か。
+    /// 届けていた登録を時間帯の中へ移した時は、サーバーが取り消しを送る (その結果は `delivery` と `deviceReports` に出る)。
+    /// `status` は `scheduled` のまま返る。返さない古いバックエンドからの応答では false
+    let suppressedByQuietHours: Bool
+    /// この id の登録をサーバーが端末へ送ったことがあり、取り消しが届くまで端末に残り得るか。
+    /// 抑止した登録で true なら、サーバーは取り消しを送る (送る前に止まった時も、送り直すまで残り得る)。返さない古いバックエンドからの応答では false
+    let deliveredToDevices: Bool
 
     /// この端末 (`deviceID`) からの反映結果
     func deviceReport(deviceID: String) -> DeviceReport? {
         deviceReports.first { $0.deviceID == deviceID }
     }
+
+    /// 鳴らさない時間帯で抑止した登録の、端末 `deviceID` での状態。抑止していない登録では nil。
+    /// 届けていた登録を時間帯の中へ移した時はサーバーが取り消しを送るため、取り消しが反映されたと言えない間は `skipped` にしない
+    func quietHoursSuppression(deviceID: String) -> QuietHoursSuppression? {
+        guard suppressedByQuietHours else {
+            return nil
+        }
+        let report = deviceReport(deviceID: deviceID)
+        if let report, report.action == .cancel, report.result == .failed {
+            return .cancelFailed(error: report.error)
+        }
+        // この端末の取り消しの反映は、配送結果 (全端末の合計) より確かなので先に見る
+        if let report, report.action == .cancel, report.result == .applied {
+            return .skipped
+        }
+        if let delivery, delivery.failureCount > 0 {
+            return .cancelPushMayNotHaveReached
+        }
+        // 端末へ送ったことのある抑止は、配送の記録が消えていても (取り消しを送る前に止まった等)、
+        // この端末の取り消しの反映の報告が来るまで残っている可能性がある。送ったことの無い抑止は鳴らない
+        return deliveredToDevices ? .waitingForCancel : .skipped
+    }
+}
+
+/// 鳴らさない時間帯で抑止した登録の、ある端末での状態。ホームの履歴の文言を選ぶのに使う
+enum QuietHoursSuppression: Equatable {
+    /// 端末へ届けていないか、取り消しが反映された。鳴らない
+    case skipped
+    /// その端末で取り消しに失敗した。前の登録が残っていて鳴り得る。`error` は端末が報告した失敗の説明
+    case cancelFailed(error: String?)
+    /// 取り消しの push の配送に失敗した端末がある (配送結果は全端末の合計のため、その端末に届いたとは言えない)
+    case cancelPushMayNotHaveReached
+    /// その端末は前の登録を反映したままで、取り消しの反映を待っている
+    case waitingForCancel
 }
 
 extension AlarmHistoryEntry {
@@ -67,9 +108,11 @@ extension AlarmHistoryEntry {
         case tokenID = "token_id"
         case delivery
         case deviceReports = "device_reports"
+        case suppressedByQuietHours = "suppressed_by_quiet_hours"
+        case deliveredToDevices = "delivered_to_devices"
     }
 
-    /// `delivery` と `device_reports` はアプリ側で先に必須にするとバックエンドのデプロイ順に縛られるため、無い応答も受け付ける
+    /// `delivery`・`device_reports`・`suppressed_by_quiet_hours` はアプリ側で先に必須にするとバックエンドのデプロイ順に縛られるため、無い応答も受け付ける
     /// (無い時に値をでっち上げるのではなく「不明」として扱う。extension に置くのは memberwise init を残すため)
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -81,5 +124,9 @@ extension AlarmHistoryEntry {
         tokenID = try container.decode(String.self, forKey: .tokenID)
         delivery = try container.decodeIfPresent(Delivery.self, forKey: .delivery)
         deviceReports = try container.decodeIfPresent([DeviceReport].self, forKey: .deviceReports) ?? []
+        // 時間帯の機能より前のバックエンドは抑止をしないため、無い時は false (届けた登録) と同じ
+        suppressedByQuietHours = try container.decodeIfPresent(Bool.self, forKey: .suppressedByQuietHours) ?? false
+        // 時間帯の機能より前のバックエンドは抑止をしないため、送ったことがあるかは判定に使われない
+        deliveredToDevices = try container.decodeIfPresent(Bool.self, forKey: .deliveredToDevices) ?? false
     }
 }

@@ -16,8 +16,12 @@ export function parsePushDeliveryMode(value: string | undefined): PushDeliveryMo
 
 export type AlarmAction = "schedule" | "cancel";
 
-export function alarmActionOf(status: AlarmStatus): AlarmAction {
-  return status === "canceled" ? "cancel" : "schedule";
+/**
+ * アラームの状態から端末へ送る指示を決める。
+ * 鳴らさない時間帯で抑止した登録は端末に残してはいけないため、取り消しと同じく cancel にする
+ */
+export function alarmActionOf(status: AlarmStatus, suppressedByQuietHours: boolean): AlarmAction {
+  return status === "canceled" || suppressedByQuietHours ? "cancel" : "schedule";
 }
 
 export interface AlarmPushInput {

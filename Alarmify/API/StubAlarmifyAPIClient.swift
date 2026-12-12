@@ -35,7 +35,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         }
         issuedCount += 1
         let suffix = String(format: "%04x", issuedCount)
-        let token = APIToken(id: "stub-\(suffix)", name: "default", prefix: "alm_\(suffix)", createdAt: .now, lastUsedAt: nil)
+        let token = APIToken(id: "stub-\(suffix)", name: "default", prefix: "alm_\(suffix)", createdAt: .now, lastUsedAt: nil, quietHours: nil)
         tokens.append(token)
         return IssuedAPIToken(token: token, secret: "alm_\(suffix)_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))")
     }
@@ -44,7 +44,25 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         tokens.removeAll { $0.id == id }
     }
 
-    /// ホームの履歴の表示を確認するための見本。外部サービスからの登録 1 件と取り消し 1 件を返す
+    /// メモリ上のトークンの時間帯を差し替え、更新後のトークンを返す。無いトークンは本物と同じ 404 を投げる
+    func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
+        guard let index = tokens.firstIndex(where: { $0.id == tokenID }) else {
+            // 本物のバックエンド (appApi の PATCH /v1/api-tokens/{tokenId}) と同じ応答
+            throw AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API トークンが見つかりません")
+        }
+        let current = tokens[index]
+        tokens[index] = APIToken(
+            id: current.id,
+            name: current.name,
+            prefix: current.prefix,
+            createdAt: current.createdAt,
+            lastUsedAt: current.lastUsedAt,
+            quietHours: quietHours
+        )
+        return tokens[index]
+    }
+
+    /// ホームの履歴の表示を確認するための見本。外部サービスからの登録 1 件・鳴らさない時間帯で抑止した登録 1 件・取り消し 1 件を返す
     /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)
     func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] {
         let entries = [
@@ -58,7 +76,21 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
                 deviceReports: [
                     AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: .now.addingTimeInterval(-55)),
-                ]
+                ],
+                suppressedByQuietHours: false,
+                deliveredToDevices: true
+            ),
+            AlarmHistoryEntry(
+                id: "c4d5e6f7-0a1b-4c2d-8e3f-405162738495",
+                status: .scheduled,
+                title: "Claude rate limit reset",
+                fireAt: .now.addingTimeInterval(5 * 60 * 60),
+                createdAt: .now.addingTimeInterval(-10 * 60),
+                tokenID: "stub-0001",
+                delivery: AlarmHistoryEntry.Delivery(successCount: 0, failureCount: 0),
+                deviceReports: [],
+                suppressedByQuietHours: true,
+                deliveredToDevices: false
             ),
             AlarmHistoryEntry(
                 id: "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a",
@@ -68,7 +100,9 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 createdAt: .now.addingTimeInterval(-3 * 60 * 60),
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
-                deviceReports: []
+                deviceReports: [],
+                suppressedByQuietHours: false,
+                deliveredToDevices: true
             ),
         ]
         return Array(entries.prefix(limit))
