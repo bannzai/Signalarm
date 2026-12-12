@@ -36,9 +36,11 @@ import {
   mergeAnonymousAccountRequestSchema,
   registerDeviceRequestSchema,
   reportDeviceResultRequestSchema,
+  updateAPITokenRequestSchema,
   userSchema,
   type ContactInquiry,
   type DeviceReport,
+  type QuietHours,
 } from "../schema/index.js";
 
 /**
@@ -116,6 +118,23 @@ function nextCursor(snapshot: QuerySnapshot<DocumentData>, limit: number): strin
   return encodeCursor({ createdAt: last.get("createdAt") as Timestamp, id: last.id });
 }
 
+/** API トークン 1 件の応答 (GET /v1/api-tokens の要素と PATCH /v1/api-tokens/{tokenId} の応答)。平文とハッシュは含めない */
+function apiTokenItem(tokenID: string, data: DocumentData): Record<string, unknown> {
+  const quietHours = (data.quietHours as QuietHours | null | undefined) ?? null;
+  return {
+    id: tokenID,
+    name: data.name,
+    prefix: data.prefix,
+    created_at: (data.createdAt as Timestamp).toDate().toISOString(),
+    last_used_at: (data.lastUsedAt as Timestamp | null | undefined)?.toDate().toISOString() ?? null,
+    quiet_hours: quietHours && {
+      start_minute: quietHours.startMinute,
+      end_minute: quietHours.endMinute,
+      time_zone: quietHours.timeZone,
+    },
+  };
+}
+
 function alarmHistoryItem(doc: QueryDocumentSnapshot<DocumentData>): Record<string, unknown> {
   const delivery = doc.get("delivery") as { successCount: number; failureCount: number };
   const deviceReports = (doc.get("deviceReports") as Record<string, DeviceReport> | undefined) ?? {};
@@ -127,6 +146,8 @@ function alarmHistoryItem(doc: QueryDocumentSnapshot<DocumentData>): Record<stri
     created_at: (doc.get("createdAt") as Timestamp).toDate().toISOString(),
     updated_at: (doc.get("updatedAt") as Timestamp).toDate().toISOString(),
     token_id: doc.get("tokenId"),
+    suppressed_by_quiet_hours: doc.get("suppressedByQuietHours") === true,
+    delivered_to_devices: doc.get("deliveredToDevices") === true,
     delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
     // device_id の昇順に並べる (順序を安定させ、iOS 側の差分表示を予測可能にする)
     device_reports: Object.entries(deviceReports)
@@ -394,15 +415,35 @@ export function createAppApi(deps: Deps): Express {
       page,
     );
     res.status(200).json({
-      api_tokens: snapshot.docs.map((doc) => ({
-        id: doc.id,
-        name: doc.get("name"),
-        prefix: doc.get("prefix"),
-        created_at: (doc.get("createdAt") as Timestamp).toDate().toISOString(),
-        last_used_at: (doc.get("lastUsedAt") as Timestamp | null | undefined)?.toDate().toISOString() ?? null,
-      })),
+      api_tokens: snapshot.docs.map((doc) => apiTokenItem(doc.id, doc.data())),
       next_cursor: nextCursor(snapshot, page.limit),
     });
+  });
+
+  // トークンの設定 (鳴らさない時間帯) を変える。同じ内容の再送は同じ結果になる (冪等)。失効済みのトークンは 404
+  app.patch("/v1/api-tokens/:tokenId", async (req, res) => {
+    const parsed = updateAPITokenRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw badRequestFromZod(parsed.error);
+    }
+    const uid = currentUid(res);
+    const ref = userRef(deps.firestore, uid)
+      .collection(collections.apiTokens)
+      .doc(req.params.tokenId);
+    res.status(200).json(
+      apiTokenItem(
+        ref.id,
+        await deps.firestore.runTransaction(async (transaction) => {
+          await rejectIfAccountDeleted(transaction, deps, uid);
+          const snapshot = await transaction.get(ref);
+          if (!snapshot.exists || snapshot.get("revokedAt") !== null) {
+            throw new ApiError(404, "not_found", "API トークンが見つかりません");
+          }
+          transaction.update(ref, { quietHours: parsed.data.quiet_hours });
+          return { ...snapshot.data(), quietHours: parsed.data.quiet_hours };
+        }),
+      ),
+    );
   });
 
   // 失効させる。既に失効済みでも 204 を返す (冪等)

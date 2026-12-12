@@ -49,6 +49,46 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.issued)
     }
 
+    /// 時間帯の保存は一覧の該当トークンだけを置き換え、nil で外せる。
+    /// 存在しないトークンはエラーを投げ、一覧の画面のエラー (`errorMessage`) には残さない
+    @MainActor
+    func testUpdateQuietHoursReplacesTheTokenInTheList() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
+        await model.issue()
+        let tokenID = try XCTUnwrap(model.tokens.first?.id)
+        let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
+
+        try await model.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
+        XCTAssertEqual(model.tokens.first?.quietHours, quietHours)
+
+        try await model.updateQuietHours(tokenID: tokenID, quietHours: nil)
+        XCTAssertNil(model.tokens.first?.quietHours)
+
+        do {
+            try await model.updateQuietHours(tokenID: "missing", quietHours: quietHours)
+            XCTFail("存在しないトークンの保存は失敗するはず")
+        } catch AlarmifyAPIError.server(let statusCode, _, _) {
+            XCTAssertEqual(statusCode, 404)
+        }
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNil(model.tokens.first?.quietHours)
+    }
+
+    /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない。
+    /// 端末のタイムゾーンに夏時間があっても、その日に存在しない時刻 (2:30 等) がずれない
+    func testQuietHoursClockRoundTripsMinutes() {
+        for minute in [0, 2 * 60 + 30, 7 * 60, 12 * 60 + 30, 23 * 60 + 59] {
+            XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: minute)), minute)
+        }
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        // 2027-03-14 は America/New_York で 2:00〜2:59 が存在しない日。端末のカレンダーでその日に 2:30 を置くと 3:30 にずれる
+        let shifted = newYork.date(bySettingHour: 2, minute: 30, second: 0, of: newYork.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: 12))!)!
+        XCTAssertNotEqual(newYork.component(.hour, from: shifted) * 60 + newYork.component(.minute, from: shifted), 2 * 60 + 30)
+        // GMT の固定日の上で変換するため、ずれない
+        XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: 2 * 60 + 30)), 2 * 60 + 30)
+    }
+
     /// 発行直後の平文は、読み直した一覧に無くなった時 (アカウントの切り替えで削除された等) に表示から消える
     @MainActor
     func testLoadDropsIssuedTokenMissingFromTheAccount() async throws {

@@ -38,8 +38,8 @@ final class HomeNextAlarmTests: XCTestCase {
     /// 履歴の tokenID に対応する prefix を返し、一覧に無い (失効済み) id は nil
     func testTokenPrefixLookup() {
         let tokens = [
-            APIToken(id: "tok-1", name: "default", prefix: "alm_9f2c", createdAt: now, lastUsedAt: nil),
-            APIToken(id: "tok-2", name: "default", prefix: "alm_c31a", createdAt: now, lastUsedAt: nil),
+            APIToken(id: "tok-1", name: "default", prefix: "alm_9f2c", createdAt: now, lastUsedAt: nil, quietHours: nil),
+            APIToken(id: "tok-2", name: "default", prefix: "alm_c31a", createdAt: now, lastUsedAt: nil, quietHours: nil),
         ]
         XCTAssertEqual(tokens.prefix(tokenID: "tok-2"), "alm_c31a")
         XCTAssertNil(tokens.prefix(tokenID: "tok-revoked"))

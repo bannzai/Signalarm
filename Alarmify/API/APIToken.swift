@@ -12,6 +12,8 @@ struct APIToken: Identifiable, Equatable, Sendable, Decodable {
     let createdAt: Date
     /// 外部サービスから最後に使われた日時。一度も使われていなければ nil
     let lastUsedAt: Date?
+    /// このトークンからのアラームを鳴らさない時間帯。設定していなければ nil (いつでも鳴らす)
+    let quietHours: QuietHours?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -19,6 +21,26 @@ struct APIToken: Identifiable, Equatable, Sendable, Decodable {
         case prefix
         case createdAt = "created_at"
         case lastUsedAt = "last_used_at"
+        case quietHours = "quiet_hours"
+    }
+}
+
+/// API トークンごとの「アラームを鳴らさない時間帯」(サーバーの `apiTokens` の `quietHours`)。
+/// 発火時刻を `timeZoneIdentifier` の壁時計で見て [`startMinute`, `endMinute`) に入るアラームは、
+/// サーバーが受け付けても端末へ届けない (Issue #224)
+struct QuietHours: Equatable, Sendable, Decodable {
+    /// 時間帯の始まり (0 時からの経過分。この分を含む)
+    let startMinute: Int
+    /// 時間帯の終わり (0 時からの経過分。この分を含まない)。`startMinute` より小さい時は日付をまたぐ
+    let endMinute: Int
+    /// 時間帯を判定するタイムゾーンの IANA 名 (例: `Asia/Tokyo`)
+    let timeZoneIdentifier: String
+
+    /// `quiet_hours` の JSON のキー
+    private enum CodingKeys: String, CodingKey {
+        case startMinute = "start_minute"
+        case endMinute = "end_minute"
+        case timeZoneIdentifier = "time_zone"
     }
 }
 
@@ -46,13 +68,14 @@ struct IssuedAPIToken: Equatable, Sendable, Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        // 発行直後は一度も使われていないため lastUsedAt は nil (応答にも含まれない)
+        // 発行直後は一度も使われておらず時間帯も未設定のため、lastUsedAt と quietHours は nil (応答にも含まれない)
         token = APIToken(
             id: try container.decode(String.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
             prefix: try container.decode(String.self, forKey: .prefix),
             createdAt: try container.decode(Date.self, forKey: .createdAt),
-            lastUsedAt: nil
+            lastUsedAt: nil,
+            quietHours: nil
         )
         secret = try container.decode(String.self, forKey: .secret)
     }

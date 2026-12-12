@@ -81,6 +81,15 @@ final class APITokenModel {
         }
     }
 
+    /// トークンの鳴らさない時間帯を保存する。nil で外す。成功したら一覧の該当トークンを応答で置き換える。
+    /// 失敗はこの画面の `errorMessage` に残さず投げる (時間帯の画面が自分のエラーとして出し、一覧の画面へ持ち越さないため)
+    func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws {
+        loading = true
+        defer { loading = false }
+        let updated = try await session.client.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
+        tokens = tokens.map { $0.id == updated.id ? updated : $0 }
+    }
+
     /// 発行直後の平文表示を閉じる
     func dismissIssued() {
         issued = nil

@@ -144,6 +144,57 @@ final class AlarmifyAPIClientTests: XCTestCase {
         XCTAssertFalse(AlarmifyAPIError.notSignedIn.rejectsAnonymousAccountMerge)
     }
 
+    /// 一覧のトークンは鳴らさない時間帯つきで届く。null と省略はどちらも未設定
+    func testAPITokensDecodeQuietHours() async throws {
+        StubURLProtocol.handler = { _ in
+            (200, Data("""
+            {"api_tokens":[
+              {"id":"tok_1","name":"ci","prefix":"alm_1","created_at":"2026-09-02T10:00:00.000Z","last_used_at":null,"quiet_hours":{"start_minute":1380,"end_minute":420,"time_zone":"Asia/Tokyo"}},
+              {"id":"tok_2","name":"cron","prefix":"alm_2","created_at":"2026-09-02T10:00:00.000Z","last_used_at":null,"quiet_hours":null},
+              {"id":"tok_3","name":"old","prefix":"alm_3","created_at":"2026-09-02T10:00:00.000Z","last_used_at":null}
+            ],"next_cursor":null}
+            """.utf8))
+        }
+
+        let tokens = try await makeClient().apiTokens()
+
+        XCTAssertEqual(tokens[0].quietHours, QuietHours(startMinute: 1380, endMinute: 420, timeZoneIdentifier: "Asia/Tokyo"))
+        XCTAssertNil(tokens[1].quietHours)
+        XCTAssertNil(tokens[2].quietHours)
+    }
+
+    /// 時間帯の保存は PATCH でトークン id のパスへ送り、応答の更新後のトークンを返す
+    func testUpdateQuietHoursSendsThePatchBody() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "PATCH")
+            XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok_1")
+            let body = (try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request))) as? [String: [String: Any]]
+            XCTAssertEqual(body?["quiet_hours"]?["start_minute"] as? Int, 1380)
+            XCTAssertEqual(body?["quiet_hours"]?["end_minute"] as? Int, 420)
+            XCTAssertEqual(body?["quiet_hours"]?["time_zone"] as? String, "Asia/Tokyo")
+            return (200, Data(#"{"id":"tok_1","name":"ci","prefix":"alm_1","created_at":"2026-09-02T10:00:00.000Z","last_used_at":null,"quiet_hours":{"start_minute":1380,"end_minute":420,"time_zone":"Asia/Tokyo"}}"#.utf8))
+        }
+
+        let quietHours = QuietHours(startMinute: 1380, endMinute: 420, timeZoneIdentifier: "Asia/Tokyo")
+        let updated = try await makeClient().updateQuietHours(tokenID: "tok_1", quietHours: quietHours)
+
+        XCTAssertEqual(updated.id, "tok_1")
+        XCTAssertEqual(updated.quietHours, quietHours)
+    }
+
+    /// 時間帯を外す時は quiet_hours に null を送る (キーを省くとサーバーが 400 を返す)
+    func testClearingQuietHoursSendsNull() async throws {
+        StubURLProtocol.handler = { request in
+            let body = try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: Any]
+            XCTAssertNotNil(body?["quiet_hours"])
+            XCTAssertTrue(body?["quiet_hours"] is NSNull)
+            return (200, Data(#"{"id":"tok_1","name":"ci","prefix":"alm_1","created_at":"2026-09-02T10:00:00.000Z","last_used_at":null,"quiet_hours":null}"#.utf8))
+        }
+
+        let updated = try await makeClient().updateQuietHours(tokenID: "tok_1", quietHours: nil)
+        XCTAssertNil(updated.quietHours)
+    }
+
     func testRevokeUsesTheTokenIdInThePath() async throws {
         StubURLProtocol.handler = { request in
             XCTAssertEqual(request.httpMethod, "DELETE")
@@ -273,7 +324,8 @@ final class AlarmifyAPIClientTests: XCTestCase {
             let body = """
             {"alarms":[
               {"id":"3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e","status":"scheduled","title":"Deploy finished","fire_at":"2026-09-03T07:00:00.000Z","created_at":"2026-09-02T10:00:00.000Z","updated_at":"2026-09-02T10:00:00.000Z","token_id":"tok_1","delivery":{"success_count":1,"failure_count":0},"device_reports":[{"device_id":"device-1","action":"schedule","result":"failed","error":"maximumLimitReached","occurred_at":"2026-09-02T10:00:05Z"}]},
-              {"id":"7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a","status":"canceled","title":null,"fire_at":"2026-09-03T08:00:00.000Z","created_at":"2026-09-02T11:00:00.000Z","token_id":"tok_1"}
+              {"id":"7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a","status":"canceled","title":null,"fire_at":"2026-09-03T08:00:00.000Z","created_at":"2026-09-02T11:00:00.000Z","token_id":"tok_1"},
+              {"id":"c4d5e6f7-0a1b-4c2d-8e3f-405162738495","status":"scheduled","title":null,"fire_at":"2026-09-03T18:00:00.000Z","created_at":"2026-09-02T12:00:00.000Z","token_id":"tok_1","suppressed_by_quiet_hours":true,"delivered_to_devices":true,"delivery":{"success_count":0,"failure_count":0},"device_reports":[]}
             ],"next_cursor":null}
             """
             return (200, Data(body.utf8))
@@ -281,7 +333,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
 
         let history = try await makeClient().alarmHistory(limit: 20)
 
-        XCTAssertEqual(history.map(\.id), ["3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e", "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a"])
+        XCTAssertEqual(history.map(\.id), ["3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e", "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a", "c4d5e6f7-0a1b-4c2d-8e3f-405162738495"])
         XCTAssertEqual(history[0].status, .scheduled)
         XCTAssertEqual(history[0].title, "Deploy finished")
         XCTAssertEqual(history[0].fireAt, Date(timeIntervalSince1970: 1_788_418_800))
@@ -295,6 +347,13 @@ final class AlarmifyAPIClientTests: XCTestCase {
         XCTAssertNil(history[1].title)
         XCTAssertNil(history[1].delivery)
         XCTAssertEqual(history[1].deviceReports, [])
+        // suppressed_by_quiet_hours を返さない応答は、届けた登録と同じ扱い
+        XCTAssertFalse(history[0].suppressedByQuietHours)
+        XCTAssertFalse(history[1].suppressedByQuietHours)
+        XCTAssertTrue(history[2].suppressedByQuietHours)
+        XCTAssertTrue(history[2].deliveredToDevices)
+        XCTAssertFalse(history[0].deliveredToDevices)
+        XCTAssertEqual(history[2].status, .scheduled)
     }
 
     /// 端末側の反映結果は、この端末の device_id・秒精度の occurred_at・登録した発火時刻 (fire_at) を付けてアラーム id のパスへ送る
@@ -431,6 +490,91 @@ final class AlarmifyAPIClientTests: XCTestCase {
         XCTAssertFalse(ContactUsView.isValidEmailAddress(emailAddress: "user@example"))
         XCTAssertFalse(ContactUsView.isValidEmailAddress(emailAddress: "user @example.com"))
         XCTAssertFalse(ContactUsView.isValidEmailAddress(emailAddress: "user@@example.com"))
+    }
+}
+
+/// 鳴らさない時間帯で抑止した履歴の、端末ごとの状態 (`AlarmHistoryEntry.quietHoursSuppression`) の判定
+final class QuietHoursSuppressionTests: XCTestCase {
+    /// 判定する端末 (この iPhone の役) の device_id
+    private let deviceID = "device-a"
+
+    /// 抑止の有無・送ったことがあるか・配送結果・端末の報告だけを変えた履歴 1 件を作る
+    private func entry(suppressed: Bool, delivered: Bool, delivery: AlarmHistoryEntry.Delivery?, reports: [AlarmHistoryEntry.DeviceReport]) -> AlarmHistoryEntry {
+        AlarmHistoryEntry(
+            id: "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e",
+            status: .scheduled,
+            title: nil,
+            fireAt: .now.addingTimeInterval(60 * 60),
+            createdAt: .now,
+            tokenID: "tok_1",
+            delivery: delivery,
+            deviceReports: reports,
+            suppressedByQuietHours: suppressed,
+            deliveredToDevices: delivered
+        )
+    }
+
+    /// 端末 `deviceID` の反映結果を 1 件作る
+    private func report(deviceID: String, action: AlarmRequest.Action, result: AlarmApplyReport.Result, error: String? = nil) -> AlarmHistoryEntry.DeviceReport {
+        AlarmHistoryEntry.DeviceReport(deviceID: deviceID, action: action, result: result, error: error, occurredAt: .now)
+    }
+
+    func testNotSuppressedIsNil() {
+        XCTAssertNil(entry(suppressed: false, delivered: true, delivery: nil, reports: []).quietHoursSuppression(deviceID: deviceID))
+    }
+
+    /// 端末へ送ったことの無い抑止と、この端末で取り消しが反映された抑止はスキップ
+    func testSkippedWhenNeverDeliveredOrCancelApplied() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: false, delivery: .init(successCount: 0, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+    }
+
+    /// この端末で取り消しに失敗した時は、配送の失敗より先にその説明を出す
+    func testCancelFailedOnThisDevice() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 0, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .failed, error: "not found")])
+                .quietHoursSuppression(deviceID: deviceID),
+            .cancelFailed(error: "not found")
+        )
+    }
+
+    /// 取り消しの push の配送に失敗した端末がある時は、スキップと言い切らない。
+    /// ただしこの端末が取り消しを反映済みなら、別の端末の配送の失敗に関わらずスキップ
+    func testCancelPushMayNotHaveReached() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 1), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .cancelPushMayNotHaveReached
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+    }
+
+    /// 端末へ送ったことのある抑止は、この端末の取り消しの反映の報告が来るまで反映待ち。
+    /// 取り消しを送る前に止まって配送の記録が 0/0 の時も同じ。別の端末の報告では決めない
+    func testWaitingForCancelUntilThisDeviceReports() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 0, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivered: true, delivery: .init(successCount: 2, failureCount: 0), reports: [report(deviceID: "device-b", action: .cancel, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .waitingForCancel
+        )
     }
 }
 

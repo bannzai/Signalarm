@@ -181,6 +181,22 @@ struct APITokenView: View {
                 .disabled(model.loading)
                 .accessibilityIdentifier("api_token_revoke_\(token.id)")
             }
+            NavigationLink {
+                QuietHoursView(model: model, token: token)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.zzz")
+                        .foregroundStyle(Color.paperTertiary)
+                    QuietHoursSummary(quietHours: token.quietHours)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.paper)
+                    Spacer(minLength: 8)
+                    RowChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
             CurlExampleWithFireTime(
                 curl: { curlExample(secret: secret, token: token, fireDate: $0) },
                 copyIdentifier: "api_token_curl_copy_\(token.id)"
@@ -249,6 +265,203 @@ struct CurlExampleFireTimeNote: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("curl_example_fire_time")
+    }
+}
+
+/// トークンカードに出す、鳴らさない時間帯の 1 行の説明
+struct QuietHoursSummary: View {
+    /// 表示するトークンの時間帯。nil は未設定 (いつでも鳴らす)
+    let quietHours: QuietHours?
+
+    var body: some View {
+        if let quietHours {
+            // ja: %1$@〜%2$@ は鳴らさない (%3$@)
+            Text("Quiet \(QuietHoursClock.date(minute: quietHours.startMinute), format: QuietHoursClock.format)–\(QuietHoursClock.date(minute: quietHours.endMinute), format: QuietHoursClock.format) (\(quietHours.timeZoneIdentifier))")
+        } else {
+            // ja: いつでも鳴らす
+            Text("Rings any time")
+        }
+    }
+}
+
+/// 時間帯の端 (0 時からの経過分) と、DatePicker が扱う時刻との変換。
+/// 分は時間帯のタイムゾーンの壁時計の値で、端末のタイムゾーンとは関係が無い。
+/// 端末のカレンダーで「今日」の時刻にすると、夏時間の切り替え日に存在しない時刻 (2:30 等) が別の時刻にずれるため、
+/// 夏時間の無い GMT の固定日の上で変換し、DatePicker と表示も同じ GMT で扱う
+enum QuietHoursClock {
+    /// 変換と表示に使うタイムゾーン。夏時間が無く、どの分も 1 つの時刻に対応する
+    static let timeZone = TimeZone(secondsFromGMT: 0)!
+
+    /// 変換に使うカレンダー (グレゴリオ暦・GMT)
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }()
+
+    /// 時と分だけを表示する書式。GMT の固定日の時刻を、そのまま壁時計の値として出す
+    static let format = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
+
+    /// 基準日 (1970-01-01 の 0 時 GMT) から `minute` 分後の時刻。表示と DatePicker の値に使う
+    static func date(minute: Int) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(minute * 60))
+    }
+
+    /// `date` の GMT の時と分を 0 時からの経過分にする
+    static func minute(date: Date) -> Int {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+}
+
+/// トークン 1 件の鳴らさない時間帯を編集する画面。
+/// 発火時刻がこの時間帯に入る要求は、サーバーが受け付けても iPhone で鳴らさない (Issue #224)
+struct QuietHoursView: View {
+    /// 保存に使う API トークン画面の状態
+    let model: APITokenModel
+    /// 編集するトークン
+    let token: APIToken
+
+    /// 保存できたら API トークン画面へ戻るのに使う
+    @Environment(\.dismiss) private var dismiss
+    /// 時間帯を設けるか。オフで保存すると時間帯を外す
+    @State private var enabled: Bool
+    /// 時間帯の始まり (時と分だけを使う)
+    @State private var start: Date
+    /// 時間帯の終わり (時と分だけを使う)
+    @State private var end: Date
+    /// 判定に使うタイムゾーンの IANA 名
+    @State private var timeZoneIdentifier: String
+    /// この画面の保存に失敗した時の説明。一覧の画面の `model.errorMessage` とは分けて持つ
+    @State private var saveErrorMessage: String?
+
+    /// 初めて設定する時の始まり。Issue #224 の「夜中には鳴らしたくない」に合わせて 23:00 にする
+    private static let defaultStartMinute = 23 * 60
+    /// 初めて設定する時の終わり。一般的な起床時刻の 07:00 にする
+    private static let defaultEndMinute = 7 * 60
+
+    init(model: APITokenModel, token: APIToken) {
+        self.model = model
+        self.token = token
+        _enabled = State(initialValue: token.quietHours != nil)
+        _start = State(initialValue: QuietHoursClock.date(minute: token.quietHours?.startMinute ?? Self.defaultStartMinute))
+        _end = State(initialValue: QuietHoursClock.date(minute: token.quietHours?.endMinute ?? Self.defaultEndMinute))
+        // 未設定のトークンは、この iPhone のタイムゾーンで判定するのが利用者の想定に近いため初期値にする
+        _timeZoneIdentifier = State(initialValue: token.quietHours?.timeZoneIdentifier ?? TimeZone.current.identifier)
+    }
+
+    /// 始まりと終わりが同じ時刻だと長さが決まらず、サーバーも受け付けない
+    private var isSameTime: Bool {
+        QuietHoursClock.minute(date: start) == QuietHoursClock.minute(date: end)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 0) {
+                    Toggle(isOn: $enabled) {
+                        // ja: 鳴らさない時間帯を設ける
+                        Text("Set quiet hours")
+                            .font(.body)
+                            .foregroundStyle(Color.paper)
+                    }
+                    .rowPadding()
+                    .accessibilityIdentifier("quiet_hours_toggle")
+                    if enabled {
+                        HairlineDivider()
+                        DatePicker(selection: $start, displayedComponents: .hourAndMinute) {
+                            // ja: 開始
+                            Text("Starts")
+                                .foregroundStyle(Color.paper)
+                        }
+                        .environment(\.timeZone, QuietHoursClock.timeZone)
+                        .rowPadding()
+                        .accessibilityIdentifier("quiet_hours_start")
+                        HairlineDivider()
+                        DatePicker(selection: $end, displayedComponents: .hourAndMinute) {
+                            // ja: 終了
+                            Text("Ends")
+                                .foregroundStyle(Color.paper)
+                        }
+                        .environment(\.timeZone, QuietHoursClock.timeZone)
+                        .rowPadding()
+                        .accessibilityIdentifier("quiet_hours_end")
+                        HairlineDivider()
+                        Picker(selection: $timeZoneIdentifier) {
+                            ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { identifier in
+                                Text(verbatim: identifier).tag(identifier)
+                            }
+                        } label: {
+                            // ja: タイムゾーン
+                            Text("Time zone")
+                                .foregroundStyle(Color.paper)
+                        }
+                        .pickerStyle(.navigationLink)
+                        .rowPadding()
+                        .accessibilityIdentifier("quiet_hours_time_zone")
+                    }
+                }
+                .card()
+                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                .padding(.top, 8)
+
+                // ja: アラームの時刻がこの時間帯に入るリクエストは受け付けますが、この iPhone では鳴らしません。履歴には「鳴らさない時間帯のためスキップ」と残ります。
+                Text("Requests whose alarm time falls in this window are accepted but won't ring on your iPhone. History shows them as skipped for quiet hours.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.paperTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                    .padding(.top, 12)
+
+                if enabled, isSameTime {
+                    // ja: 開始と終了に違う時刻を選んでください
+                    Text("Choose different start and end times")
+                        .font(.footnote)
+                        .foregroundStyle(Color.destructive)
+                        .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("quiet_hours_same_time")
+                }
+
+                Button {
+                    Task {
+                        do {
+                            try await model.updateQuietHours(
+                                tokenID: token.id,
+                                quietHours: enabled
+                                    ? QuietHours(startMinute: QuietHoursClock.minute(date: start), endMinute: QuietHoursClock.minute(date: end), timeZoneIdentifier: timeZoneIdentifier)
+                                    : nil
+                            )
+                            dismiss()
+                        } catch {
+                            saveErrorMessage = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    // ja: 保存
+                    Text("Save")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(model.loading || (enabled && isSameTime))
+                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                .padding(.top, 20)
+                .accessibilityIdentifier("quiet_hours_save")
+
+                if let saveErrorMessage {
+                    Text(saveErrorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(Color.destructive)
+                        .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                        .padding(.top, 16)
+                        .accessibilityIdentifier("quiet_hours_error")
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .screenBackground()
+        // ja: 鳴らさない時間帯
+        .navigationTitle(Text("Quiet hours"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

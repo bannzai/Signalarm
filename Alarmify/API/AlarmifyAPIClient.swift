@@ -11,6 +11,8 @@ protocol AlarmifyAPIClient: Sendable {
     func issueAPIToken() async throws -> IssuedAPIToken
     /// API トークンを失効させる
     func revokeAPIToken(id: String) async throws
+    /// API トークンの鳴らさない時間帯を設定する。nil で外す (いつでも鳴らす)。更新後のトークンを返す
+    func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken
     /// アラーム履歴を新しい順に取得する。返る件数の上限はサーバーがプランで決める (無料は直近数件、Pro は `limit` まで)
     func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry]
     /// この端末が AlarmRequest を AlarmKit へ反映した結果を報告する
@@ -90,6 +92,22 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
 
     func revokeAPIToken(id: String) async throws {
         _ = try await send(method: "DELETE", path: "/v1/api-tokens/\(Self.escaped(id))", body: nil)
+    }
+
+    /// 時間帯を外す時は null を送る (キーを省くとサーバーは 400 を返す)
+    func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
+        try decode(
+            APIToken.self,
+            from: try await send(
+                method: "PATCH",
+                path: "/v1/api-tokens/\(Self.escaped(tokenID))",
+                body: [
+                    "quiet_hours": quietHours.map {
+                        ["start_minute": $0.startMinute, "end_minute": $0.endMinute, "time_zone": $0.timeZoneIdentifier] as [String: Any]
+                    } ?? NSNull(),
+                ]
+            )
+        )
     }
 
     /// 履歴は最新の 1 ページだけを見せる (ホームの「直近の履歴」用)。cursor を辿る全件取得は行わない
