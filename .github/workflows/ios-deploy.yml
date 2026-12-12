@@ -51,7 +51,10 @@ permissions:
 
 jobs:
   build-and-upload:
-    runs-on: macos-26
+    # App Store Connect は 2027 年 4 月から iOS 27 SDK (Xcode 27 以降) でのビルドを必須にする (ITMS-90725)。
+    # Xcode 27 は macos-26 の image に無く、xcode-27 の label の image にだけ入っている
+    # (https://github.com/actions/runner-images/issues/15397 )
+    runs-on: xcode-27
     # 配布の資格情報 (P12 証明書 / provisioning profile / App Store Connect API key) は
     # この environment の environment secrets に置き、environment のデプロイブランチ制限で
     # デフォルトブランチからの起動だけに絞る。workflow_dispatch は --ref で任意の branch を指定できるため、
