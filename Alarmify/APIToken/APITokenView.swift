@@ -276,7 +276,7 @@ struct QuietHoursSummary: View {
     var body: some View {
         if let quietHours {
             // ja: %1$@〜%2$@ は鳴らさない (%3$@)
-            Text("Quiet \(QuietHoursClock.date(minute: quietHours.startMinute), format: .dateTime.hour().minute())–\(QuietHoursClock.date(minute: quietHours.endMinute), format: .dateTime.hour().minute()) (\(quietHours.timeZoneIdentifier))")
+            Text("Quiet \(QuietHoursClock.date(minute: quietHours.startMinute), format: QuietHoursClock.format)–\(QuietHoursClock.date(minute: quietHours.endMinute), format: QuietHoursClock.format) (\(quietHours.timeZoneIdentifier))")
         } else {
             // ja: いつでも鳴らす
             Text("Rings any time")
@@ -285,16 +285,31 @@ struct QuietHoursSummary: View {
 }
 
 /// 時間帯の端 (0 時からの経過分) と、DatePicker が扱う時刻との変換。
-/// 分は壁時計の値なので、変換には端末のカレンダー (DatePicker の表示と同じタイムゾーン) を使う
+/// 分は時間帯のタイムゾーンの壁時計の値で、端末のタイムゾーンとは関係が無い。
+/// 端末のカレンダーで「今日」の時刻にすると、夏時間の切り替え日に存在しない時刻 (2:30 等) が別の時刻にずれるため、
+/// 夏時間の無い GMT の固定日の上で変換し、DatePicker と表示も同じ GMT で扱う
 enum QuietHoursClock {
-    /// 今日の `minute` 分 (0 時から) の時刻。表示と DatePicker の初期値に使う
+    /// 変換と表示に使うタイムゾーン。夏時間が無く、どの分も 1 つの時刻に対応する
+    static let timeZone = TimeZone(secondsFromGMT: 0)!
+
+    /// 変換に使うカレンダー (グレゴリオ暦・GMT)
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }()
+
+    /// 時と分だけを表示する書式。GMT の固定日の時刻を、そのまま壁時計の値として出す
+    static let format = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
+
+    /// 基準日 (1970-01-01 の 0 時 GMT) から `minute` 分後の時刻。表示と DatePicker の値に使う
     static func date(minute: Int) -> Date {
-        Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: .now) ?? .now
+        Date(timeIntervalSince1970: TimeInterval(minute * 60))
     }
 
-    /// `date` の時と分を 0 時からの経過分にする
+    /// `date` の GMT の時と分を 0 時からの経過分にする
     static func minute(date: Date) -> Int {
-        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let components = calendar.dateComponents([.hour, .minute], from: date)
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)
     }
 }
@@ -359,6 +374,7 @@ struct QuietHoursView: View {
                             Text("Starts")
                                 .foregroundStyle(Color.paper)
                         }
+                        .environment(\.timeZone, QuietHoursClock.timeZone)
                         .rowPadding()
                         .accessibilityIdentifier("quiet_hours_start")
                         HairlineDivider()
@@ -367,6 +383,7 @@ struct QuietHoursView: View {
                             Text("Ends")
                                 .foregroundStyle(Color.paper)
                         }
+                        .environment(\.timeZone, QuietHoursClock.timeZone)
                         .rowPadding()
                         .accessibilityIdentifier("quiet_hours_end")
                         HairlineDivider()

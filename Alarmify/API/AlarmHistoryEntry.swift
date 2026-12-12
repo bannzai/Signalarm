@@ -54,6 +54,9 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
     /// 届けていた登録を時間帯の中へ移した時は、サーバーが取り消しを送る (その結果は `delivery` と `deviceReports` に出る)。
     /// `status` は `scheduled` のまま返る。返さない古いバックエンドからの応答では false
     let suppressedByQuietHours: Bool
+    /// この id の登録をサーバーが端末へ送ったことがあり、取り消しが届くまで端末に残り得るか。
+    /// 抑止した登録で true なら、サーバーは取り消しを送る (送る前に止まった時も、送り直すまで残り得る)。返さない古いバックエンドからの応答では false
+    let deliveredToDevices: Bool
 
     /// この端末 (`deviceID`) からの反映結果
     func deviceReport(deviceID: String) -> DeviceReport? {
@@ -77,15 +80,9 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
         if let delivery, delivery.failureCount > 0 {
             return .cancelPushMayNotHaveReached
         }
-        // 取り消しを送った (配送に成功した) 抑止は、この端末の反映の報告が来るまで残っている可能性がある。
-        // 送っていない (0/0) 抑止は端末へ届けたことが無いため鳴らない
-        if let delivery, delivery.successCount > 0 {
-            return .waitingForCancel
-        }
-        if let report, report.action == .schedule, report.result == .applied {
-            return .waitingForCancel
-        }
-        return .skipped
+        // 端末へ送ったことのある抑止は、配送の記録が消えていても (取り消しを送る前に止まった等)、
+        // この端末の取り消しの反映の報告が来るまで残っている可能性がある。送ったことの無い抑止は鳴らない
+        return deliveredToDevices ? .waitingForCancel : .skipped
     }
 }
 
@@ -112,6 +109,7 @@ extension AlarmHistoryEntry {
         case delivery
         case deviceReports = "device_reports"
         case suppressedByQuietHours = "suppressed_by_quiet_hours"
+        case deliveredToDevices = "delivered_to_devices"
     }
 
     /// `delivery`・`device_reports`・`suppressed_by_quiet_hours` はアプリ側で先に必須にするとバックエンドのデプロイ順に縛られるため、無い応答も受け付ける
@@ -128,5 +126,7 @@ extension AlarmHistoryEntry {
         deviceReports = try container.decodeIfPresent([DeviceReport].self, forKey: .deviceReports) ?? []
         // 時間帯の機能より前のバックエンドは抑止をしないため、無い時は false (届けた登録) と同じ
         suppressedByQuietHours = try container.decodeIfPresent(Bool.self, forKey: .suppressedByQuietHours) ?? false
+        // 時間帯の機能より前のバックエンドは抑止をしないため、送ったことがあるかは判定に使われない
+        deliveredToDevices = try container.decodeIfPresent(Bool.self, forKey: .deliveredToDevices) ?? false
     }
 }

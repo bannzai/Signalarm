@@ -74,11 +74,19 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.tokens.first?.quietHours)
     }
 
-    /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない
+    /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない。
+    /// 端末のタイムゾーンに夏時間があっても、その日に存在しない時刻 (2:30 等) がずれない
     func testQuietHoursClockRoundTripsMinutes() {
-        for minute in [0, 7 * 60, 23 * 60 + 59, 12 * 60 + 30] {
+        for minute in [0, 2 * 60 + 30, 7 * 60, 12 * 60 + 30, 23 * 60 + 59] {
             XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: minute)), minute)
         }
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        // 2027-03-14 は America/New_York で 2:00〜2:59 が存在しない日。端末のカレンダーでその日に 2:30 を置くと 3:30 にずれる
+        let shifted = newYork.date(bySettingHour: 2, minute: 30, second: 0, of: newYork.date(from: DateComponents(year: 2027, month: 3, day: 14, hour: 12))!)!
+        XCTAssertNotEqual(newYork.component(.hour, from: shifted) * 60 + newYork.component(.minute, from: shifted), 2 * 60 + 30)
+        // GMT の固定日の上で変換するため、ずれない
+        XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: 2 * 60 + 30)), 2 * 60 + 30)
     }
 
     /// 発行直後の平文は、読み直した一覧に無くなった時 (アカウントの切り替えで削除された等) に表示から消える

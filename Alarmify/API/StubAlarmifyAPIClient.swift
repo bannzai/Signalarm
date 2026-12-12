@@ -77,7 +77,8 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 deviceReports: [
                     AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: .now.addingTimeInterval(-55)),
                 ],
-                suppressedByQuietHours: false
+                suppressedByQuietHours: false,
+                deliveredToDevices: true
             ),
             AlarmHistoryEntry(
                 id: "c4d5e6f7-0a1b-4c2d-8e3f-405162738495",
@@ -88,7 +89,8 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 0, failureCount: 0),
                 deviceReports: [],
-                suppressedByQuietHours: true
+                suppressedByQuietHours: true,
+                deliveredToDevices: false
             ),
             AlarmHistoryEntry(
                 id: "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a",
@@ -99,7 +101,8 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
                 deviceReports: [],
-                suppressedByQuietHours: false
+                suppressedByQuietHours: false,
+                deliveredToDevices: true
             ),
         ]
         return Array(entries.prefix(limit))

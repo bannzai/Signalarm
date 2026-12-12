@@ -167,6 +167,8 @@ interface AlarmState {
   title: string | null;
   /** 鳴らさない時間帯のため端末へ届けない登録か (alarms の suppressedByQuietHours) */
   suppressedByQuietHours: boolean;
+  /** この id の登録を端末へ送ったことがあるか (alarms の deliveredToDevices)。抑止した登録に取り消しを送るかを決める */
+  deliveredToDevices: boolean;
 }
 
 /**
@@ -191,6 +193,7 @@ async function currentAlarmState(
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
+    deliveredToDevices: snapshot.get("deliveredToDevices") === true,
   };
 }
 
@@ -410,10 +413,12 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       fireAt,
       title,
       suppressedByQuietHours,
+      deliveredToDevices,
     });
+    // 抑止したか・送ったことがあるかは、読み直した同じ文書から決める (間に別の要求が書き換えた時に食い違わないため)。
     // 端末へ送ったことの無い抑止は、取り消す登録も無いため push しない (受け付けた結果だけを返す)。
     // 送ったことのある抑止は、同じ内容の再送でも取り消しを送り直す (前の取り消しの push が届いていない場合があるため)
-    if (state.suppressedByQuietHours && !deliveredToDevices) {
+    if (state.suppressedByQuietHours && !state.deliveredToDevices) {
       res
         .status(created ? 201 : 200)
         .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [] }));
@@ -459,6 +464,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
       title: (snapshot.get("title") as string | null) ?? null,
       suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
+      deliveredToDevices: snapshot.get("deliveredToDevices") === true,
     });
     // 取り消しは取り消し時点の配送先へ届ける。登録時の配送先は記録しておらず、
     // 登録から取り消しまでの間にプランが変わっていれば、変わった後のプランで決まる

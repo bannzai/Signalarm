@@ -147,6 +147,7 @@ function alarmHistoryItem(doc: QueryDocumentSnapshot<DocumentData>): Record<stri
     updated_at: (doc.get("updatedAt") as Timestamp).toDate().toISOString(),
     token_id: doc.get("tokenId"),
     suppressed_by_quiet_hours: doc.get("suppressedByQuietHours") === true,
+    delivered_to_devices: doc.get("deliveredToDevices") === true,
     delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
     // device_id の昇順に並べる (順序を安定させ、iOS 側の差分表示を予測可能にする)
     device_reports: Object.entries(deviceReports)

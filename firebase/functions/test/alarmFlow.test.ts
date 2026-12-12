@@ -2049,6 +2049,30 @@ describe("鳴らさない時間帯", () => {
     expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
   });
 
+  it("登録の書き込みの後に別の要求が端末へ送った記録を書いた時は、読み直した記録で取り消しを送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    const firestore = context.deps.firestore;
+    const originalRunTransaction = firestore.runTransaction.bind(firestore);
+    // この要求のトランザクション (送ったことの無い抑止として書く) の直後に、別の要求が
+    // 時間帯の外へ移して届け、また時間帯の中へ戻した状態 (送ったことのある抑止) を作る
+    firestore.runTransaction = async (...args) => {
+      const result = await originalRunTransaction(...args);
+      firestore.runTransaction = originalRunTransaction;
+      await userRef(firestore, context.uid)
+        .collection(collections.alarms)
+        .doc(ALARM_ID)
+        .update({ suppressedByQuietHours: true, deliveredToDevices: true });
+      return result;
+    };
+
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+  });
+
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
     await registerDevice();
     const issued = await issueApiToken();
@@ -2136,5 +2160,9 @@ describe("鳴らさない時間帯", () => {
       history.body.alarms.find((alarm: { id: string }) => alarm.id === id).suppressed_by_quiet_hours;
     expect(suppressedOf(quiet.body.id)).toBe(true);
     expect(suppressedOf(loud.body.id)).toBe(false);
+    const deliveredOf = (id: string) =>
+      history.body.alarms.find((alarm: { id: string }) => alarm.id === id).delivered_to_devices;
+    expect(deliveredOf(quiet.body.id)).toBe(false);
+    expect(deliveredOf(loud.body.id)).toBe(true);
   });
 });
