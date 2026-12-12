@@ -2102,6 +2102,29 @@ describe("鳴らさない時間帯", () => {
     ).toBe("plan_limit_exceeded");
   });
 
+  it("月間の上限に達した後に、鳴らさなかった登録を時間帯の外へ移すと 403 で断り、端末へは送らない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
+    });
+
+    expect(
+      (await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(403)).body.error
+        .code,
+    ).toBe("plan_limit_exceeded");
+
+    expect(context.sentBatches).toHaveLength(0);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 50 });
+    expect(
+      (
+        await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).get()
+      ).get("suppressedByQuietHours"),
+    ).toBe(true);
+  });
+
   it("GET /v1/api-tokens と PATCH の応答に時間帯が出て、null で外せる", async () => {
     const issued = await issueApiToken();
     const listed = async () =>

@@ -326,7 +326,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
 
     // 月間上限の判定と書き込みを同じトランザクションで行う。
     // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録 (端末では鳴らさない) で、内容が変わる再スケジュールと取り消しからの再登録は消費する。
-    // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660559215)
+    // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
     const { created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const userSnapshot = await transaction.get(userDocRef);
