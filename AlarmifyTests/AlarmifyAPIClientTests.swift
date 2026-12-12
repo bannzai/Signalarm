@@ -492,6 +492,80 @@ final class AlarmifyAPIClientTests: XCTestCase {
 }
 
 /// テスト中の HTTP 応答を差し替える URLProtocol
+/// 鳴らさない時間帯で抑止した履歴の、端末ごとの状態 (`AlarmHistoryEntry.quietHoursSuppression`) の判定
+final class QuietHoursSuppressionTests: XCTestCase {
+    /// 判定する端末 (この iPhone の役) の device_id
+    private let deviceID = "device-a"
+
+    /// 抑止の有無・配送結果・端末の報告だけを変えた履歴 1 件を作る
+    private func entry(suppressed: Bool, delivery: AlarmHistoryEntry.Delivery?, reports: [AlarmHistoryEntry.DeviceReport]) -> AlarmHistoryEntry {
+        AlarmHistoryEntry(
+            id: "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e",
+            status: .scheduled,
+            title: nil,
+            fireAt: .now.addingTimeInterval(60 * 60),
+            createdAt: .now,
+            tokenID: "tok_1",
+            delivery: delivery,
+            deviceReports: reports,
+            suppressedByQuietHours: suppressed
+        )
+    }
+
+    /// 端末 `deviceID` の反映結果を 1 件作る
+    private func report(deviceID: String, action: AlarmRequest.Action, result: AlarmApplyReport.Result, error: String? = nil) -> AlarmHistoryEntry.DeviceReport {
+        AlarmHistoryEntry.DeviceReport(deviceID: deviceID, action: action, result: result, error: error, occurredAt: .now)
+    }
+
+    func testNotSuppressedIsNil() {
+        XCTAssertNil(entry(suppressed: false, delivery: nil, reports: []).quietHoursSuppression(deviceID: deviceID))
+    }
+
+    /// 端末へ届けていない抑止 (配送 0/0・報告なし) と、取り消しが反映された抑止はスキップ
+    func testSkippedWhenNeverDeliveredOrCancelApplied() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 0, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+    }
+
+    /// この端末で取り消しに失敗した時は、配送の失敗より先にその説明を出す
+    func testCancelFailedOnThisDevice() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 0, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .failed, error: "not found")])
+                .quietHoursSuppression(deviceID: deviceID),
+            .cancelFailed(error: "not found")
+        )
+    }
+
+    /// 取り消しの push の配送に失敗した端末がある時は、スキップと言い切らない
+    func testCancelPushMayNotHaveReached() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 1), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .cancelPushMayNotHaveReached
+        )
+    }
+
+    /// この端末が前の登録を反映したまま (schedule/applied) の時は、取り消しの反映待ち。別の端末の報告では決めない
+    func testWaitingForCancelOnlyForThisDevice() {
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .schedule, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: "device-b", action: .schedule, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .skipped
+        )
+    }
+}
+
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: ((URLRequest) -> (Int, Data))?
 

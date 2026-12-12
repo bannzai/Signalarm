@@ -59,6 +59,37 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
     func deviceReport(deviceID: String) -> DeviceReport? {
         deviceReports.first { $0.deviceID == deviceID }
     }
+
+    /// 鳴らさない時間帯で抑止した登録の、端末 `deviceID` での状態。抑止していない登録では nil。
+    /// 届けていた登録を時間帯の中へ移した時はサーバーが取り消しを送るため、取り消しが反映されたと言えない間は `skipped` にしない
+    func quietHoursSuppression(deviceID: String) -> QuietHoursSuppression? {
+        guard suppressedByQuietHours else {
+            return nil
+        }
+        let report = deviceReport(deviceID: deviceID)
+        if let report, report.action == .cancel, report.result == .failed {
+            return .cancelFailed(error: report.error)
+        }
+        if let delivery, delivery.failureCount > 0 {
+            return .cancelPushMayNotHaveReached
+        }
+        if let report, report.action == .schedule, report.result == .applied {
+            return .waitingForCancel
+        }
+        return .skipped
+    }
+}
+
+/// 鳴らさない時間帯で抑止した登録の、ある端末での状態。ホームの履歴の文言を選ぶのに使う
+enum QuietHoursSuppression: Equatable {
+    /// 端末へ届けていないか、取り消しが反映された。鳴らない
+    case skipped
+    /// その端末で取り消しに失敗した。前の登録が残っていて鳴り得る。`error` は端末が報告した失敗の説明
+    case cancelFailed(error: String?)
+    /// 取り消しの push の配送に失敗した端末がある (配送結果は全端末の合計のため、その端末に届いたとは言えない)
+    case cancelPushMayNotHaveReached
+    /// その端末は前の登録を反映したままで、取り消しの反映を待っている
+    case waitingForCancel
 }
 
 extension AlarmHistoryEntry {

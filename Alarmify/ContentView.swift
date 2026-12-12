@@ -404,13 +404,10 @@ struct ContentView: View {
         .accessibilityIdentifier("home_history_\(entry.id)")
     }
 
-    /// 履歴 1 件の状態。サーバーの状態と、この端末からの反映結果・配送結果を組み合わせて決める。
-    /// 発火したかどうかはサーバーにも端末にも記録が無い (AlarmKit は発火を通知しない) ため、発火時刻の経過で表す。
-    /// 失敗系も色は変えず文言で伝える (橙は鳴ることにだけ使う。design_handoff/tokens.md「状態と強調」)
     /// この iPhone で取り消しに失敗した時の履歴の文言。アラームが残っていて鳴り得るため、取り消し済み・スキップと言い切らない
-    private func cancelFailedText(report: AlarmHistoryEntry.DeviceReport) -> Text {
+    private func cancelFailedText(error: String?) -> Text {
         // ja: この iPhone で取り消しに失敗: %@
-        Text("Failed to cancel on this iPhone: \(report.error ?? "")")
+        Text("Failed to cancel on this iPhone: \(error ?? "")")
     }
 
     /// 取り消しの push の配送に失敗した端末がある時の履歴の文言。配送結果は全端末の合計のため、この iPhone に届いたとは言えない
@@ -419,13 +416,16 @@ struct ContentView: View {
         Text("Cancel push may not have reached this iPhone")
     }
 
+    /// 履歴 1 件の状態。サーバーの状態と、この端末からの反映結果・配送結果を組み合わせて決める。
+    /// 発火したかどうかはサーバーにも端末にも記録が無い (AlarmKit は発火を通知しない) ため、発火時刻の経過で表す。
+    /// 失敗系も色は変えず文言で伝える (橙は鳴ることにだけ使う。design_handoff/tokens.md「状態と強調」)
     private func historyStatusText(_ entry: AlarmHistoryEntry, now: Date) -> Text {
         switch entry.status {
         case .canceled:
             let report = entry.deviceReport(deviceID: DeviceIdentifier.current)
             if let report, report.action == .cancel, report.result == .failed {
                 // この iPhone にはアラームが残っていて鳴り得るので、取り消し済みと言い切らない
-                return cancelFailedText(report: report)
+                return cancelFailedText(error: report.error)
             }
             if let report, report.action == .cancel {
                 // ja: 取り消し済み
@@ -443,16 +443,20 @@ struct ContentView: View {
             // ja: 取り消し済み
             return Text("Canceled")
         case .scheduled:
-            if entry.suppressedByQuietHours {
-                // 届けていた登録を時間帯の中へ移した時は取り消しを送るため、取り消しが届いていない間は「鳴らさない」と言い切らない
-                if let report = entry.deviceReport(deviceID: DeviceIdentifier.current), report.action == .cancel, report.result == .failed {
-                    return cancelFailedText(report: report)
-                }
-                if let delivery = entry.delivery, delivery.failureCount > 0 {
-                    return cancelPushMayNotHaveReachedText
-                }
+            switch entry.quietHoursSuppression(deviceID: DeviceIdentifier.current) {
+            case .cancelFailed(let error):
+                return cancelFailedText(error: error)
+            case .cancelPushMayNotHaveReached:
+                return cancelPushMayNotHaveReachedText
+            case .waitingForCancel:
+                // 届けていた登録の取り消しを、この iPhone がまだ反映していない
+                // ja: この iPhone への反映を待っています
+                return Text("Waiting for this iPhone")
+            case .skipped:
                 // ja: 鳴らさない時間帯のためスキップ
                 return Text("Skipped for quiet hours")
+            case nil:
+                break
             }
             if let report = entry.deviceReport(deviceID: DeviceIdentifier.current) {
                 switch (report.action, report.result) {

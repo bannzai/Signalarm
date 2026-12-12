@@ -1810,9 +1810,9 @@ describe("鳴らさない時間帯", () => {
   const ALARM_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
 
   /** アプリ向け API でトークンの時間帯を設定する (null で外す)。応答を確かめられるよう supertest の Test を返す */
-  function setQuietHours(tokenId: string, quietHours: typeof overnight | null) {
+  function setQuietHours(tokenID: string, quietHours: typeof overnight | null) {
     return request(appApi)
-      .patch(`/v1/api-tokens/${tokenId}`)
+      .patch(`/v1/api-tokens/${tokenID}`)
       .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
       .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
       .send({ quiet_hours: quietHours });
@@ -2022,6 +2022,31 @@ describe("鳴らさない時間帯", () => {
     await postAlarm(issued.token, { id: ALARM_ID, fire_at: "2026-09-02T19:00:00Z" }).expect(200);
 
     expect(context.sentBatches).toHaveLength(1);
+  });
+
+  it("配送の間に別の要求が時間帯の中へ移した時は、読み直した状態で取り消しを送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    const originalSendPush = context.deps.sendPush;
+    // 1 回目の push の間に、同じ id を時間帯の中へ移す要求が先に書き込んだ状態を作る
+    context.deps.sendPush = async (messages) => {
+      context.deps.sendPush = originalSendPush;
+      await userRef(context.deps.firestore, context.uid)
+        .collection(collections.alarms)
+        .doc(ALARM_ID)
+        .update({ fireAt: Timestamp.fromDate(QUIET_FIRE_AT), suppressedByQuietHours: true, deliveredToDevices: true });
+      return originalSendPush(messages);
+    };
+
+    expect(
+      (await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201)).body
+        .suppressed_by_quiet_hours,
+    ).toBe(true);
+
+    expect(context.sentBatches).toHaveLength(2);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
   });
 
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
