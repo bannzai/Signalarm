@@ -36,7 +36,7 @@ import {
   mergeAnonymousAccountRequestSchema,
   registerDeviceRequestSchema,
   reportDeviceResultRequestSchema,
-  updateApiTokenRequestSchema,
+  updateAPITokenRequestSchema,
   userSchema,
   type ContactInquiry,
   type DeviceReport,
@@ -119,10 +119,10 @@ function nextCursor(snapshot: QuerySnapshot<DocumentData>, limit: number): strin
 }
 
 /** API トークン 1 件の応答 (GET /v1/api-tokens の要素と PATCH /v1/api-tokens/{tokenId} の応答)。平文とハッシュは含めない */
-function apiTokenItem(tokenId: string, data: DocumentData): Record<string, unknown> {
+function apiTokenItem(tokenID: string, data: DocumentData): Record<string, unknown> {
   const quietHours = (data.quietHours as QuietHours | null | undefined) ?? null;
   return {
-    id: tokenId,
+    id: tokenID,
     name: data.name,
     prefix: data.prefix,
     created_at: (data.createdAt as Timestamp).toDate().toISOString(),
@@ -421,7 +421,7 @@ export function createAppApi(deps: Deps): Express {
 
   // トークンの設定 (鳴らさない時間帯) を変える。同じ内容の再送は同じ結果になる (冪等)。失効済みのトークンは 404
   app.patch("/v1/api-tokens/:tokenId", async (req, res) => {
-    const parsed = updateApiTokenRequestSchema.safeParse(req.body);
+    const parsed = updateAPITokenRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       throw badRequestFromZod(parsed.error);
     }

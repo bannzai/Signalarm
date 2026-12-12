@@ -128,7 +128,7 @@ export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>;
  * アプリ向け: PATCH /v1/api-tokens/{tokenId}
  * quiet_hours に null を送ると時間帯を外す (いつでも鳴らす)。値の検査は保存する形 (quietHoursSchema) で行う
  */
-export const updateApiTokenRequestSchema = z.object({
+export const updateAPITokenRequestSchema = z.object({
   quiet_hours: z
     .object({
       start_minute: z.number(),
@@ -144,7 +144,7 @@ export const updateApiTokenRequestSchema = z.object({
     .pipe(quietHoursSchema.nullable()),
 });
 /** PATCH /v1/api-tokens/{tokenId} の検査済みの本文 (quiet_hours は保存する形へ変換済み) */
-export type UpdateApiTokenRequest = z.infer<typeof updateApiTokenRequestSchema>;
+export type UpdateAPITokenRequest = z.infer<typeof updateAPITokenRequestSchema>;
 
 /**
  * アプリ向け: POST /v1/account/merge

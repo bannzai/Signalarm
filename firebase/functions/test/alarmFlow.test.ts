@@ -1939,6 +1939,72 @@ describe("鳴らさない時間帯", () => {
     expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
   });
 
+  it("取り消しの push が届かなかった後の同じ内容の再送で、取り消しを送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+    context.failNextPush();
+    expect(
+      (await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200)).body
+        .delivery,
+    ).toEqual({ success_count: 0, failure_count: 1 });
+
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
+
+    expect(context.sentBatches).toHaveLength(3);
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+  });
+
+  it("取り消しを送る前に止まった登録 (端末へ送ったことのある抑止) の再送でも、取り消しを送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+    // トランザクションが抑止を書いた後、push の前に関数が止まった状態
+    await userRef(context.deps.firestore, context.uid)
+      .collection(collections.alarms)
+      .doc(ALARM_ID)
+      .update({
+        fireAt: Timestamp.fromDate(QUIET_FIRE_AT),
+        suppressedByQuietHours: true,
+        deliveredToDevices: true,
+      });
+
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
+
+    expect(context.sentBatches).toHaveLength(2);
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+  });
+
+  it("端末へ送ったことの無い抑止を別の時刻で時間帯の中へ移しても、push しない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    // 04:00 JST。同じく時間帯の中
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: "2026-09-02T19:00:00Z" }).expect(200);
+    // 同じ内容の再送も push しない
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: "2026-09-02T19:00:00Z" }).expect(200);
+    expect(context.sentBatches).toHaveLength(0);
+  });
+
+  it("取り消し済みの登録を同じ id で時間帯の中へ登録し直しても、push しない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+    await request(externalApi)
+      .delete(`/v1/alarms/${ALARM_ID}`)
+      .set("authorization", `Bearer ${issued.token}`)
+      .expect(200);
+    expect(context.sentBatches).toHaveLength(2);
+
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
+
+    expect(context.sentBatches).toHaveLength(2);
+  });
+
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
     await registerDevice();
     const issued = await issueApiToken();

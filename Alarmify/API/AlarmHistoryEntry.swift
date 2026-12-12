@@ -50,7 +50,8 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
     let delivery: Delivery?
     /// 端末側の反映結果。返さない古いバックエンドからの応答では空
     let deviceReports: [DeviceReport]
-    /// 発火時刻が登録したトークンの鳴らさない時間帯に入るため、サーバーが受け付けたが端末へ届けていない登録か。
+    /// 発火時刻が登録したトークンの鳴らさない時間帯に入るため、サーバーが受け付けたが端末では鳴らさない登録か。
+    /// 届けていた登録を時間帯の中へ移した時は、サーバーが取り消しを送る (その結果は `delivery` と `deviceReports` に出る)。
     /// `status` は `scheduled` のまま返る。返さない古いバックエンドからの応答では false
     let suppressedByQuietHours: Bool
 

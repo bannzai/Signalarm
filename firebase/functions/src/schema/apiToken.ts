@@ -14,6 +14,7 @@ function isTimeZoneName(value: string): boolean {
   }
 }
 
+/** 時間帯の端。0 時からの経過分 (0〜1439) */
 const minuteOfDaySchema = z.number().int().min(0).max(MINUTES_PER_DAY - 1);
 
 /**
@@ -28,6 +29,7 @@ export const quietHoursSchema = z
     /** 時間帯の終わり (0 時からの経過分。この分を含まない) */
     endMinute: minuteOfDaySchema,
     /** 時間帯を判定するタイムゾーン (IANA 名)。アプリが設定時の端末のタイムゾーンを初期値にして送る */
+    // 上限 64 は、IANA の最も長い名前 (America/Argentina/ComodRivadavia の 32 文字) に余裕を持たせ、保存する文字列の大きさを抑えるため
     timeZone: z.string().min(1).max(64).refine(isTimeZoneName, {
       message: "time_zone には IANA のタイムゾーン名 (例: Asia/Tokyo) を指定してください",
     }),

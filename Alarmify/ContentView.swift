@@ -407,14 +407,25 @@ struct ContentView: View {
     /// 履歴 1 件の状態。サーバーの状態と、この端末からの反映結果・配送結果を組み合わせて決める。
     /// 発火したかどうかはサーバーにも端末にも記録が無い (AlarmKit は発火を通知しない) ため、発火時刻の経過で表す。
     /// 失敗系も色は変えず文言で伝える (橙は鳴ることにだけ使う。design_handoff/tokens.md「状態と強調」)
+    /// この iPhone で取り消しに失敗した時の履歴の文言。アラームが残っていて鳴り得るため、取り消し済み・スキップと言い切らない
+    private func cancelFailedText(report: AlarmHistoryEntry.DeviceReport) -> Text {
+        // ja: この iPhone で取り消しに失敗: %@
+        Text("Failed to cancel on this iPhone: \(report.error ?? "")")
+    }
+
+    /// 取り消しの push の配送に失敗した端末がある時の履歴の文言。配送結果は全端末の合計のため、この iPhone に届いたとは言えない
+    private var cancelPushMayNotHaveReachedText: Text {
+        // ja: 取り消しの push がこの iPhone に届いていない可能性があります
+        Text("Cancel push may not have reached this iPhone")
+    }
+
     private func historyStatusText(_ entry: AlarmHistoryEntry, now: Date) -> Text {
         switch entry.status {
         case .canceled:
             let report = entry.deviceReport(deviceID: DeviceIdentifier.current)
             if let report, report.action == .cancel, report.result == .failed {
                 // この iPhone にはアラームが残っていて鳴り得るので、取り消し済みと言い切らない
-                // ja: この iPhone で取り消しに失敗: %@
-                return Text("Failed to cancel on this iPhone: \(report.error ?? "")")
+                return cancelFailedText(report: report)
             }
             if let report, report.action == .cancel {
                 // ja: 取り消し済み
@@ -422,8 +433,7 @@ struct ContentView: View {
             }
             if let delivery = entry.delivery, delivery.failureCount > 0 {
                 // 配送結果は端末ごとではなく全端末の合計のため、他の端末には届いていても、報告の無いこの端末に届いていない可能性がある間は取り消し済みと言い切らない
-                // ja: 取り消しの push がこの iPhone に届いていない可能性があります
-                return Text("Cancel push may not have reached this iPhone")
+                return cancelPushMayNotHaveReachedText
             }
             if let report, report.action == .schedule, report.result == .applied {
                 // この iPhone に登録済みのまま、取り消しの指示がまだ反映されていない
@@ -434,7 +444,13 @@ struct ContentView: View {
             return Text("Canceled")
         case .scheduled:
             if entry.suppressedByQuietHours {
-                // サーバーが受け付けたが、トークンの鳴らさない時間帯に入るため端末へ届けていない
+                // 届けていた登録を時間帯の中へ移した時は取り消しを送るため、取り消しが届いていない間は「鳴らさない」と言い切らない
+                if let report = entry.deviceReport(deviceID: DeviceIdentifier.current), report.action == .cancel, report.result == .failed {
+                    return cancelFailedText(report: report)
+                }
+                if let delivery = entry.delivery, delivery.failureCount > 0 {
+                    return cancelPushMayNotHaveReachedText
+                }
                 // ja: 鳴らさない時間帯のためスキップ
                 return Text("Skipped for quiet hours")
             }

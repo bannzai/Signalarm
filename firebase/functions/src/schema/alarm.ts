@@ -44,10 +44,16 @@ export const alarmSchema = z.object({
   // 既存ドキュメントには無いフィールドのため optional。新規作成 (externalApi.ts の POST /v1/alarms) は {} で初期化する
   deviceReports: z.record(z.string(), deviceReportSchema).optional(),
   /**
-   * 発火時刻が登録したトークンの鳴らさない時間帯 (apiTokens の quietHours) に入るため、受け付けたが端末へ届けていない登録か。
-   * status は scheduled のまま持ち、端末には登録させない (届けていた登録をこの状態へ変えた時は取り消しを送る)。
+   * 発火時刻が登録したトークンの鳴らさない時間帯 (apiTokens の quietHours) に入るため、受け付けたが端末では鳴らさない登録か。
+   * status は scheduled のまま持ち、端末には登録させない (端末へ送ったことのある登録は取り消しを送る。deliveredToDevices)。
    * 既存ドキュメントには無いフィールドのため optional。無い時は false と同じ
    */
   suppressedByQuietHours: z.boolean().optional(),
+  /**
+   * この id の登録を端末へ送ったことがあり、取り消しが届くまで端末に残り得るか。
+   * 抑止した登録 (suppressedByQuietHours) で true の時は、同じ内容の再送でも取り消しを送り直す。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は、抑止していない登録なら送ったことがあるとみなす
+   */
+  deliveredToDevices: z.boolean().optional(),
 });
 export type Alarm = z.infer<typeof alarmSchema>;

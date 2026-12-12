@@ -317,6 +317,8 @@ struct QuietHoursView: View {
     @State private var end: Date
     /// 判定に使うタイムゾーンの IANA 名
     @State private var timeZoneIdentifier: String
+    /// この画面の保存に失敗した時の説明。一覧の画面の `model.errorMessage` とは分けて持つ
+    @State private var saveErrorMessage: String?
 
     /// 初めて設定する時の始まり。Issue #224 の「夜中には鳴らしたくない」に合わせて 23:00 にする
     private static let defaultStartMinute = 23 * 60
@@ -406,13 +408,16 @@ struct QuietHoursView: View {
 
                 Button {
                     Task {
-                        if await model.updateQuietHours(
-                            tokenID: token.id,
-                            quietHours: enabled
-                                ? QuietHours(startMinute: QuietHoursClock.minute(date: start), endMinute: QuietHoursClock.minute(date: end), timeZoneIdentifier: timeZoneIdentifier)
-                                : nil
-                        ) {
+                        do {
+                            try await model.updateQuietHours(
+                                tokenID: token.id,
+                                quietHours: enabled
+                                    ? QuietHours(startMinute: QuietHoursClock.minute(date: start), endMinute: QuietHoursClock.minute(date: end), timeZoneIdentifier: timeZoneIdentifier)
+                                    : nil
+                            )
                             dismiss()
+                        } catch {
+                            saveErrorMessage = error.localizedDescription
                         }
                     }
                 } label: {
@@ -425,8 +430,8 @@ struct QuietHoursView: View {
                 .padding(.top, 20)
                 .accessibilityIdentifier("quiet_hours_save")
 
-                if let errorMessage = model.errorMessage {
-                    Text(errorMessage)
+                if let saveErrorMessage {
+                    Text(saveErrorMessage)
                         .font(.footnote)
                         .foregroundStyle(Color.destructive)
                         .padding(.horizontal, DesignMetrics.textHorizontalPadding)

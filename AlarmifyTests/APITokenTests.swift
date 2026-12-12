@@ -49,7 +49,8 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.issued)
     }
 
-    /// 時間帯の保存は一覧の該当トークンだけを置き換え、nil で外せる。存在しないトークンはエラーを出して false を返す
+    /// 時間帯の保存は一覧の該当トークンだけを置き換え、nil で外せる。
+    /// 存在しないトークンはエラーを投げ、一覧の画面のエラー (`errorMessage`) には残さない
     @MainActor
     func testUpdateQuietHoursReplacesTheTokenInTheList() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
@@ -57,20 +58,20 @@ final class APITokenTests: XCTestCase {
         let tokenID = try XCTUnwrap(model.tokens.first?.id)
         let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
 
-        let saved = await model.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
-        XCTAssertTrue(saved)
+        try await model.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
         XCTAssertEqual(model.tokens.first?.quietHours, quietHours)
-        XCTAssertNil(model.errorMessage)
 
-        let cleared = await model.updateQuietHours(tokenID: tokenID, quietHours: nil)
-
-        XCTAssertTrue(cleared)
+        try await model.updateQuietHours(tokenID: tokenID, quietHours: nil)
         XCTAssertNil(model.tokens.first?.quietHours)
 
-        let missing = await model.updateQuietHours(tokenID: "missing", quietHours: quietHours)
-
-        XCTAssertFalse(missing)
-        XCTAssertNotNil(model.errorMessage)
+        do {
+            try await model.updateQuietHours(tokenID: "missing", quietHours: quietHours)
+            XCTFail("存在しないトークンの保存は失敗するはず")
+        } catch AlarmifyAPIError.server(let statusCode, _, _) {
+            XCTAssertEqual(statusCode, 404)
+        }
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNil(model.tokens.first?.quietHours)
     }
 
     /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない

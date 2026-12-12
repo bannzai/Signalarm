@@ -195,10 +195,10 @@ async function currentAlarmState(
 }
 
 /** 状態に対応する push の内容。取り消しの指示には発火時刻を載せない */
-function alarmPushOf(alarmId: string, state: AlarmState) {
+function alarmPushOf(alarmID: string, state: AlarmState) {
   const action = alarmActionOf(state.status, state.suppressedByQuietHours);
   return {
-    id: alarmId,
+    id: alarmID,
     action,
     fireAt: action === "cancel" ? null : state.fireAt,
     title: state.title,
@@ -324,7 +324,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     // 月間上限の判定と書き込みを同じトランザクションで行う。
     // 上限を消費しないのは「同じ内容の再送」だけで、鳴らさない時間帯に入る登録も受け付けた登録として消費する。内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
-    const { created, plan, deliveredBefore } = await deps.firestore.runTransaction(async (transaction) => {
+    const { created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const userSnapshot = await transaction.get(userDocRef);
       if (!userSnapshot.exists) {
         throw new ApiError(404, "not_found", "ユーザーが見つかりません");
@@ -333,11 +333,14 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       const user = userSchema.parse(userSnapshot.data());
       // pro は失効日時を過ぎていない間だけ (失効の webhook が遅れても上限を解除したままにしない)
       const plan = effectivePlan(user, now);
-      // この登録の前の内容を端末へ届けていたか。届けていた登録を時間帯で抑止する時は、端末に残った前の登録を取り消す
-      const deliveredBefore =
-        alarmSnapshot.exists &&
-        alarmSnapshot.get("status") === "scheduled" &&
-        alarmSnapshot.get("suppressedByQuietHours") !== true;
+      // この id の登録を端末へ送ったことがあり、端末に残り得るか (alarms の deliveredToDevices)。
+      // 抑止した登録でも、前に届けていた登録を時間帯の中へ移したものは、取り消しが届くまで端末に残り得るため引き継ぐ
+      const deliveredToDevices =
+        !suppressedByQuietHours ||
+        (alarmSnapshot.exists &&
+          alarmSnapshot.get("status") === "scheduled" &&
+          (alarmSnapshot.get("suppressedByQuietHours") !== true ||
+            alarmSnapshot.get("deliveredToDevices") === true));
       // 別のトークンからの同じ内容は、そのトークンによる新しい登録として扱う (出どころと上限の付け替え)
       const isSameRequest =
         alarmSnapshot.exists &&
@@ -347,7 +350,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         (((alarmSnapshot.get("title") as string | null) ?? null) === title) &&
         (alarmSnapshot.get("suppressedByQuietHours") === true) === suppressedByQuietHours;
       if (isSameRequest) {
-        return { created: false, plan, deliveredBefore };
+        return { created: false, plan, deliveredToDevices };
       }
 
       const currentMonth = monthKey(now);
@@ -381,8 +384,9 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           // 直後の recordDelivery が失敗した時に、前の push の成否で新しい登録が説明されるのを防ぐ
           delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
           suppressedByQuietHours,
+          deliveredToDevices,
         });
-        return { created: false, plan, deliveredBefore };
+        return { created: false, plan, deliveredToDevices };
       }
       const alarm: Alarm = {
         title,
@@ -395,9 +399,10 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
         deviceReports: {},
         suppressedByQuietHours,
+        deliveredToDevices,
       };
       transaction.set(alarmRef, alarm);
-      return { created: true, plan, deliveredBefore };
+      return { created: true, plan, deliveredToDevices };
     });
 
     const state = await currentAlarmState(deps, uid, alarmId, {
@@ -406,8 +411,9 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       title,
       suppressedByQuietHours,
     });
-    // 端末に前の登録が無い抑止は、送る指示が無いため push しない (受け付けた結果だけを返す)
-    if (state.suppressedByQuietHours && !deliveredBefore) {
+    // 端末へ送ったことの無い抑止は、取り消す登録も無いため push しない (受け付けた結果だけを返す)。
+    // 送ったことのある抑止は、同じ内容の再送でも取り消しを送り直す (前の取り消しの push が届いていない場合があるため)
+    if (state.suppressedByQuietHours && !deliveredToDevices) {
       res
         .status(created ? 201 : 200)
         .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [] }));
