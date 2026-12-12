@@ -49,6 +49,37 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.issued)
     }
 
+    /// 時間帯の保存は一覧の該当トークンだけを置き換え、nil で外せる。存在しないトークンはエラーを出して false を返す
+    @MainActor
+    func testUpdateQuietHoursReplacesTheTokenInTheList() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
+        await model.issue()
+        let tokenID = try XCTUnwrap(model.tokens.first?.id)
+        let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
+
+        let saved = await model.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(model.tokens.first?.quietHours, quietHours)
+        XCTAssertNil(model.errorMessage)
+
+        let cleared = await model.updateQuietHours(tokenID: tokenID, quietHours: nil)
+
+        XCTAssertTrue(cleared)
+        XCTAssertNil(model.tokens.first?.quietHours)
+
+        let missing = await model.updateQuietHours(tokenID: "missing", quietHours: quietHours)
+
+        XCTAssertFalse(missing)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない
+    func testQuietHoursClockRoundTripsMinutes() {
+        for minute in [0, 7 * 60, 23 * 60 + 59, 12 * 60 + 30] {
+            XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: minute)), minute)
+        }
+    }
+
     /// 発行直後の平文は、読み直した一覧に無くなった時 (アカウントの切り替えで削除された等) に表示から消える
     @MainActor
     func testLoadDropsIssuedTokenMissingFromTheAccount() async throws {

@@ -433,6 +433,11 @@ struct ContentView: View {
             // ja: 取り消し済み
             return Text("Canceled")
         case .scheduled:
+            if entry.suppressedByQuietHours {
+                // サーバーが受け付けたが、トークンの鳴らさない時間帯に入るため端末へ届けていない
+                // ja: 鳴らさない時間帯のためスキップ
+                return Text("Skipped for quiet hours")
+            }
             if let report = entry.deviceReport(deviceID: DeviceIdentifier.current) {
                 switch (report.action, report.result) {
                 case (.schedule, .applied) where entry.fireAt <= now:

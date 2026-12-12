@@ -50,6 +50,9 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
     let delivery: Delivery?
     /// 端末側の反映結果。返さない古いバックエンドからの応答では空
     let deviceReports: [DeviceReport]
+    /// 発火時刻が登録したトークンの鳴らさない時間帯に入るため、サーバーが受け付けたが端末へ届けていない登録か。
+    /// `status` は `scheduled` のまま返る。返さない古いバックエンドからの応答では false
+    let suppressedByQuietHours: Bool
 
     /// この端末 (`deviceID`) からの反映結果
     func deviceReport(deviceID: String) -> DeviceReport? {
@@ -67,9 +70,10 @@ extension AlarmHistoryEntry {
         case tokenID = "token_id"
         case delivery
         case deviceReports = "device_reports"
+        case suppressedByQuietHours = "suppressed_by_quiet_hours"
     }
 
-    /// `delivery` と `device_reports` はアプリ側で先に必須にするとバックエンドのデプロイ順に縛られるため、無い応答も受け付ける
+    /// `delivery`・`device_reports`・`suppressed_by_quiet_hours` はアプリ側で先に必須にするとバックエンドのデプロイ順に縛られるため、無い応答も受け付ける
     /// (無い時に値をでっち上げるのではなく「不明」として扱う。extension に置くのは memberwise init を残すため)
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -81,5 +85,7 @@ extension AlarmHistoryEntry {
         tokenID = try container.decode(String.self, forKey: .tokenID)
         delivery = try container.decodeIfPresent(Delivery.self, forKey: .delivery)
         deviceReports = try container.decodeIfPresent([DeviceReport].self, forKey: .deviceReports) ?? []
+        // 時間帯の機能より前のバックエンドは抑止をしないため、無い時は false (届けた登録) と同じ
+        suppressedByQuietHours = try container.decodeIfPresent(Bool.self, forKey: .suppressedByQuietHours) ?? false
     }
 }
