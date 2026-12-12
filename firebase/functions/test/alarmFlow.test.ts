@@ -1828,7 +1828,7 @@ describe("鳴らさない時間帯", () => {
     return (await userRef(context.deps.firestore, context.uid).get()).get("monthlyUsage");
   }
 
-  it("時間帯に入る要求は 201 で受け付け、端末へは何も配送せず、月間の登録数も消費しない", async () => {
+  it("時間帯に入る要求は 201 で受け付け、端末へは何も配送しない。受け付けた登録として月間の登録数は消費する", async () => {
     await registerDevice();
     const issued = await issueApiToken();
     await setQuietHours(issued.id, overnight).expect(200);
@@ -1842,7 +1842,7 @@ describe("鳴らさない時間帯", () => {
     expect(response.body.suppressed_by_quiet_hours).toBe(true);
     expect(response.body.delivery).toEqual({ success_count: 0, failure_count: 0 });
     expect(context.sentBatches).toHaveLength(0);
-    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 0 });
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
 
     expect(
       (
@@ -1853,13 +1853,14 @@ describe("鳴らさない時間帯", () => {
       ).get("suppressedByQuietHours"),
     ).toBe(true);
 
-    // 同じ内容の再送も配送しない
+    // 同じ内容の再送も配送せず、登録数も増やさない
     await postAlarm(issued.token, {
       id: response.body.id,
       fire_at: toIso8601Seconds(QUIET_FIRE_AT),
       title: "Claude rate limit reset",
     }).expect(200);
     expect(context.sentBatches).toHaveLength(0);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
   });
 
   it("fire_in で決まる発火時刻も時間帯で判定する", async () => {
@@ -1914,8 +1915,8 @@ describe("鳴らさない時間帯", () => {
     ).toBe(true);
     expect(context.sentBatches).toHaveLength(2);
     expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
-    // 鳴らさない登録への変更は消費しない (最初の 1 件だけ)
-    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+    // 内容が変わる再スケジュールなので、時間帯の中への変更も消費する
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
   });
 
   it("抑止した登録を時間帯の外へ再スケジュールすると、端末へ登録を送る", async () => {
@@ -1935,7 +1936,7 @@ describe("鳴らさない時間帯", () => {
       action: "schedule",
       fire_at: toIso8601Seconds(LOUD_FIRE_AT),
     });
-    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
   });
 
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
@@ -1951,16 +1952,15 @@ describe("鳴らさない時間帯", () => {
     expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
   });
 
-  it("月間の上限に達していても、時間帯に入る要求は受け付ける (鳴らさないため数えない)", async () => {
+  it("月間の上限に達していると、時間帯に入る要求も 403 で断る (受け付けた登録として数える)", async () => {
     await registerDevice();
     const issued = await issueApiToken();
     await setQuietHours(issued.id, overnight).expect(200);
     await userRef(context.deps.firestore, context.uid).update({
       monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
     });
-    await postAlarm(issued.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     expect(
-      (await postAlarm(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(403)).body.error.code,
+      (await postAlarm(issued.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(403)).body.error.code,
     ).toBe("plan_limit_exceeded");
   });
 

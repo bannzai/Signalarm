@@ -322,7 +322,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const alarmRef = userDocRef.collection(collections.alarms).doc(alarmId);
 
     // 月間上限の判定と書き込みを同じトランザクションで行う。
-    // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録だけで、内容が変わる再スケジュールと取り消しからの再登録は消費する。
+    // 上限を消費しないのは「同じ内容の再送」だけで、鳴らさない時間帯に入る登録も受け付けた登録として消費する。内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
     const { created, plan, deliveredBefore } = await deps.firestore.runTransaction(async (transaction) => {
       const userSnapshot = await transaction.get(userDocRef);
@@ -350,24 +350,21 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         return { created: false, plan, deliveredBefore };
       }
 
-      // 月間上限は鳴らすアラームの数を数える。時間帯で鳴らさない登録は端末へ届けないため消費しない
-      if (!suppressedByQuietHours) {
-        const currentMonth = monthKey(now);
-        const used =
-          user.monthlyUsage.month === currentMonth ? user.monthlyUsage.scheduledAlarmCount : 0;
-        const limit = planLimits[plan].alarmsPerMonth;
-        if (used >= limit) {
-          throw new ApiError(
-            403,
-            "plan_limit_exceeded",
-            `${plan} プランで登録できるアラームは月 ${limit} 件までです`,
-          );
-        }
-        transaction.update(userDocRef, {
-          monthlyUsage: { month: currentMonth, scheduledAlarmCount: used + 1 },
-          updatedAt: Timestamp.fromDate(now),
-        });
+      const currentMonth = monthKey(now);
+      const used =
+        user.monthlyUsage.month === currentMonth ? user.monthlyUsage.scheduledAlarmCount : 0;
+      const limit = planLimits[plan].alarmsPerMonth;
+      if (used >= limit) {
+        throw new ApiError(
+          403,
+          "plan_limit_exceeded",
+          `${plan} プランで登録できるアラームは月 ${limit} 件までです`,
+        );
       }
+      transaction.update(userDocRef, {
+        monthlyUsage: { month: currentMonth, scheduledAlarmCount: used + 1 },
+        updatedAt: Timestamp.fromDate(now),
+      });
 
       if (alarmSnapshot.exists) {
         transaction.update(alarmRef, {
