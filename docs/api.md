@@ -61,11 +61,18 @@ curl -X POST https://api.signalarm.app/v1/alarms \
   "status": "scheduled",
   "fire_at": "2026-09-03T07:00:00.000Z",
   "title": "Deploy finished",
+  "suppressed_by_quiet_hours": false,
   "delivery": { "success_count": 1, "failure_count": 0 }
 }
 ```
 
 `fire_at` in the response is always UTC. `delivery` counts the devices the push was handed to; a `failure_count` above 0 means a device could not be reached. The alarm record stays scheduled on the server, but the push is not retried automatically: send the same request again (same `id`) to redeliver it. Keep `id` if you want to cancel the alarm later.
+
+### Quiet hours
+
+Each API token can have quiet hours, set in the app (API tokens → the token → Quiet hours) as a start time, an end time and a time zone, for example 23:00–07:00 in Asia/Tokyo. When the alarm time (`fire_at`, or the time `fire_in` resolves to) falls inside that window in that time zone, the request is still accepted with the usual `201` / `200`, but nothing is sent to the iPhone and the alarm does not ring. The response has `"suppressed_by_quiet_hours": true` and a `delivery` of `{ "success_count": 0, "failure_count": 0 }`, and the app's history shows the alarm as skipped. The start time is inside the window and the end time is not; a window whose start is later than its end crosses midnight.
+
+Quiet hours are checked against the alarm time, not the time you send the request. If you move an alarm that was already delivered into quiet hours (same `id`, new `fire_at`), the alarm is removed from the iPhone. Alarms skipped for quiet hours do not count toward the monthly alarm limit. Quiet hours apply only to the token they are set on; other tokens on the same account keep ringing at any time.
 
 ### Errors
 
