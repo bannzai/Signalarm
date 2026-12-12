@@ -53,7 +53,7 @@ function createDeps(): Deps {
     authUserExists: (uid) => authUserExists(getAuth(), uid),
     authUserProviderIds: (uid) => authUserProviderIds(getAuth(), uid),
     deleteUserAccount: (uid) => deleteUserAccount({ firestore: getFirestore(), auth: getAuth() }, uid),
-    // 配送経路は #13 の実機検証で確定する。それまでは環境変数で切り替えられるようにする
+    // 既定は採用した notification-service。background の経路を残すかは #13 で決めるため、環境変数で切り替えられるようにしている
     pushDeliveryMode: () => parsePushDeliveryMode(process.env.ALARMIFY_PUSH_DELIVERY),
     // token は投稿する時にだけ読む。SLACK_BOT_TOKEN を束ねていない関数 (alarmsApi 等) からは呼ばない
     postSlackMessage: createSlackPoster(() => slackBotToken.value()),
