@@ -1,6 +1,44 @@
 import { z } from "zod";
 import { timestampSchema } from "./firestore.js";
 
+/** 1 日の分の数。時間帯の端は 0 時からの経過分 (0〜1439) で持つ */
+export const MINUTES_PER_DAY = 24 * 60;
+
+/** IANA のタイムゾーン名 (例: Asia/Tokyo) として Intl が解釈できるか */
+function isTimeZoneName(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const minuteOfDaySchema = z.number().int().min(0).max(MINUTES_PER_DAY - 1);
+
+/**
+ * API トークンごとの「アラームを鳴らさない時間帯」。
+ * 発火時刻を timeZone の壁時計で見て [startMinute, endMinute) に入るアラームは、受け付けても端末へ届けない (Issue #224)。
+ * startMinute > endMinute は日付をまたぐ時間帯 (例: 23:00〜07:00)。同じ値は長さが決まらないため受け付けない
+ */
+export const quietHoursSchema = z
+  .object({
+    /** 時間帯の始まり (0 時からの経過分。この分を含む) */
+    startMinute: minuteOfDaySchema,
+    /** 時間帯の終わり (0 時からの経過分。この分を含まない) */
+    endMinute: minuteOfDaySchema,
+    /** 時間帯を判定するタイムゾーン (IANA 名)。アプリが設定時の端末のタイムゾーンを初期値にして送る */
+    timeZone: z.string().min(1).max(64).refine(isTimeZoneName, {
+      message: "time_zone には IANA のタイムゾーン名 (例: Asia/Tokyo) を指定してください",
+    }),
+  })
+  .refine((value) => value.startMinute !== value.endMinute, {
+    message: "時間帯の始まりと終わりに同じ時刻は指定できません",
+    path: ["endMinute"],
+  });
+/** API トークンの鳴らさない時間帯 (apiTokens の quietHours の値) */
+export type QuietHours = z.infer<typeof quietHoursSchema>;
+
 /**
  * users/{uid}/apiTokens/{tokenId}
  * 平文のトークンは保存しない。SHA-256 のハッシュと表示用のプレフィックスだけを持つ
@@ -12,5 +50,7 @@ export const apiTokenSchema = z.object({
   createdAt: timestampSchema,
   lastUsedAt: timestampSchema.nullable(),
   revokedAt: timestampSchema.nullable(),
+  // 既存のドキュメントには無いフィールドのため optional。無い・null は時間帯を設けない (いつでも鳴らす)
+  quietHours: quietHoursSchema.nullable().optional(),
 });
 export type ApiToken = z.infer<typeof apiTokenSchema>;

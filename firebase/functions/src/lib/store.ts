@@ -2,7 +2,14 @@ import type { DocumentData, DocumentReference, Firestore } from "firebase-admin/
 import { Timestamp } from "firebase-admin/firestore";
 import { hashApiToken, hashEquals } from "./apiToken.js";
 import { effectivePlan, monthKey } from "./plan.js";
-import { collections, userSchema, type Plan, type User } from "../schema/index.js";
+import {
+  apiTokenSchema,
+  collections,
+  userSchema,
+  type Plan,
+  type QuietHours,
+  type User,
+} from "../schema/index.js";
 
 /** アラーム要求の保持期間。expiresAt を過ぎたものは Firestore の TTL ポリシーが削除する (ADR 0008) */
 export const ALARM_RETENTION_DAYS = 30;
@@ -51,6 +58,8 @@ export function expiresAtOf(createdAt: Date, fireAt: Date): Timestamp {
 export interface ResolvedApiToken {
   uid: string;
   tokenId: string;
+  /** そのトークンの鳴らさない時間帯。未設定なら null */
+  quietHours: QuietHours | null;
 }
 
 /**
@@ -79,7 +88,11 @@ export async function findUserByApiToken(
     if (!uid) {
       continue;
     }
-    return { uid, tokenId: doc.id };
+    return {
+      uid,
+      tokenId: doc.id,
+      quietHours: apiTokenSchema.shape.quietHours.parse(doc.get("quietHours")) ?? null,
+    };
   }
   return null;
 }

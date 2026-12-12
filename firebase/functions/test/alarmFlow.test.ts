@@ -1799,3 +1799,230 @@ describe("匿名アカウントの統合", () => {
     expect(context.deletedAuthUids).toEqual([]);
   });
 });
+
+describe("鳴らさない時間帯", () => {
+  // 23:00〜07:00 (日本時間)
+  const overnight = { start_minute: 23 * 60, end_minute: 7 * 60, time_zone: "Asia/Tokyo" };
+  // 03:00 JST。時間帯に入る
+  const QUIET_FIRE_AT = new Date("2026-09-02T18:00:00Z");
+  // 08:00 JST。時間帯の外
+  const LOUD_FIRE_AT = new Date("2026-09-02T23:00:00Z");
+  const ALARM_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
+
+  /** アプリ向け API でトークンの時間帯を設定する (null で外す)。応答を確かめられるよう supertest の Test を返す */
+  function setQuietHours(tokenId: string, quietHours: typeof overnight | null) {
+    return request(appApi)
+      .patch(`/v1/api-tokens/${tokenId}`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send({ quiet_hours: quietHours });
+  }
+
+  /** 外部サービス向け API の POST /v1/alarms を API トークンで呼ぶ。応答を確かめられるよう supertest の Test を返す */
+  function postAlarm(token: string, body: Record<string, unknown>) {
+    return request(externalApi).post("/v1/alarms").set("authorization", `Bearer ${token}`).send(body);
+  }
+
+  /** テストのユーザーの月間の登録数 (users/{uid}.monthlyUsage) */
+  async function monthlyUsage() {
+    return (await userRef(context.deps.firestore, context.uid).get()).get("monthlyUsage");
+  }
+
+  it("時間帯に入る要求は 201 で受け付け、端末へは何も配送せず、月間の登録数も消費しない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+
+    const response = await postAlarm(issued.token, {
+      fire_at: toIso8601Seconds(QUIET_FIRE_AT),
+      title: "Claude rate limit reset",
+    }).expect(201);
+
+    expect(response.body.status).toBe("scheduled");
+    expect(response.body.suppressed_by_quiet_hours).toBe(true);
+    expect(response.body.delivery).toEqual({ success_count: 0, failure_count: 0 });
+    expect(context.sentBatches).toHaveLength(0);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 0 });
+
+    expect(
+      (
+        await userRef(context.deps.firestore, context.uid)
+          .collection(collections.alarms)
+          .doc(response.body.id)
+          .get()
+      ).get("suppressedByQuietHours"),
+    ).toBe(true);
+
+    // 同じ内容の再送も配送しない
+    await postAlarm(issued.token, {
+      id: response.body.id,
+      fire_at: toIso8601Seconds(QUIET_FIRE_AT),
+      title: "Claude rate limit reset",
+    }).expect(200);
+    expect(context.sentBatches).toHaveLength(0);
+  });
+
+  it("fire_in で決まる発火時刻も時間帯で判定する", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    // TEST_NOW (09:00 JST) から 18 時間後 = 03:00 JST
+    expect((await postAlarm(issued.token, { fire_in: 18 * 60 * 60 }).expect(201)).body.suppressed_by_quiet_hours).toBe(
+      true,
+    );
+    expect(context.sentBatches).toHaveLength(0);
+  });
+
+  it("時間帯の外の要求は今までどおり配送して月間の登録数を消費する", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+
+    expect(
+      (await postAlarm(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201)).body
+        .suppressed_by_quiet_hours,
+    ).toBe(false);
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+  });
+
+  it("時間帯を設定していないトークンは夜中でも配送する。同じユーザーの別トークンの設定は効かない", async () => {
+    await registerDevice();
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro" });
+    const quiet = await issueApiToken("night-quiet");
+    const loud = await issueApiToken("always");
+    await setQuietHours(quiet.id, overnight).expect(200);
+
+    expect(
+      (await postAlarm(loud.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201)).body
+        .suppressed_by_quiet_hours,
+    ).toBe(false);
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
+  });
+
+  it("届けていた登録を時間帯の中へ再スケジュールすると、端末へ取り消しを送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+
+    expect(
+      (await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200)).body
+        .suppressed_by_quiet_hours,
+    ).toBe(true);
+    expect(context.sentBatches).toHaveLength(2);
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    // 鳴らさない登録への変更は消費しない (最初の 1 件だけ)
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+  });
+
+  it("抑止した登録を時間帯の外へ再スケジュールすると、端末へ登録を送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    expect(context.sentBatches).toHaveLength(0);
+
+    expect(
+      (await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(200)).body
+        .suppressed_by_quiet_hours,
+    ).toBe(false);
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({
+      id: ALARM_ID,
+      action: "schedule",
+      fire_at: toIso8601Seconds(LOUD_FIRE_AT),
+    });
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+  });
+
+  it("時間帯を外すと、同じ内容の再送が配送される", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    const body = { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) };
+    await postAlarm(issued.token, body).expect(201);
+    await setQuietHours(issued.id, null).expect(200);
+
+    expect((await postAlarm(issued.token, body).expect(200)).body.suppressed_by_quiet_hours).toBe(false);
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
+  });
+
+  it("月間の上限に達していても、時間帯に入る要求は受け付ける (鳴らさないため数えない)", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
+    });
+    await postAlarm(issued.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    expect(
+      (await postAlarm(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(403)).body.error.code,
+    ).toBe("plan_limit_exceeded");
+  });
+
+  it("GET /v1/api-tokens と PATCH の応答に時間帯が出て、null で外せる", async () => {
+    const issued = await issueApiToken();
+    const listed = async () =>
+      (
+        await request(appApi)
+          .get("/v1/api-tokens")
+          .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+          .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+          .expect(200)
+      ).body.api_tokens[0].quiet_hours;
+    expect(await listed()).toBeNull();
+
+    const patched = await setQuietHours(issued.id, overnight).expect(200);
+    expect(patched.body.id).toBe(issued.id);
+    expect(patched.body.quiet_hours).toEqual(overnight);
+    expect(patched.body).not.toHaveProperty("token");
+    expect(patched.body).not.toHaveProperty("hash");
+    expect(await listed()).toEqual(overnight);
+
+    await setQuietHours(issued.id, null).expect(200);
+    expect(await listed()).toBeNull();
+  });
+
+  it("PATCH の不正な値は 400、失効済み・存在しないトークンは 404", async () => {
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, { ...overnight, end_minute: overnight.start_minute }).expect(400);
+    await setQuietHours(issued.id, { ...overnight, start_minute: 24 * 60 }).expect(400);
+    await setQuietHours(issued.id, { ...overnight, time_zone: "Mars/Olympus" }).expect(400);
+    await request(appApi)
+      .patch(`/v1/api-tokens/${issued.id}`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send({})
+      .expect(400);
+    await setQuietHours("missing-token", overnight).expect(404);
+
+    await request(appApi)
+      .delete(`/v1/api-tokens/${issued.id}`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .expect(204);
+    await setQuietHours(issued.id, overnight).expect(404);
+  });
+
+  it("アラーム履歴に時間帯で鳴らさなかったかが出る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    const quiet = await postAlarm(issued.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    const loud = await postAlarm(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+
+    const history = await request(appApi)
+      .get("/v1/alarms")
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .expect(200);
+    const suppressedOf = (id: string) =>
+      history.body.alarms.find((alarm: { id: string }) => alarm.id === id).suppressed_by_quiet_hours;
+    expect(suppressedOf(quiet.body.id)).toBe(true);
+    expect(suppressedOf(loud.body.id)).toBe(false);
+  });
+});

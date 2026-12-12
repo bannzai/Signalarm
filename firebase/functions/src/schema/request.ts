@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deviceReportActionSchema, deviceReportResultSchema } from "./alarm.js";
+import { quietHoursSchema } from "./apiToken.js";
 import { contactInquiryTypeSchema } from "./contactInquiry.js";
 import { devicePlatformSchema } from "./device.js";
 
@@ -122,6 +123,28 @@ export const createApiTokenRequestSchema = z.object({
   name: z.string().min(1).max(64).default("default"),
 });
 export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>;
+
+/**
+ * アプリ向け: PATCH /v1/api-tokens/{tokenId}
+ * quiet_hours に null を送ると時間帯を外す (いつでも鳴らす)。値の検査は保存する形 (quietHoursSchema) で行う
+ */
+export const updateApiTokenRequestSchema = z.object({
+  quiet_hours: z
+    .object({
+      start_minute: z.number(),
+      end_minute: z.number(),
+      time_zone: z.string(),
+    })
+    .nullable()
+    .transform((value) =>
+      value === null
+        ? null
+        : { startMinute: value.start_minute, endMinute: value.end_minute, timeZone: value.time_zone },
+    )
+    .pipe(quietHoursSchema.nullable()),
+});
+/** PATCH /v1/api-tokens/{tokenId} の検査済みの本文 (quiet_hours は保存する形へ変換済み) */
+export type UpdateApiTokenRequest = z.infer<typeof updateApiTokenRequestSchema>;
 
 /**
  * アプリ向け: POST /v1/account/merge
