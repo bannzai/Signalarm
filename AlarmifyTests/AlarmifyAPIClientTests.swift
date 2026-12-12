@@ -542,11 +542,17 @@ final class QuietHoursSuppressionTests: XCTestCase {
         )
     }
 
-    /// 取り消しの push の配送に失敗した端末がある時は、スキップと言い切らない
+    /// 取り消しの push の配送に失敗した端末がある時は、スキップと言い切らない。
+    /// ただしこの端末が取り消しを反映済みなら、別の端末の配送の失敗に関わらずスキップ
     func testCancelPushMayNotHaveReached() {
         XCTAssertEqual(
             entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 1), reports: []).quietHoursSuppression(deviceID: deviceID),
             .cancelPushMayNotHaveReached
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
+                .quietHoursSuppression(deviceID: deviceID),
+            .skipped
         )
     }
 
