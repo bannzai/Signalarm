@@ -2060,6 +2060,8 @@ describe("鳴らさない時間帯", () => {
     expect((await postAlarm(issued.token, body).expect(200)).body.suppressed_by_quiet_hours).toBe(false);
     expect(context.sentBatches).toHaveLength(1);
     expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
+    // 鳴らすかどうかが変わったため同じ要求として扱わず、新しい登録として数える
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
   });
 
   it("月間の上限に達していると、時間帯に入る要求も 403 で断る (受け付けた登録として数える)", async () => {

@@ -73,6 +73,14 @@ struct AlarmHistoryEntry: Identifiable, Equatable, Sendable, Decodable {
         if let delivery, delivery.failureCount > 0 {
             return .cancelPushMayNotHaveReached
         }
+        if let report, report.action == .cancel, report.result == .applied {
+            return .skipped
+        }
+        // 取り消しを送った (配送に成功した) 抑止は、この端末の反映の報告が来るまで残っている可能性がある。
+        // 送っていない (0/0) 抑止は端末へ届けたことが無いため鳴らない
+        if let delivery, delivery.successCount > 0 {
+            return .waitingForCancel
+        }
         if let report, report.action == .schedule, report.result == .applied {
             return .waitingForCancel
         }

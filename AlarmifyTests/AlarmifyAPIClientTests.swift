@@ -491,7 +491,6 @@ final class AlarmifyAPIClientTests: XCTestCase {
     }
 }
 
-/// テスト中の HTTP 応答を差し替える URLProtocol
 /// 鳴らさない時間帯で抑止した履歴の、端末ごとの状態 (`AlarmHistoryEntry.quietHoursSuppression`) の判定
 final class QuietHoursSuppressionTests: XCTestCase {
     /// 判定する端末 (この iPhone の役) の device_id
@@ -551,21 +550,26 @@ final class QuietHoursSuppressionTests: XCTestCase {
         )
     }
 
-    /// この端末が前の登録を反映したまま (schedule/applied) の時は、取り消しの反映待ち。別の端末の報告では決めない
-    func testWaitingForCancelOnlyForThisDevice() {
+    /// 取り消しを送った抑止は、この端末の取り消しの反映の報告が来るまで反映待ち。別の端末の報告では決めない
+    func testWaitingForCancelUntilThisDeviceReports() {
         XCTAssertEqual(
-            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .schedule, result: .applied)])
+            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(suppressed: true, delivery: .init(successCount: 2, failureCount: 0), reports: [report(deviceID: "device-b", action: .cancel, result: .applied)])
                 .quietHoursSuppression(deviceID: deviceID),
             .waitingForCancel
         )
         XCTAssertEqual(
-            entry(suppressed: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: "device-b", action: .schedule, result: .applied)])
+            entry(suppressed: true, delivery: nil, reports: [report(deviceID: deviceID, action: .schedule, result: .applied)])
                 .quietHoursSuppression(deviceID: deviceID),
-            .skipped
+            .waitingForCancel
         )
     }
 }
 
+/// テスト中の HTTP 応答を差し替える URLProtocol
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: ((URLRequest) -> (Int, Data))?
 
