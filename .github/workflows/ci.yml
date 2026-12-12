@@ -21,7 +21,10 @@ on:
 jobs:
   # public repo のため macOS runner は無料 (private では使わない方針の例外)
   build-and-test:
-    runs-on: macos-26
+    # App Store Connect は 2027 年 4 月から iOS 27 SDK (Xcode 27 以降) でのビルドを必須にする (ITMS-90725)。
+    # Xcode 27 は macos-26 の image に無く、xcode-27 の label の image にだけ入っている
+    # (https://github.com/actions/runner-images/issues/15397 )
+    runs-on: xcode-27
     if: ${{ github.event_name != 'pull_request' && !contains(github.event.pull_request.title, '[Skip CI]') }}
     timeout-minutes: 30
     steps:
