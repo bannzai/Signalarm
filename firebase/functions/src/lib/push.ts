@@ -2,7 +2,7 @@ import type { Message, Messaging } from "firebase-admin/messaging";
 import type { AlarmStatus } from "../schema/index.js";
 
 /**
- * push の配送経路。どちらを本番採用するかは #13 の実機検証で確定する
+ * push の配送経路。本番は実機 + 実 APNs で発火を確認した notification-service を採用している (documents/PROJECT.md「技術方針」)
  * - notification-service: visible push + mutable-content。Notification Service Extension が AlarmKit に登録する
  * - background: content-available の background push。app 本体が登録する
  */

@@ -23,11 +23,11 @@ paths:
 
 ## Alarmify での運用ルール (方針)
 
-1. **サーバーからの指示は `AlarmRequest` (push payload の `alarm` キー) に正規化し、`AlarmKitScheduler.apply` の 1 経路で AlarmKit に反映する。** Notification Service Extension・background push・将来の ActivityKit 経路のいずれも同じ関数を呼び、経路ごとに登録ロジックを分岐させない
+1. **サーバーからの指示は `AlarmRequest` (push payload の `alarm` キー) に正規化し、`AlarmKitScheduler.apply` の 1 経路で AlarmKit に反映する。** Notification Service Extension・background push のどちらも同じ関数を呼び、経路ごとに登録ロジックを分岐させない
 2. **同じ id の再送は冪等にする。** `apply` は取消 → 登録で上書きするため、サーバーのリトライで二重登録しない
 3. **再スケジュールはリアクティブにせず手続的に明示呼び出しする。** 状態変化検知の自動実行は不意の解除・登録がアンコントローラブルになるため避ける
 4. **UserNotifications と併用する場合、主 (AlarmKit) のスケジュールを妨げないよう相手側のエラーは隔離する**
-5. **Extension からの `AlarmManager.shared.schedule` が通るか、App terminated / Device locked で通るかは未検証。** 検証結果は https://github.com/bannzai/IdeaMemo/issues/194 のチェックリストと本ルールに追記する
+5. **配送経路は Notification Service Extension を採用している (`documents/PROJECT.md`「技術方針」)。** 実機 + 実 APNs で、アプリを前面に出した状態の発火を確認した (2026-09-12)。その登録を Extension の `AlarmManager.shared.schedule` と app 本体の受信処理 (`didReceiveRemoteNotification`) のどちらが行ったかはログで切り分けていない (未確認)。App Background / App terminated / Device locked で Extension から登録できるかは未検証で、#14 の実機 QA で確かめて本ルールに追記する
 
 ## UserNotifications の制約 (事実)
 
