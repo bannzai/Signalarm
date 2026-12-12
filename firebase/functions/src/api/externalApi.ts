@@ -334,11 +334,11 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       // pro は失効日時を過ぎていない間だけ (失効の webhook が遅れても上限を解除したままにしない)
       const plan = effectivePlan(user, now);
       // この id の登録を端末へ送ったことがあり、端末に残り得るか (alarms の deliveredToDevices)。
-      // 抑止した登録でも、前に届けていた登録を時間帯の中へ移したものは、取り消しが届くまで端末に残り得るため引き継ぐ
+      // 抑止した登録でも、前に届けていた登録を時間帯の中へ移したものは、取り消しが届くまで端末に残り得るため引き継ぐ。
+      // 取り消し済み (canceled) の登録も、取り消しの push が届いていない場合があるため、送ったことがあれば引き継ぐ
       const deliveredToDevices =
         !suppressedByQuietHours ||
         (alarmSnapshot.exists &&
-          alarmSnapshot.get("status") === "scheduled" &&
           (alarmSnapshot.get("suppressedByQuietHours") !== true ||
             alarmSnapshot.get("deliveredToDevices") === true));
       // 別のトークンからの同じ内容は、そのトークンによる新しい登録として扱う (出どころと上限の付け替え)

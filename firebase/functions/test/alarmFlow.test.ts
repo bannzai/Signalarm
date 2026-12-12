@@ -1989,20 +1989,39 @@ describe("鳴らさない時間帯", () => {
     expect(context.sentBatches).toHaveLength(0);
   });
 
-  it("取り消し済みの登録を同じ id で時間帯の中へ登録し直しても、push しない", async () => {
+  it("端末へ届けた後に取り消した登録を同じ id で時間帯の中へ登録し直すと、取り消しを送り直す", async () => {
     await registerDevice();
     const issued = await issueApiToken();
     await setQuietHours(issued.id, overnight).expect(200);
     await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
+    // 取り消しの push が届かなかった (端末に登録が残り得る)
+    context.failNextPush();
     await request(externalApi)
       .delete(`/v1/alarms/${ALARM_ID}`)
       .set("authorization", `Bearer ${issued.token}`)
       .expect(200);
-    expect(context.sentBatches).toHaveLength(2);
 
     await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
-    expect(context.sentBatches).toHaveLength(2);
+    expect(context.sentBatches).toHaveLength(3);
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+  });
+
+  it("端末へ送ったことの無い抑止を取り消した後、同じ id で時間帯の中へ登録し直しても push しない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await setQuietHours(issued.id, overnight).expect(200);
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
+    await request(externalApi)
+      .delete(`/v1/alarms/${ALARM_ID}`)
+      .set("authorization", `Bearer ${issued.token}`)
+      .expect(200);
+    // DELETE は今までどおり取り消しを送る
+    expect(context.sentBatches).toHaveLength(1);
+
+    await postAlarm(issued.token, { id: ALARM_ID, fire_at: "2026-09-02T19:00:00Z" }).expect(200);
+
+    expect(context.sentBatches).toHaveLength(1);
   });
 
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
