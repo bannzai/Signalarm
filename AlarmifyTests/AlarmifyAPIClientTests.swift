@@ -619,12 +619,17 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
 /// サーバーのエラー応答を、画面に出す文 (表示言語の文) に変えることを検証する
 final class AlarmifyAPIErrorDescriptionTests: XCTestCase {
-    /// 完了条件 (issue #242) が表示を確かめる code と、日本語の表示言語で出る文
+    /// アプリが表示言語の文に置き換える code (issue #242 の完了条件の 4 つと、アプリ向け API・App Check が返す 5 つ) と、日本語の表示言語で出る文
     private let japaneseMessages: [String: String] = [
         "unauthenticated": "サインインを確認できませんでした。時間をおいてもう一度お試しください。",
         "plan_limit_exceeded": "現在のプランの上限に達しました。",
         "invalid_argument": "リクエストに正しくない値が含まれています。",
         "internal": "サーバーでエラーが発生しました。時間をおいてもう一度お試しください。",
+        "app_check_required": "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。",
+        "app_check_invalid": "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。",
+        "device_limit_exceeded": "登録できる端末の数の上限に達しました。",
+        "rate_limited": "リクエストが多すぎます。しばらく待ってからもう一度お試しください。",
+        "account_deleted": "このアカウントは削除されています。",
     ]
 
     /// アプリに同梱した表示言語 (`en` / `ja`) の .lproj から、code に対応する文を引く
