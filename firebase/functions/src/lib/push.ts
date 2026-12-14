@@ -40,6 +40,18 @@ export interface PushResult {
   errors: string[];
 }
 
+/**
+ * タイトル無しの登録と取り消しの通知の本文を、端末に引かせる Alarmify/Localizable.xcstrings のキー。
+ * サーバーは端末の表示言語を知らないため、APNs の loc-key で端末のアプリの Localizable.strings から表示言語の文を引かせる
+ * (https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification )。
+ * キーは開発言語 (en) の文そのものにする。訳の無い言語では en の文 (= キー) が出る。
+ * キーを含まない古いビルドで iOS がキーをそのまま出した場合も英語の文として読めるようにするため (古いビルドでの表示は未確認)
+ */
+export const alarmPushBodyLocKeys = {
+  scheduled: "Alarm registered",
+  canceled: "Alarm canceled",
+} as const satisfies Record<string, string>;
+
 export type PushSender = (messages: Message[]) => Promise<PushResult>;
 
 /**
@@ -64,7 +76,6 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
   }
 
   const visible = input.mode === "notification-service";
-  const body = input.action === "cancel" ? "アラームを取り消しました" : (input.title ?? "アラームを登録しました");
 
   return {
     token: input.fcmToken,
@@ -75,7 +86,16 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
       },
       payload: {
         aps: visible
-          ? { alert: { title: "Signalarm", body }, mutableContent: true, sound: "default" }
+          ? {
+              alert:
+                input.action === "cancel"
+                  ? { title: "Signalarm", locKey: alarmPushBodyLocKeys.canceled }
+                  : input.title
+                    ? { title: "Signalarm", body: input.title }
+                    : { title: "Signalarm", locKey: alarmPushBodyLocKeys.scheduled },
+              mutableContent: true,
+              sound: "default",
+            }
           : { contentAvailable: true },
         alarm,
       },
