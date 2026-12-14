@@ -46,6 +46,9 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
 
     /// メモリ上のトークンの時間帯を差し替え、更新後のトークンを返す。無いトークンは本物と同じ 404 を投げる
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
+        // 応答を待つ間の画面 (入力と戻るボタンを止める) を目で確かめられるよう、すぐには返さない。
+        // 3 秒は、画面の操作ツールで保存を押してから撮影・操作を差し込むのに足りる長さとして選んだ
+        try await Task.sleep(for: .seconds(3))
         guard let index = tokens.firstIndex(where: { $0.id == tokenID }) else {
             // 本物のバックエンド (appApi の PATCH /v1/api-tokens/{tokenId}) と同じ応答
             throw AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API token not found")

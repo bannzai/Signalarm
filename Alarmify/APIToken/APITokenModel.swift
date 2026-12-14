@@ -72,14 +72,18 @@ final class APITokenModel {
     }
 
     /// 一覧を取得し直して `tokens` を置き換える。取得の間に発行・失効・時間帯の保存が終わっていたら、
-    /// 応答はその書き換えより前の一覧の場合があるため捨てる (書き換えた操作の結果を残す)
+    /// 応答はその書き換えより前の一覧の場合があるため使わず、取得し直す。
+    /// 捨てて終えると、取得の間にアカウントが切り替わった時に古いアカウントの一覧が残り、
+    /// 呼び出し元が古い一覧で発行直後の平文の有無を判定するため、書き換えの後の一覧が届くまで続ける
     private func reloadTokens() async throws {
-        let mutationCountAtStart = tokensMutationCount
-        let fetchedTokens = try await client.apiTokens()
-        guard tokensMutationCount == mutationCountAtStart else {
-            return
+        while true {
+            let mutationCountAtStart = tokensMutationCount
+            let fetchedTokens = try await client.apiTokens()
+            if tokensMutationCount == mutationCountAtStart {
+                tokens = fetchedTokens
+                return
+            }
         }
-        tokens = fetchedTokens
     }
 
     func issue() async {
