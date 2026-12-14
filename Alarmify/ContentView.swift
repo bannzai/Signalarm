@@ -422,26 +422,20 @@ struct ContentView: View {
     private func historyStatusText(_ entry: AlarmHistoryEntry, now: Date) -> Text {
         switch entry.status {
         case .canceled:
-            let report = entry.deviceReport(deviceID: DeviceIdentifier.current)
-            if let report, report.action == .cancel, report.result == .failed {
+            switch entry.cancellation(deviceID: DeviceIdentifier.current) {
+            case .cancelFailed(let error):
                 // この iPhone にはアラームが残っていて鳴り得るので、取り消し済みと言い切らない
-                return cancelFailedText(error: report.error)
-            }
-            if let report, report.action == .cancel {
+                return cancelFailedText(error: error)
+            case .cancelPushMayNotHaveReached:
+                return cancelPushMayNotHaveReachedText
+            case .waitingForCancel:
+                // この iPhone に残り得るまま、取り消しの指示がまだ反映されていない
+                // ja: 取り消し済み (この iPhone への反映を待っています)
+                return Text("Canceled, waiting for this iPhone")
+            case .notOnDevice, nil:
                 // ja: 取り消し済み
                 return Text("Canceled")
             }
-            if let delivery = entry.delivery, delivery.failureCount > 0 {
-                // 配送結果は端末ごとではなく全端末の合計のため、他の端末には届いていても、報告の無いこの端末に届いていない可能性がある間は取り消し済みと言い切らない
-                return cancelPushMayNotHaveReachedText
-            }
-            if let report, report.action == .schedule, report.result == .applied {
-                // この iPhone に登録済みのまま、取り消しの指示がまだ反映されていない
-                // ja: 取り消し済み (この iPhone への反映を待っています)
-                return Text("Canceled, waiting for this iPhone")
-            }
-            // ja: 取り消し済み
-            return Text("Canceled")
         case .scheduled:
             switch entry.quietHoursSuppression(deviceID: DeviceIdentifier.current) {
             case .cancelFailed(let error):
@@ -452,7 +446,7 @@ struct ContentView: View {
                 // 届けていた登録の取り消しを、この iPhone がまだ反映していない
                 // ja: この iPhone への反映を待っています
                 return Text("Waiting for this iPhone")
-            case .skipped:
+            case .notOnDevice:
                 // ja: 鳴らさない時間帯のためスキップ
                 return Text("Skipped for quiet hours")
             case nil:
