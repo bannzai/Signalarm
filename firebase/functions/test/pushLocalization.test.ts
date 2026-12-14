@@ -67,7 +67,7 @@ function displayedNotificationBody(input: Pick<AlarmPushInput, "action" | "fireA
   return alert.body;
 }
 
-describe("タイトル無しの登録と取り消しの通知の本文", () => {
+describe("登録と取り消しの通知の本文", () => {
   for (const each of [
     { name: "タイトル無しの登録", input: { action: "schedule", fireAt, title: null }, ja: "アラームを登録しました" },
     { name: "取り消し", input: { action: "cancel", fireAt: null, title: null }, ja: "アラームを取り消しました" },
