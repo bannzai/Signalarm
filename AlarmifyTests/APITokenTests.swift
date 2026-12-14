@@ -277,6 +277,51 @@ final class APITokenTests: XCTestCase {
         XCTAssertFalse(model.loading)
     }
 
+    /// 失効の応答を待つ間に始めた一覧の取得は、失効より前の一覧を受け取っても、失効したトークンを一覧に戻さない
+    @MainActor
+    func testLoadStartedDuringRevokeDoesNotBringBackTheRevokedToken() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let revoke = Task { await model.revoke(id: "tok_1") }
+        try await client.waitForPendingRevokes(count: 1)
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondRevoke()
+        // 失効の後の取得 (revoke の中) と、失効より前に始めた取得 (load) の 2 件が待つ
+        try await client.waitForPendingAPITokens(count: 2)
+        // 失効より前の一覧 (失効したトークンがある) が load に届く
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        client.respondAPITokens([])
+        await revoke.value
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await reload.value
+
+        XCTAssertEqual(model.tokens.map(\.id), [])
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 一覧の取得に失敗した時は、エラーを出し、表示中の一覧をそのまま残す
+    @MainActor
+    func testLoadFailureShowsTheErrorAndKeepsTheList() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        let initialLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await initialLoad.value
+
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await reload.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+        XCTAssertFalse(model.loading)
+    }
+
     /// 切り替え後のアカウントのトークン (id が `tok_2`)
     private static let otherAccountToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
 
@@ -286,7 +331,7 @@ final class APITokenTests: XCTestCase {
     }
 }
 
-/// 一覧の取得・時間帯の保存・発行の応答を、テストが決めた順で返す呼び出し口。
+/// 一覧の取得・時間帯の保存・発行・失効の応答を、テストが決めた順で返す呼び出し口。
 /// 呼ばれた要求は応答を返すまで待たせ、`respond...` で古い要求から順に返す。ほかの API は使わないため呼ばれたら失敗させる
 final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 返していない要求の待ち合わせ。`lock` の中でだけ触る
@@ -295,11 +340,15 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     private var pendingUpdates: [CheckedContinuation<APIToken, Error>] = []
     /// 返していない発行の待ち合わせ。`lock` の中でだけ触る
     private var pendingIssues: [CheckedContinuation<IssuedAPIToken, Error>] = []
+    /// 返していない失効の待ち合わせ。`lock` の中でだけ触る
+    private var pendingRevokes: [CheckedContinuation<Void, Error>] = []
     /// 待ち合わせの配列を、テストと呼び出し側のスレッドから守る
     private let lock = NSLock()
 
     /// 呼ばれていない API を使った時の失敗
     private struct UnexpectedCall: Error {}
+    /// `failAPITokens` が一覧の取得に返す失敗
+    private struct APITokensFailure: Error {}
 
     /// 待ち合わせの数が `count` になるまで待つ。来なければ (呼び出し側が要求を送らなければ) 失敗する
     /// (上限の 100,000 回は、要求が届くまでに必要な Task の切り替えに十分な回数として選んだ)
@@ -326,6 +375,21 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 発行の要求が `count` 件届くまで待つ
     func waitForPendingIssues(count: Int) async throws {
         try await waitUntil(count: count) { pendingIssues.count }
+    }
+
+    /// 失効の要求が `count` 件届くまで待つ
+    func waitForPendingRevokes(count: Int) async throws {
+        try await waitUntil(count: count) { pendingRevokes.count }
+    }
+
+    /// いちばん古い失効を成功させる
+    func respondRevoke() {
+        lock.withLock { pendingRevokes.removeFirst() }.resume()
+    }
+
+    /// いちばん古い一覧の取得を失敗させる
+    func failAPITokens() {
+        lock.withLock { pendingAPITokens.removeFirst() }.resume(throwing: APITokensFailure())
     }
 
     /// いちばん古い発行に `issued` を返す
@@ -365,8 +429,12 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
             lock.withLock { pendingIssues.append(continuation) }
         }
     }
-    /// このテストでは使わないため、呼ばれたら失敗させる
-    func revokeAPIToken(id: String) async throws { throw UnexpectedCall() }
+    /// 失効。`respondRevoke` が返すまで待たせる
+    func revokeAPIToken(id: String) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingRevokes.append(continuation) }
+        }
+    }
     /// このテストでは使わないため、呼ばれたら失敗させる
     func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] { throw UnexpectedCall() }
     /// このテストでは使わないため、呼ばれたら失敗させる
