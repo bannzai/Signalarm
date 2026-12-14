@@ -6,9 +6,17 @@ import Observation
 @Observable
 final class APITokenModel {
     private let session: AccountSession
+    /// 一覧の取得・発行・失効・時間帯の保存に使う呼び出し口の差し替え。nil の間は `session.client` を使う
+    /// (開発者メニューで差し替わるため、保持せず毎回読む)。テストは応答の順序を制御できる実装を渡す
+    private let clientOverride: AlarmifyAPIClient?
 
     private(set) var tokens: [APIToken] = []
-    private(set) var loading = false
+    /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
+    /// 操作ごとに数え、先に終わった操作が、まだ実行中の別の操作を終わったことにしないようにする
+    private var runningOperationCount = 0
+    /// `tokens` を発行・失効・時間帯の保存で書き換えた回数。
+    /// 一覧の取得の応答は、取得の間に終わった書き換えより前の一覧の場合があるため、この値が取得の前後で変わっていたら捨てる
+    private var tokensMutationCount = 0
     /// 直前の操作で発生したエラーの説明。成功したら nil に戻す
     private(set) var errorMessage: String?
     /// 発行直後のトークン。平文を表示できるのはこの 1 回だけなので、画面から明示的に閉じるまで保持する
@@ -18,9 +26,21 @@ final class APITokenModel {
     var paywallTrigger: PaywallTrigger?
 
     /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
-    /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)
-    init(session: AccountSession? = nil) {
+    /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
+    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値
+    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil) {
         self.session = session ?? .shared
+        self.clientOverride = clientOverride
+    }
+
+    /// 実行中の操作があるか。画面は二重送信を防ぐためにボタンを無効にする
+    var loading: Bool {
+        runningOperationCount > 0
+    }
+
+    /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
+    private var client: AlarmifyAPIClient {
+        clientOverride ?? session.client
     }
 
     /// 発行直後のトークンをそのまま使える curl の例
@@ -37,10 +57,10 @@ final class APITokenModel {
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
     func load() async {
-        loading = true
-        defer { loading = false }
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
         do {
-            tokens = try await session.client.apiTokens()
+            try await reloadTokens()
             // 切り替え前のアカウントで発行したトークンは統合で削除されるため、今のアカウントの一覧に無い平文を表示に残さない
             if let issued, !tokens.contains(where: { $0.id == issued.token.id }) {
                 self.issued = nil
@@ -51,12 +71,24 @@ final class APITokenModel {
         }
     }
 
+    /// 一覧を取得し直して `tokens` を置き換える。取得の間に発行・失効・時間帯の保存が終わっていたら、
+    /// 応答はその書き換えより前の一覧の場合があるため捨てる (書き換えた操作の結果を残す)
+    private func reloadTokens() async throws {
+        let mutationCountAtStart = tokensMutationCount
+        let fetchedTokens = try await client.apiTokens()
+        guard tokensMutationCount == mutationCountAtStart else {
+            return
+        }
+        tokens = fetchedTokens
+    }
+
     func issue() async {
-        loading = true
-        defer { loading = false }
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
         do {
-            issued = try await session.client.issueAPIToken()
-            tokens = try await session.client.apiTokens()
+            issued = try await client.issueAPIToken()
+            tokensMutationCount += 1
+            try await reloadTokens()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -68,13 +100,14 @@ final class APITokenModel {
     }
 
     func revoke(id: String) async {
-        loading = true
-        defer { loading = false }
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
         do {
-            try await session.client.revokeAPIToken(id: id)
+            try await client.revokeAPIToken(id: id)
             // 失効させたトークンの平文を表示したままにしない
             if issued?.token.id == id { issued = nil }
-            tokens = try await session.client.apiTokens()
+            tokensMutationCount += 1
+            try await reloadTokens()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -84,10 +117,11 @@ final class APITokenModel {
     /// トークンの鳴らさない時間帯を保存する。nil で外す。成功したら一覧の該当トークンを応答で置き換える。
     /// 失敗はこの画面の `errorMessage` に残さず投げる (時間帯の画面が自分のエラーとして出し、一覧の画面へ持ち越さないため)
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws {
-        loading = true
-        defer { loading = false }
-        let updated = try await session.client.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
-        tokens = tokens.map { $0.id == updated.id ? updated : $0 }
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
+        let updatedToken = try await client.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
+        tokens = tokens.map { $0.id == updatedToken.id ? updatedToken : $0 }
+        tokensMutationCount += 1
     }
 
     /// 発行直後の平文表示を閉じる

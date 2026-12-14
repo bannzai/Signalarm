@@ -23447,6 +23447,26 @@
         }
       }
     },
+    "This example's time (%@ on this iPhone) falls in this token's quiet hours, so it won't ring. fire_at is in UTC (Z)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この例の時刻 (この iPhone の時刻で%@) はこのトークンの鳴らさない時間帯に入るため鳴りません。fire_at は UTC (Z) で指定します。"
+          }
+        }
+      }
+    },
+    "This example rings at %@ on this iPhone unless it falls in this token's quiet hours. fire_at is in UTC (Z)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この例はこの iPhone の時刻で%@に鳴ります (このトークンの鳴らさない時間帯に入る時は鳴りません)。fire_at は UTC (Z) で指定します。"
+          }
+        }
+      }
+    },
     "This iPhone rings" : {
       "localizations" : {
         "ja" : {

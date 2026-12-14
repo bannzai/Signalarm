@@ -199,6 +199,7 @@ struct APITokenView: View {
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
             CurlExampleWithFireTime(
                 curl: { curlExample(secret: secret, token: token, fireDate: $0) },
+                quietHours: token.quietHours,
                 copyIdentifier: "api_token_curl_copy_\(token.id)"
             )
             // チップは幅に収まらない分を次の行へ送る (名前を省略しない)
@@ -235,6 +236,8 @@ struct APITokenView: View {
 struct CurlExampleWithFireTime: View {
     /// 発火日時を受け取り、それを fire_at に埋め込んだ curl の例を返す
     let curl: (Date) -> String
+    /// 例を送るトークンの鳴らさない時間帯。nil は未設定 (いつでも鳴らす)
+    let quietHours: QuietHours?
     /// コピーボタンの accessibilityIdentifier
     let copyIdentifier: String
 
@@ -245,26 +248,47 @@ struct CurlExampleWithFireTime: View {
             VStack(spacing: 8) {
                 // コピーは表示中の例をそのまま使い、注記の時刻と揃える
                 CodeBlock(code: curl(fireDate), copyIdentifier: copyIdentifier)
-                CurlExampleFireTimeNote(fireDate: fireDate)
+                CurlExampleFireTimeNote(fireDate: fireDate, quietHours: quietHours)
             }
         }
     }
 }
 
 /// curl の例の fire_at (UTC) が、この端末のタイムゾーンで何日の何時に当たるかの注記。
-/// fire_at は `Z` 付きの UTC で書くため、例だけでは端末の時刻でいつ鳴るかが読み取れない
+/// fire_at は `Z` 付きの UTC で書くため、例だけでは端末の時刻でいつ鳴るかが読み取れない。
+/// 発火日時がトークンの鳴らさない時間帯に入る時は、サーバーが受け付けても鳴らない (Issue #224) ため、鳴ると案内しない
 struct CurlExampleFireTimeNote: View {
     /// curl の例に埋め込んだ発火日時
     let fireDate: Date
+    /// 例を送るトークンの鳴らさない時間帯。nil は未設定 (いつでも鳴らす)
+    let quietHours: QuietHours?
+
+    /// 発火日時を端末のタイムゾーンで秒まで出す書式
+    private static let fireDateFormat = Date.FormatStyle.dateTime.month(.defaultDigits).day().hour().minute(.twoDigits).second(.twoDigits).timeZone(.specificName(.short))
 
     var body: some View {
-        // ja: この例はこの iPhone の時刻で%@に鳴ります。fire_at は UTC (Z) で指定します。
-        Text("This example rings at \(fireDate, format: .dateTime.month(.defaultDigits).day().hour().minute(.twoDigits).second(.twoDigits).timeZone(.specificName(.short))) on this iPhone. fire_at is in UTC (Z).")
+        noteText
             .font(.footnote)
             .foregroundStyle(Color.paperTertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("curl_example_fire_time")
+    }
+
+    /// 時間帯に入るか (`QuietHours.contains(date:)`) で文言を選んだ注記
+    private var noteText: Text {
+        switch quietHours?.contains(date: fireDate) {
+        case true?:
+            // ja: この例の時刻 (この iPhone の時刻で%@) はこのトークンの鳴らさない時間帯に入るため鳴りません。fire_at は UTC (Z) で指定します。
+            Text("This example's time (\(fireDate, format: Self.fireDateFormat) on this iPhone) falls in this token's quiet hours, so it won't ring. fire_at is in UTC (Z).")
+        case nil where quietHours != nil:
+            // 時間帯のタイムゾーンをこの端末が知らず判定できない時は、鳴ると言い切らない
+            // ja: この例はこの iPhone の時刻で%@に鳴ります (このトークンの鳴らさない時間帯に入る時は鳴りません)。fire_at は UTC (Z) で指定します。
+            Text("This example rings at \(fireDate, format: Self.fireDateFormat) on this iPhone unless it falls in this token's quiet hours. fire_at is in UTC (Z).")
+        default:
+            // ja: この例はこの iPhone の時刻で%@に鳴ります。fire_at は UTC (Z) で指定します。
+            Text("This example rings at \(fireDate, format: Self.fireDateFormat) on this iPhone. fire_at is in UTC (Z).")
+        }
     }
 }
 
@@ -310,6 +334,7 @@ enum QuietHoursClock {
     /// `date` の GMT の時と分を 0 時からの経過分にする
     static func minute(date: Date) -> Int {
         let components = calendar.dateComponents([.hour, .minute], from: date)
+        // 要求した時と分が欠けた時の値。0 は 0〜1439 分の範囲に収まり、サーバーが受け付ける時間帯の端のまま保てる
         return (components.hour ?? 0) * 60 + (components.minute ?? 0)
     }
 }
@@ -334,12 +359,17 @@ struct QuietHoursView: View {
     @State private var timeZoneIdentifier: String
     /// この画面の保存に失敗した時の説明。一覧の画面の `model.errorMessage` とは分けて持つ
     @State private var saveErrorMessage: String?
+    /// この画面の保存の応答を待っているか。待つ間は入力と戻る操作を止め、送った値と画面の値をずらさない
+    /// (一覧の取得でも立つ `model.loading` とは分けて持つ)
+    @State private var saving = false
 
     /// 初めて設定する時の始まり。Issue #224 の「夜中には鳴らしたくない」に合わせて 23:00 にする
     private static let defaultStartMinute = 23 * 60
     /// 初めて設定する時の終わり。一般的な起床時刻の 07:00 にする
     private static let defaultEndMinute = 7 * 60
 
+    /// `model` で保存する画面を、`token` の今の時間帯 (未設定なら初めて設定する時の値) で始める。
+    /// 編集用の `@State` の初期値を `token` から作るため、memberwise init ではなく手書きにする
     init(model: APITokenModel, token: APIToken) {
         self.model = model
         self.token = token
@@ -402,6 +432,8 @@ struct QuietHoursView: View {
                     }
                 }
                 .card()
+                // 送った値と画面の値がずれないよう、保存の応答を待つ間は変えさせない
+                .disabled(saving)
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                 .padding(.top, 8)
 
@@ -424,7 +456,11 @@ struct QuietHoursView: View {
                 }
 
                 Button {
+                    saving = true
+                    // 前回の失敗を、今回の保存の結果のように出し続けない
+                    saveErrorMessage = nil
                     Task {
+                        defer { saving = false }
                         do {
                             try await model.updateQuietHours(
                                 tokenID: token.id,
@@ -442,7 +478,7 @@ struct QuietHoursView: View {
                     Text("Save")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(model.loading || (enabled && isSameTime))
+                .disabled(saving || model.loading || (enabled && isSameTime))
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                 .padding(.top, 20)
                 .accessibilityIdentifier("quiet_hours_save")
@@ -462,6 +498,8 @@ struct QuietHoursView: View {
         // ja: 鳴らさない時間帯
         .navigationTitle(Text("Quiet hours"))
         .navigationBarTitleDisplayMode(.inline)
+        // 保存の応答を待つ間に一覧へ戻ると、失敗を出す場所が無くなり、利用者は保存できたと思ったままになる
+        .navigationBarBackButtonHidden(saving)
     }
 }
 

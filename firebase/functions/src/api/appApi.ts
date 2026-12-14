@@ -119,14 +119,14 @@ function nextCursor(snapshot: QuerySnapshot<DocumentData>, limit: number): strin
 }
 
 /** API トークン 1 件の応答 (GET /v1/api-tokens の要素と PATCH /v1/api-tokens/{tokenId} の応答)。平文とハッシュは含めない */
-function apiTokenItem(tokenID: string, data: DocumentData): Record<string, unknown> {
-  const quietHours = (data.quietHours as QuietHours | null | undefined) ?? null;
+function apiTokenItem(tokenID: string, apiTokenData: DocumentData): Record<string, unknown> {
+  const quietHours = (apiTokenData.quietHours as QuietHours | null | undefined) ?? null;
   return {
     id: tokenID,
-    name: data.name,
-    prefix: data.prefix,
-    created_at: (data.createdAt as Timestamp).toDate().toISOString(),
-    last_used_at: (data.lastUsedAt as Timestamp | null | undefined)?.toDate().toISOString() ?? null,
+    name: apiTokenData.name,
+    prefix: apiTokenData.prefix,
+    created_at: (apiTokenData.createdAt as Timestamp).toDate().toISOString(),
+    last_used_at: (apiTokenData.lastUsedAt as Timestamp | null | undefined)?.toDate().toISOString() ?? null,
     quiet_hours: quietHours && {
       start_minute: quietHours.startMinute,
       end_minute: quietHours.endMinute,

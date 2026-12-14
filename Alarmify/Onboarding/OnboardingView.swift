@@ -308,6 +308,7 @@ struct OnboardingView: View {
                 .card(border: .signalLine)
                 CurlExampleWithFireTime(
                     curl: { tokenModel.curlExample(issued: issued, fireDate: $0) },
+                    quietHours: issued.token.quietHours,
                     copyIdentifier: "onboarding_curl_copy"
                 )
             }
