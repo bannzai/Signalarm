@@ -28,6 +28,7 @@
 		B9D380F69A74168B936F4FAF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A3855C5317EACB9CD0D7B34D /* Assets.xcassets */; };
 		BEDCB68CE5413BC4E1A30603 /* AlarmifyWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DD26D2F97131F4A50684C1E /* AlarmifyWidgetBundle.swift */; };
 		DCE4F709E7AE80B1CF878A32 /* AlarmRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A65A1C2946B3D5F000921443 /* AlarmRequestTests.swift */; };
+		65713729444E4BBC31920AF2 /* PushNotificationLocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C441B8C29ABD64EE89EC51 /* PushNotificationLocalizationTests.swift */; };
 		0D7327D88A274C7BB56113AF /* DebugPushPayloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A8ABF51FF4FB197A3C915 /* DebugPushPayloadTests.swift */; };
 		7C1E4A9B2D3F4E5A8B6C0D02 /* DebugAlarmLimitProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E4A9B2D3F4E5A8B6C0F02 /* DebugAlarmLimitProbeTests.swift */; };
 		DF5F29343C850077D3CECD66 /* AlarmKitScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF42B6B43C8D0969ECFA49E8 /* AlarmKitScheduler.swift */; };
@@ -187,6 +188,7 @@
 		77F0EDE7A7D5B739462304A9 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		A3855C5317EACB9CD0D7B34D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A65A1C2946B3D5F000921443 /* AlarmRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmRequestTests.swift; sourceTree = "<group>"; };
+		88C441B8C29ABD64EE89EC51 /* PushNotificationLocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationLocalizationTests.swift; sourceTree = "<group>"; };
 		9E1A8ABF51FF4FB197A3C915 /* DebugPushPayloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugPushPayloadTests.swift; sourceTree = "<group>"; };
 		7C1E4A9B2D3F4E5A8B6C0F02 /* DebugAlarmLimitProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugAlarmLimitProbeTests.swift; sourceTree = "<group>"; };
 		AF42B6B43C8D0969ECFA49E8 /* AlarmKitScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitScheduler.swift; sourceTree = "<group>"; };
@@ -429,6 +431,7 @@
 				9E2903ECD26746A0BF767878 /* SharedStoreLockTests.swift */,
 				2777C0D279353A7CDA9FEFD5 /* AlarmKitSchedulerTests.swift */,
 				A65A1C2946B3D5F000921443 /* AlarmRequestTests.swift */,
+				88C441B8C29ABD64EE89EC51 /* PushNotificationLocalizationTests.swift */,
 				9E1A8ABF51FF4FB197A3C915 /* DebugPushPayloadTests.swift */,
 				7C1E4A9B2D3F4E5A8B6C0F02 /* DebugAlarmLimitProbeTests.swift */,
 				36124CAE4A04440814C4E92A /* IntegrationRecipeTests.swift */,
@@ -972,6 +975,7 @@
 				B7E4C2A19D3F4E6A8C1B2D31 /* PurchaseSignInGateTests.swift in Sources */,
 				3128294A0AE941836D9E53FD /* StoreKitConfigurationTests.swift in Sources */,
 				DCE4F709E7AE80B1CF878A32 /* AlarmRequestTests.swift in Sources */,
+				65713729444E4BBC31920AF2 /* PushNotificationLocalizationTests.swift in Sources */,
 				9A39FEEA7DB51F2AFA56F016 /* AlarmKitSchedulerTests.swift in Sources */,
 				D2A25BFA4F043C07A2EEA4F5 /* AlarmApplyReportQueueTests.swift in Sources */,
 				1CD11AA85286485F9F205BCF /* SharedStoreLockTests.swift in Sources */,
