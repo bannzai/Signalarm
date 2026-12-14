@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A245000000000000000000B4 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1D59240FA08DA6A59E19F97 /* Localizable.xcstrings */; };
 		A245000000000000000000B1 /* AlarmNotificationContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A245000000000000000000F1 /* AlarmNotificationContent.swift */; };
 		A245000000000000000000B2 /* AlarmNotificationContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A245000000000000000000F1 /* AlarmNotificationContent.swift */; };
 		A245000000000000000000B3 /* AlarmNotificationContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A245000000000000000000F2 /* AlarmNotificationContentTests.swift */; };
@@ -891,6 +892,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				640000000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				A245000000000000000000B4 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
