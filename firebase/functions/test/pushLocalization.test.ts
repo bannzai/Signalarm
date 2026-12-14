@@ -67,10 +67,14 @@ function displayedNotificationBody(input: Pick<AlarmPushInput, "action" | "fireA
   return alert.body;
 }
 
-describe("タイトル無しの登録と取り消しの通知の本文", () => {
+describe("登録と取り消しの通知の本文", () => {
   for (const each of [
     { name: "タイトル無しの登録", input: { action: "schedule", fireAt, title: null }, ja: "アラームを登録しました" },
     { name: "取り消し", input: { action: "cancel", fireAt: null, title: null }, ja: "アラームを取り消しました" },
+    // 空の本文の通知を出さないため、空文字のタイトルはタイトル無しと同じに扱う (PR #246 の仕様)
+    { name: "空文字のタイトルの登録", input: { action: "schedule", fireAt, title: "" }, ja: "アラームを登録しました" },
+    // 取り消しの通知は、登録時のタイトルが付いていても取り消しの本文にする
+    { name: "タイトル付きの取り消し", input: { action: "cancel", fireAt: null, title: "Deploy finished" }, ja: "アラームを取り消しました" },
   ] as const) {
     it(`${each.name}は固定の本文を送らず、アプリのカタログのキーで表示言語の本文を引かせる`, () => {
       const alert = visibleMessage(each.input).apns?.payload?.aps.alert;
