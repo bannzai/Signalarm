@@ -6,6 +6,7 @@ import { alarmPushBodyLocKeys, buildAlarmMessage, type AlarmPushInput } from "..
 /** ひらがな・カタカナ・CJK 統合漢字 */
 const japaneseCharacters = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
+/** 登録の指示に付ける発火時刻。本文の言語に関わらない任意の時刻 */
 const fireAt = new Date("2026-09-03T07:00:00Z");
 
 /** notification-service の配送経路で、渡した指示の push を組み立てる */
@@ -40,6 +41,7 @@ function findCatalogPath(): string {
   throw new Error("Alarmify/Localizable.xcstrings が見つかりません");
 }
 
+/** リポジトリの Alarmify/Localizable.xcstrings の中身 */
 const catalog = JSON.parse(readFileSync(findCatalogPath(), "utf8")) as StringCatalog;
 
 /** カタログから引いた表示言語の本文。開発言語 (en) はキーそのものを訳として使うため、訳が無ければキーを返す */
