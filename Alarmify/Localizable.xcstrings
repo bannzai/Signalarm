@@ -26450,6 +26450,94 @@
           }
         }
       }
+    },
+    "Couldn't verify your sign-in. Please try again later." : {
+      "comment" : "サーバーが認証の失敗 (error.code が unauthenticated) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインインを確認できませんでした。時間をおいてもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn't verify this app. Please update to the latest version and try again." : {
+      "comment" : "サーバーが App Check の失敗 (error.code が app_check_required / app_check_invalid) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "You've reached the limit of your current plan." : {
+      "comment" : "サーバーがプランの上限 (error.code が plan_limit_exceeded) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のプランの上限に達しました。"
+          }
+        }
+      }
+    },
+    "You've reached the maximum number of devices." : {
+      "comment" : "サーバーが端末数の上限 (error.code が device_limit_exceeded) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録できる端末の数の上限に達しました。"
+          }
+        }
+      }
+    },
+    "The request contains an invalid value." : {
+      "comment" : "サーバーが入力の誤り (error.code が invalid_argument) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストに正しくない値が含まれています。"
+          }
+        }
+      }
+    },
+    "Too many requests. Please wait a moment and try again." : {
+      "comment" : "サーバーがレート制限 (error.code が rate_limited) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストが多すぎます。しばらく待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "This account has been deleted." : {
+      "comment" : "サーバーが削除済みのアカウント (error.code が account_deleted) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアカウントは削除されています。"
+          }
+        }
+      }
+    },
+    "Something went wrong on the server. Please try again later." : {
+      "comment" : "サーバーの内部エラー (error.code が internal) の時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーでエラーが発生しました。時間をおいてもう一度お試しください。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

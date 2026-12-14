@@ -30,7 +30,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
             throw AlarmifyAPIError.server(
                 statusCode: 403,
                 code: AlarmifyAPIError.planLimitExceededCode,
-                message: "free プランで発行できる API トークンは \(Self.freePlanAPITokenLimit) 個までです"
+                message: "The free plan allows up to \(Self.freePlanAPITokenLimit) API tokens"
             )
         }
         issuedCount += 1
@@ -48,7 +48,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
         guard let index = tokens.firstIndex(where: { $0.id == tokenID }) else {
             // 本物のバックエンド (appApi の PATCH /v1/api-tokens/{tokenId}) と同じ応答
-            throw AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API トークンが見つかりません")
+            throw AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API token not found")
         }
         let current = tokens[index]
         tokens[index] = APIToken(
