@@ -493,16 +493,18 @@ final class AlarmifyAPIClientTests: XCTestCase {
     }
 }
 
-/// 鳴らさない時間帯で抑止した履歴の、端末ごとの状態 (`AlarmHistoryEntry.quietHoursSuppression`) の判定
-final class QuietHoursSuppressionTests: XCTestCase {
+/// 抑止した履歴と取り消し済みの履歴の、端末ごとの取り消しの反映の状態
+/// (`AlarmHistoryEntry.quietHoursSuppression`・`AlarmHistoryEntry.cancellation`) の判定
+final class DeviceCancelStateTests: XCTestCase {
     /// 判定する端末 (この iPhone の役) の device_id
     private let deviceID = "device-a"
 
-    /// 抑止の有無・送ったことがあるか・配送結果・端末の報告だけを変えた履歴 1 件を作る
-    private func entry(suppressed: Bool, delivered: Bool, delivery: AlarmHistoryEntry.Delivery?, reports: [AlarmHistoryEntry.DeviceReport]) -> AlarmHistoryEntry {
+    /// 状態・抑止の有無・送ったことがあるか・配送結果・端末の報告だけを変えた履歴 1 件を作る
+    /// (`status` の既定の `scheduled` は、抑止した登録がサーバーで取る状態)
+    private func entry(status: AlarmHistoryEntry.Status = .scheduled, suppressed: Bool, delivered: Bool, delivery: AlarmHistoryEntry.Delivery?, reports: [AlarmHistoryEntry.DeviceReport]) -> AlarmHistoryEntry {
         AlarmHistoryEntry(
             id: "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e",
-            status: .scheduled,
+            status: status,
             title: nil,
             fireAt: .now.addingTimeInterval(60 * 60),
             createdAt: .now,
@@ -519,6 +521,7 @@ final class QuietHoursSuppressionTests: XCTestCase {
         AlarmHistoryEntry.DeviceReport(deviceID: deviceID, action: action, result: result, error: error, occurredAt: .now)
     }
 
+    /// 抑止していない登録は、抑止の状態を持たない (nil)
     func testNotSuppressedIsNil() {
         XCTAssertNil(entry(suppressed: false, delivered: true, delivery: nil, reports: []).quietHoursSuppression(deviceID: deviceID))
     }
@@ -527,12 +530,12 @@ final class QuietHoursSuppressionTests: XCTestCase {
     func testSkippedWhenNeverDeliveredOrCancelApplied() {
         XCTAssertEqual(
             entry(suppressed: true, delivered: false, delivery: .init(successCount: 0, failureCount: 0), reports: []).quietHoursSuppression(deviceID: deviceID),
-            .skipped
+            .notOnDevice
         )
         XCTAssertEqual(
             entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
                 .quietHoursSuppression(deviceID: deviceID),
-            .skipped
+            .notOnDevice
         )
     }
 
@@ -555,7 +558,7 @@ final class QuietHoursSuppressionTests: XCTestCase {
         XCTAssertEqual(
             entry(suppressed: true, delivered: true, delivery: .init(successCount: 1, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
                 .quietHoursSuppression(deviceID: deviceID),
-            .skipped
+            .notOnDevice
         )
     }
 
@@ -574,6 +577,66 @@ final class QuietHoursSuppressionTests: XCTestCase {
             entry(suppressed: true, delivered: true, delivery: .init(successCount: 2, failureCount: 0), reports: [report(deviceID: "device-b", action: .cancel, result: .applied)])
                 .quietHoursSuppression(deviceID: deviceID),
             .waitingForCancel
+        )
+    }
+
+    /// 取り消していない登録は、取り消しの状態を持たない (nil)
+    func testNotCanceledHasNoCancellation() {
+        XCTAssertNil(entry(status: .scheduled, suppressed: false, delivered: true, delivery: nil, reports: []).cancellation(deviceID: deviceID))
+    }
+
+    /// 端末へ送ったことのある取り消し済みの登録は、この端末の報告が無い間は反映待ち (Issue #241)。
+    /// 別の端末の取り消しの報告では決めない
+    func testCanceledWaitsForThisDeviceWhenDeliveredWithoutReport() {
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: []).cancellation(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 2, failureCount: 0), reports: [report(deviceID: "device-b", action: .cancel, result: .applied)])
+                .cancellation(deviceID: deviceID),
+            .waitingForCancel
+        )
+    }
+
+    /// 端末へ送ったことの無い取り消し済みの登録 (送る前の抑止・この値を返す前のバックエンド) は、報告が無くても取り消し済み
+    func testCanceledIsNotOnDeviceWhenNeverDelivered() {
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: true, delivered: false, delivery: .init(successCount: 1, failureCount: 0), reports: []).cancellation(deviceID: deviceID),
+            .notOnDevice
+        )
+    }
+
+    /// この端末の報告で決まる取り消し済みの状態: 取り消しの反映は取り消し済み、取り消しの失敗はその説明、
+    /// 登録を反映したまま取り消しの報告が無ければ反映待ち、登録に失敗していれば取り消すアラームが無いため取り消し済み
+    func testCanceledFollowsThisDeviceReport() {
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 1, failureCount: 1), reports: [report(deviceID: deviceID, action: .cancel, result: .applied)])
+                .cancellation(deviceID: deviceID),
+            .notOnDevice
+        )
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .cancel, result: .failed, error: "not found")])
+                .cancellation(deviceID: deviceID),
+            .cancelFailed(error: "not found")
+        )
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: false, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .schedule, result: .applied)])
+                .cancellation(deviceID: deviceID),
+            .waitingForCancel
+        )
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 1, failureCount: 0), reports: [report(deviceID: deviceID, action: .schedule, result: .failed, error: "limit")])
+                .cancellation(deviceID: deviceID),
+            .notOnDevice
+        )
+    }
+
+    /// 取り消しの push の配送に失敗した端末があり、この端末の取り消しの報告が無い時は、取り消し済みと言い切らない
+    func testCanceledPushMayNotHaveReached() {
+        XCTAssertEqual(
+            entry(status: .canceled, suppressed: false, delivered: true, delivery: .init(successCount: 1, failureCount: 1), reports: []).cancellation(deviceID: deviceID),
+            .cancelPushMayNotHaveReached
         )
     }
 }

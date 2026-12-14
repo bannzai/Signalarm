@@ -46,17 +46,20 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
 
     /// メモリ上のトークンの時間帯を差し替え、更新後のトークンを返す。無いトークンは本物と同じ 404 を投げる
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
+        // 応答を待つ間の画面 (入力と戻るボタンを止める) を目で確かめられるよう、すぐには返さない。
+        // 3 秒は、画面の操作ツールで保存を押してから撮影・操作を差し込むのに足りる長さとして選んだ
+        try await Task.sleep(for: .seconds(3))
         guard let index = tokens.firstIndex(where: { $0.id == tokenID }) else {
             // 本物のバックエンド (appApi の PATCH /v1/api-tokens/{tokenId}) と同じ応答
             throw AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API token not found")
         }
-        let current = tokens[index]
+        let currentToken = tokens[index]
         tokens[index] = APIToken(
-            id: current.id,
-            name: current.name,
-            prefix: current.prefix,
-            createdAt: current.createdAt,
-            lastUsedAt: current.lastUsedAt,
+            id: currentToken.id,
+            name: currentToken.name,
+            prefix: currentToken.prefix,
+            createdAt: currentToken.createdAt,
+            lastUsedAt: currentToken.lastUsedAt,
             quietHours: quietHours
         )
         return tokens[index]
@@ -100,7 +103,10 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 createdAt: .now.addingTimeInterval(-3 * 60 * 60),
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
-                deviceReports: [],
+                // 報告が無いと「反映待ち」になるため、この端末が取り消しを反映した見本にする
+                deviceReports: [
+                    AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .cancel, result: .applied, error: nil, occurredAt: .now.addingTimeInterval(-150 * 60)),
+                ],
                 suppressedByQuietHours: false,
                 deliveredToDevices: true
             ),

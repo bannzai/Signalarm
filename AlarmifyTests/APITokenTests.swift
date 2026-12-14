@@ -132,4 +132,317 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(model.tokens.count, 1)
         XCTAssertNil(model.errorMessage)
     }
+
+
+    /// 時間帯に入るかの判定 (`QuietHours.contains(date:)`) は、サーバーの `isInQuietHours` のテスト (firebase/functions/test/unit.test.ts「鳴らさない時間帯」) と同じ入力で同じ結果になる
+    func testQuietHoursContainsMatchesTheServerJudgement() throws {
+        let formatter = ISO8601DateFormatter()
+        // 23:00〜07:00 (日本時間)。日付をまたぐ時間帯
+        let overnight = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
+        // 09:00〜18:00 (日本時間)。日付をまたがない時間帯
+        let daytime = QuietHours(startMinute: 9 * 60, endMinute: 18 * 60, timeZoneIdentifier: "Asia/Tokyo")
+        for testCase: (quietHours: QuietHours, fireAt: String, expected: Bool, label: String) in [
+            (overnight, "2026-09-02T14:00:00Z", true, "始まりの分は含む (23:00 JST)"),
+            (overnight, "2026-09-02T18:00:00Z", true, "日付をまたいだ後 (03:00 JST)"),
+            (overnight, "2026-09-02T21:59:00Z", true, "終わりの直前 (06:59 JST)"),
+            (overnight, "2026-09-02T22:00:00Z", false, "終わりの分は含まない (07:00 JST)"),
+            (overnight, "2026-09-02T13:59:00Z", false, "始まりの直前 (22:59 JST)"),
+            (overnight, "2026-09-02T03:00:00Z", false, "昼 (12:00 JST)"),
+            (daytime, "2026-09-02T00:00:00Z", true, "始まりの分は含む (09:00 JST)"),
+            (daytime, "2026-09-02T08:59:00Z", true, "終わりの直前 (17:59 JST)"),
+            (daytime, "2026-09-02T09:00:00Z", false, "終わりの分は含まない (18:00 JST)"),
+            (daytime, "2026-09-01T23:59:00Z", false, "始まりの直前 (08:59 JST)"),
+            (daytime, "2026-09-02T18:00:00Z", false, "夜中 (03:00 JST)"),
+            // 03:00 JST = 18:00 UTC。同じ時刻でもタイムゾーンで判定が変わる
+            (QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "UTC"), "2026-09-02T18:00:00Z", false, "UTC の 18:00"),
+            // 7 月は EDT (UTC-4)、1 月は EST (UTC-5)。どちらも現地 23:30
+            (QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "America/New_York"), "2026-07-02T03:30:00Z", true, "EDT の 23:30"),
+            (QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "America/New_York"), "2027-01-02T04:30:00Z", true, "EST の 23:30"),
+        ] {
+            XCTAssertEqual(testCase.quietHours.contains(date: try XCTUnwrap(formatter.date(from: testCase.fireAt))), testCase.expected, testCase.label)
+        }
+    }
+
+    /// この端末が知らないタイムゾーンの時間帯は、入るとも入らないとも決めない (nil)
+    func testQuietHoursContainsIsUnknownForAnUnknownTimeZone() {
+        XCTAssertNil(QuietHours(startMinute: 0, endMinute: 23 * 60 + 59, timeZoneIdentifier: "Mars/Olympus_Mons").contains(date: Date(timeIntervalSince1970: 0)))
+    }
+
+    /// 保存の応答を待つ間に始まった一覧の取得は、保存より前の一覧を返し得るため、保存の後に届いても保存した時間帯を上書きしない (Issue #240)
+    @MainActor
+    func testLoadStartedDuringSaveDoesNotOverwriteTheSavedQuietHours() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
+
+        let initialLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await initialLoad.value
+        XCTAssertNil(model.tokens.first?.quietHours)
+
+        let save = Task { try await model.updateQuietHours(tokenID: "tok_1", quietHours: quietHours) }
+        try await client.waitForPendingUpdates(count: 1)
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondUpdate(Self.token(quietHours: quietHours))
+        try await save.value
+        // 保存より前に読んだ一覧 (時間帯なし) が遅れて届く。使わずに取得し直す
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertEqual(model.tokens.first?.quietHours, quietHours)
+        client.respondAPITokens([Self.token(quietHours: quietHours)])
+        await reload.value
+
+        XCTAssertEqual(model.tokens.first?.quietHours, quietHours)
+
+        // 保存が終わった後に始めた取得は、その応答をそのまま使う
+        let laterLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await laterLoad.value
+        XCTAssertNil(model.tokens.first?.quietHours)
+    }
+
+    /// 保存の応答を待つ間にアカウントが切り替わって始めた一覧の取得は、保存が先に終わっても、
+    /// 切り替え後のアカウントの一覧で終わる (古いアカウントの一覧を残さない)
+    @MainActor
+    func testLoadOfSwitchedAccountDuringSaveEndsWithTheNewAccountTokens() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        let initialLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await initialLoad.value
+
+        let save = Task { try await model.updateQuietHours(tokenID: "tok_1", quietHours: nil) }
+        try await client.waitForPendingUpdates(count: 1)
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondUpdate(Self.token(quietHours: nil))
+        try await save.value
+        client.respondAPITokens([Self.otherAccountToken])
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.otherAccountToken])
+        await reload.value
+
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_2"])
+    }
+
+    /// 発行の応答を待つ間に始めた一覧の取得は、発行より前の一覧を受け取っても、発行直後の平文を消さない
+    @MainActor
+    func testLoadStartedDuringIssueKeepsTheIssuedSecret() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        let issuedToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
+
+        let issue = Task { await model.issue() }
+        try await client.waitForPendingIssues(count: 1)
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondIssue(IssuedAPIToken(token: issuedToken, secret: "alm_2b3c_secret"))
+        // 発行の後の取得 (issue の中) と、発行より前に始めた取得 (load) の 2 件が待つ
+        try await client.waitForPendingAPITokens(count: 2)
+        // 発行より前の一覧 (発行したトークンが無い) が load に届く
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        client.respondAPITokens([Self.token(quietHours: nil), issuedToken])
+        await issue.value
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil), issuedToken])
+        await reload.value
+
+        XCTAssertEqual(model.issued?.token.id, "tok_2")
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1", "tok_2"])
+    }
+
+    /// 一覧の取得が先に終わっても、保存の応答を待つ間は `loading` が true のまま (二重送信の防止が外れない。Issue #240)
+    @MainActor
+    func testLoadingStaysTrueWhileSaveIsRunningAfterLoadFinishes() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        XCTAssertFalse(model.loading)
+
+        let save = Task { try await model.updateQuietHours(tokenID: "tok_1", quietHours: nil) }
+        try await client.waitForPendingUpdates(count: 1)
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertTrue(model.loading)
+
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await load.value
+        XCTAssertTrue(model.loading)
+
+        client.respondUpdate(Self.token(quietHours: nil))
+        try await save.value
+        XCTAssertFalse(model.loading)
+    }
+
+    /// 失効の応答を待つ間に始めた一覧の取得は、失効より前の一覧を受け取っても、失効したトークンを一覧に戻さない
+    @MainActor
+    func testLoadStartedDuringRevokeDoesNotBringBackTheRevokedToken() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let revoke = Task { await model.revoke(id: "tok_1") }
+        try await client.waitForPendingRevokes(count: 1)
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondRevoke()
+        // 失効の後の取得 (revoke の中) と、失効より前に始めた取得 (load) の 2 件が待つ
+        try await client.waitForPendingAPITokens(count: 2)
+        // 失効より前の一覧 (失効したトークンがある) が load に届く
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        client.respondAPITokens([])
+        await revoke.value
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await reload.value
+
+        XCTAssertEqual(model.tokens.map(\.id), [])
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 一覧の取得に失敗した時は、エラーを出し、表示中の一覧をそのまま残す
+    @MainActor
+    func testLoadFailureShowsTheErrorAndKeepsTheList() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        let initialLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await initialLoad.value
+
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await reload.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+        XCTAssertFalse(model.loading)
+    }
+
+    /// 切り替え後のアカウントのトークン (id が `tok_2`)
+    private static let otherAccountToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
+
+    /// id が `tok_1` のトークンを、時間帯だけを変えて作る
+    private static func token(quietHours: QuietHours?) -> APIToken {
+        APIToken(id: "tok_1", name: "default", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: quietHours)
+    }
+}
+
+/// 一覧の取得・時間帯の保存・発行・失効の応答を、テストが決めた順で返す呼び出し口。
+/// 呼ばれた要求は応答を返すまで待たせ、`respond...` で古い要求から順に返す。ほかの API は使わないため呼ばれたら失敗させる
+final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
+    /// 返していない要求の待ち合わせ。`lock` の中でだけ触る
+    private var pendingAPITokens: [CheckedContinuation<[APIToken], Error>] = []
+    /// 返していない時間帯の保存の待ち合わせ。`lock` の中でだけ触る
+    private var pendingUpdates: [CheckedContinuation<APIToken, Error>] = []
+    /// 返していない発行の待ち合わせ。`lock` の中でだけ触る
+    private var pendingIssues: [CheckedContinuation<IssuedAPIToken, Error>] = []
+    /// 返していない失効の待ち合わせ。`lock` の中でだけ触る
+    private var pendingRevokes: [CheckedContinuation<Void, Error>] = []
+    /// 待ち合わせの配列を、テストと呼び出し側のスレッドから守る
+    private let lock = NSLock()
+
+    /// 呼ばれていない API を使った時の失敗
+    private struct UnexpectedCall: Error {}
+    /// `failAPITokens` が一覧の取得に返す失敗
+    private struct APITokensFailure: Error {}
+
+    /// 待ち合わせの数が `count` になるまで待つ。来なければ (呼び出し側が要求を送らなければ) 失敗する
+    /// (上限の 100,000 回は、要求が届くまでに必要な Task の切り替えに十分な回数として選んだ)
+    private func waitUntil(count: Int, pending: () -> Int) async throws {
+        for _ in 0..<100_000 {
+            if lock.withLock(pending) >= count {
+                return
+            }
+            await Task.yield()
+        }
+        throw UnexpectedCall()
+    }
+
+    /// 一覧の取得の要求が `count` 件届くまで待つ
+    func waitForPendingAPITokens(count: Int) async throws {
+        try await waitUntil(count: count) { pendingAPITokens.count }
+    }
+
+    /// 時間帯の保存の要求が `count` 件届くまで待つ
+    func waitForPendingUpdates(count: Int) async throws {
+        try await waitUntil(count: count) { pendingUpdates.count }
+    }
+
+    /// 発行の要求が `count` 件届くまで待つ
+    func waitForPendingIssues(count: Int) async throws {
+        try await waitUntil(count: count) { pendingIssues.count }
+    }
+
+    /// 失効の要求が `count` 件届くまで待つ
+    func waitForPendingRevokes(count: Int) async throws {
+        try await waitUntil(count: count) { pendingRevokes.count }
+    }
+
+    /// いちばん古い失効を成功させる
+    func respondRevoke() {
+        lock.withLock { pendingRevokes.removeFirst() }.resume()
+    }
+
+    /// いちばん古い一覧の取得を失敗させる
+    func failAPITokens() {
+        lock.withLock { pendingAPITokens.removeFirst() }.resume(throwing: APITokensFailure())
+    }
+
+    /// いちばん古い発行に `issued` を返す
+    func respondIssue(_ issued: IssuedAPIToken) {
+        lock.withLock { pendingIssues.removeFirst() }.resume(returning: issued)
+    }
+
+    /// いちばん古い一覧の取得に `tokens` を返す
+    func respondAPITokens(_ tokens: [APIToken]) {
+        lock.withLock { pendingAPITokens.removeFirst() }.resume(returning: tokens)
+    }
+
+    /// いちばん古い時間帯の保存に `token` を返す
+    func respondUpdate(_ token: APIToken) {
+        lock.withLock { pendingUpdates.removeFirst() }.resume(returning: token)
+    }
+
+    /// 一覧の取得。`respondAPITokens` が返すまで待たせる
+    func apiTokens() async throws -> [APIToken] {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingAPITokens.append(continuation) }
+        }
+    }
+
+    /// 時間帯の保存。`respondUpdate` が返すまで待たせる
+    func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingUpdates.append(continuation) }
+        }
+    }
+
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func registerDevice(fcmRegistrationToken: String) async throws { throw UnexpectedCall() }
+    /// 発行。`respondIssue` が返すまで待たせる
+    func issueAPIToken() async throws -> IssuedAPIToken {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingIssues.append(continuation) }
+        }
+    }
+    /// 失効。`respondRevoke` が返すまで待たせる
+    func revokeAPIToken(id: String) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingRevokes.append(continuation) }
+        }
+    }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func reportAlarmApply(_ report: AlarmApplyReport) async throws { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func deleteAccount() async throws { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func mergeAnonymousAccount(anonymousIDToken: String) async throws { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func submitContactInquiry(inquiry: ContactInquiry) async throws { throw UnexpectedCall() }
 }

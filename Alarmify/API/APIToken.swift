@@ -42,6 +42,25 @@ struct QuietHours: Equatable, Sendable, Decodable {
         case endMinute = "end_minute"
         case timeZoneIdentifier = "time_zone"
     }
+
+    /// 発火日時 `date` がこの時間帯に入るか (サーバーが受け付けても端末で鳴らさないか)。
+    /// サーバーの判定 (`firebase/functions/src/lib/quietHours.ts` の `isInQuietHours`) と同じく、`date` を `timeZoneIdentifier` の壁時計で見た分で比べる。
+    /// この端末が `timeZoneIdentifier` を知らず判定できない時は nil
+    func contains(date: Date) -> Bool? {
+        guard let timeZone = TimeZone(identifier: timeZoneIdentifier) else {
+            return nil
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        guard let hour = components.hour, let minute = components.minute else {
+            return nil
+        }
+        let minuteOfDay = hour * 60 + minute
+        return startMinute < endMinute
+            ? minuteOfDay >= startMinute && minuteOfDay < endMinute
+            : minuteOfDay >= startMinute || minuteOfDay < endMinute
+    }
 }
 
 /// 発行直後にだけ手に入る、平文の値つきの API トークン。
