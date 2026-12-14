@@ -36,7 +36,7 @@ function isIsoDateTime(value: string): boolean {
 export const isoDateTimeSchema = z
   .string()
   .refine(isIsoDateTime, {
-    message: "ISO 8601 の日時 (例: 2026-09-03T07:00:00Z) を指定してください",
+    message: "Must be an ISO 8601 date-time (e.g. 2026-09-03T07:00:00Z)",
   })
   .transform((value) => new Date(Math.floor(Date.parse(value) / 1000) * 1000));
 
@@ -48,7 +48,7 @@ const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
  */
 export const canonicalUuidSchema = z
   .string()
-  .regex(uuidPattern, { message: "id は UUID で指定してください" })
+  .regex(uuidPattern, { message: "id must be a UUID" })
   .transform((value) => value.toLowerCase());
 
 /**
@@ -71,7 +71,7 @@ export const createAlarmRequestSchema = z
     title: z.string().min(1).max(200).optional(),
   })
   .refine((value) => (value.fire_at !== undefined) !== (value.fire_in !== undefined), {
-    message: "fire_at と fire_in のどちらか一方を指定してください",
+    message: "Specify exactly one of fire_at or fire_in",
     path: ["fire_at"],
   });
 export type CreateAlarmRequest = z.infer<typeof createAlarmRequestSchema>;
@@ -84,7 +84,7 @@ const deviceIdSchema = z
   .string()
   .min(1)
   .max(128)
-  .refine((value) => !value.includes("/"), { message: 'device_id に "/" は使えません' });
+  .refine((value) => !value.includes("/"), { message: 'device_id must not contain "/"' });
 
 /** アプリ向け: POST /v1/devices */
 export const registerDeviceRequestSchema = z.object({
@@ -111,7 +111,7 @@ export const reportDeviceResultRequestSchema = z
     if (value.action === "schedule" && value.fire_at === undefined) {
       ctx.addIssue({
         code: "custom",
-        message: "action が schedule の時は fire_at を指定してください",
+        message: "fire_at is required when action is schedule",
         path: ["fire_at"],
       });
     }

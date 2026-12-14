@@ -59,14 +59,14 @@ const ANONYMOUS_SIGN_IN_PROVIDER = "anonymous";
 async function rejectIfAccountDeleted(transaction: Transaction, deps: Deps, uid: string): Promise<void> {
   const marker = await transaction.get(deletionMarkerRef(deps.firestore, uid));
   if (marker.exists) {
-    throw new ApiError(410, "account_deleted", "アカウントは削除されています");
+    throw new ApiError(410, "account_deleted", "The account has been deleted");
   }
 }
 
 function currentUid(res: Response): string {
   const uid = res.locals.uid;
   if (typeof uid !== "string") {
-    throw new ApiError(401, "unauthenticated", "認証情報がありません");
+    throw new ApiError(401, "unauthenticated", "Missing credentials");
   }
   return uid;
 }
@@ -90,7 +90,7 @@ function parsePage(req: Request): Page {
   }
   const cursor = decodeCursor(parsedCursor.data);
   if (!cursor) {
-    throw new ApiError(400, "invalid_argument", "cursor の形式が不正です");
+    throw new ApiError(400, "invalid_argument", "cursor is malformed");
   }
   return { limit: parsedLimit.data, cursor };
 }
@@ -166,14 +166,14 @@ function authenticate(deps: Deps) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const idToken = parseBearerToken(req.header("authorization"));
     if (!idToken) {
-      next(new ApiError(401, "unauthenticated", "Authorization: Bearer <Firebase ID トークン> が必要です"));
+      next(new ApiError(401, "unauthenticated", "Authorization: Bearer <Firebase ID token> is required"));
       return;
     }
     let verified: VerifiedIdToken;
     try {
       verified = await deps.verifyIdToken(idToken);
     } catch {
-      next(new ApiError(401, "unauthenticated", "ID トークンを検証できませんでした"));
+      next(new ApiError(401, "unauthenticated", "Could not verify the ID token"));
       return;
     }
     res.locals.uid = verified.uid;
@@ -218,7 +218,7 @@ export function createAppApi(deps: Deps): Express {
           throw new ApiError(
             403,
             "device_limit_exceeded",
-            `登録できる端末は ${MAX_DEVICES_PER_USER} 台までです`,
+            `Up to ${MAX_DEVICES_PER_USER} devices can be registered`,
           );
         }
       }
@@ -273,26 +273,26 @@ export function createAppApi(deps: Deps): Express {
     }
     const uid = currentUid(res);
     if (res.locals.signInProvider === ANONYMOUS_SIGN_IN_PROVIDER) {
-      throw new ApiError(403, "merge_target_anonymous", "統合先は匿名ではないアカウントに限ります");
+      throw new ApiError(403, "merge_target_anonymous", "The merge target must not be an anonymous account");
     }
     let anonymous: VerifiedIdToken;
     try {
       anonymous = await deps.verifyIdToken(parsed.data.anonymous_id_token);
     } catch {
-      throw new ApiError(400, "invalid_anonymous_id_token", "統合元の ID トークンを検証できませんでした");
+      throw new ApiError(400, "invalid_anonymous_id_token", "Could not verify the ID token of the account to merge");
     }
     if (anonymous.signInProvider !== ANONYMOUS_SIGN_IN_PROVIDER) {
-      throw new ApiError(400, "invalid_anonymous_id_token", "統合元は匿名アカウントに限ります");
+      throw new ApiError(400, "invalid_anonymous_id_token", "The account to merge must be anonymous");
     }
     if (anonymous.uid === uid) {
-      throw new ApiError(400, "invalid_anonymous_id_token", "統合元と統合先が同じアカウントです");
+      throw new ApiError(400, "invalid_anonymous_id_token", "The account to merge is the same as the merge target");
     }
     // ID トークンの sign_in_provider は発行時点の値のため、発行後に Apple をリンクした uid のトークンも anonymous のまま通る。
     // 今もプロバイダがリンクされていないことを確かめ、識別済みのアカウントを統合元にさせない。
     // ユーザーが既に無い (前回の統合で削除済み) 時は、移す端末が無いだけなので続ける
     const anonymousProviderIds = await deps.authUserProviderIds(anonymous.uid);
     if (anonymousProviderIds !== null && anonymousProviderIds.length > 0) {
-      throw new ApiError(400, "invalid_anonymous_id_token", "統合元は匿名アカウントに限ります");
+      throw new ApiError(400, "invalid_anonymous_id_token", "The account to merge must be anonymous");
     }
     const now = deps.now();
     const userDocRef = userRef(deps.firestore, uid);
@@ -380,7 +380,7 @@ export function createAppApi(deps: Deps): Express {
           throw new ApiError(
             403,
             "plan_limit_exceeded",
-            `${plan} プランで発行できる API トークンは ${limit} 個までです`,
+            `The ${plan} plan allows up to ${limit} API tokens`,
           );
         }
       }
@@ -437,7 +437,7 @@ export function createAppApi(deps: Deps): Express {
           await rejectIfAccountDeleted(transaction, deps, uid);
           const snapshot = await transaction.get(ref);
           if (!snapshot.exists || snapshot.get("revokedAt") !== null) {
-            throw new ApiError(404, "not_found", "API トークンが見つかりません");
+            throw new ApiError(404, "not_found", "API token not found");
           }
           transaction.update(ref, { quietHours: parsed.data.quiet_hours });
           return { ...snapshot.data(), quietHours: parsed.data.quiet_hours };
@@ -454,7 +454,7 @@ export function createAppApi(deps: Deps): Express {
       .doc(req.params.tokenId);
     const snapshot = await ref.get();
     if (!snapshot.exists) {
-      throw new ApiError(404, "not_found", "API トークンが見つかりません");
+      throw new ApiError(404, "not_found", "API token not found");
     }
     if (snapshot.get("revokedAt") === null) {
       await ref.update({ revokedAt: Timestamp.fromDate(deps.now()) });
@@ -504,13 +504,13 @@ export function createAppApi(deps: Deps): Express {
       if (!snapshot.exists) {
         // 古いデプロイの appApi はこのエンドポイント自体が無く、notFoundHandler が code "not_found" の 404 を返す。
         // iOS 側はアラームが本当に無い 404 だけ報告を捨てられるよう、code で区別できるようにする
-        throw new ApiError(404, "alarm_not_found", "アラームが見つかりません");
+        throw new ApiError(404, "alarm_not_found", "Alarm not found");
       }
       // 任意の device_id で報告を書けると 1 つのアラーム文書に無制限にキーが増える (端末登録の上限を迂回する)ため、
       // 登録済みの端末からの報告だけ受け付ける
       const deviceSnapshot = await transaction.get(deviceRef);
       if (!deviceSnapshot.exists) {
-        throw new ApiError(404, "device_not_found", "端末が登録されていません");
+        throw new ApiError(404, "device_not_found", "Device is not registered");
       }
       if (parsedBody.data.action === "schedule" && parsedBody.data.fire_at !== undefined) {
         // push payload の fire_at は toIso8601Seconds で秒までに丸めて配送し、端末もその値をそのまま返す。
@@ -525,7 +525,7 @@ export function createAppApi(deps: Deps): Express {
           throw new ApiError(
             409,
             "alarm_revision_mismatch",
-            "報告の発火時刻が現在の登録と一致しません",
+            "The reported fire time does not match the current schedule",
           );
         }
       }
@@ -564,7 +564,7 @@ export function createAppApi(deps: Deps): Express {
     }
     const uid = currentUid(res);
     if (!contactInquiryLimiter.consume(uid)) {
-      throw new ApiError(429, "rate_limited", "お問い合わせの送信が多すぎます。しばらく待って再試行してください");
+      throw new ApiError(429, "rate_limited", "Too many inquiries. Wait a while and try again");
     }
     const now = deps.now();
     const ref = deps.firestore.collection(collections.contactInquiries).doc();
