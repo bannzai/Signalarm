@@ -26450,6 +26450,30 @@
           }
         }
       }
+    },
+    "Alarm registered" : {
+      "comment" : "タイトル無しで登録したアラームの push 通知の本文。Functions の push.ts が APNs の loc-key で指定する",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを登録しました"
+          }
+        }
+      }
+    },
+    "Alarm canceled" : {
+      "comment" : "アラームを取り消した時の push 通知の本文。Functions の push.ts が APNs の loc-key で指定する",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを取り消しました"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
