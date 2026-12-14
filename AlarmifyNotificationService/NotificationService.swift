@@ -1,5 +1,4 @@
 import UserNotifications
-import os
 
 /// 検証方式 1 (Notification Service Extension) の入口。
 /// APNs の visible push (`mutable-content: 1`) を受け、payload の alarm 指示を AlarmKit に反映してから通知を表示する
@@ -20,14 +19,7 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         Task {
-            do {
-                try await AlarmKitScheduler.apply(alarmRequest)
-                // 検証中は通知本文に結果を出し、端末上で成否を目視できるようにする
-                content.subtitle = "Alarm scheduled"
-            } catch {
-                Logger.push.error("Applying alarm request in Notification Service Extension failed: \(error.localizedDescription)")
-                content.subtitle = "Alarm failed: \(error.localizedDescription)"
-            }
+            await applyAlarmRequest(request: alarmRequest, notificationContent: content)
             contentHandler(content)
         }
     }

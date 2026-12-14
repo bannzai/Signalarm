@@ -26475,6 +26475,17 @@
         }
       }
     },
+    "Alarm failed: %@" : {
+      "comment" : "Notification Service Extension がアラームの指示を AlarmKit に反映できなかった時の通知の副題。%@ はエラーの説明",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを反映できませんでした: %@"
+          }
+        }
+      }
+    },
     "Couldn't verify your sign-in. Please try again later." : {
       "comment" : "サーバーが認証の失敗 (error.code が unauthenticated) を返した時のエラー表示",
       "localizations" : {
