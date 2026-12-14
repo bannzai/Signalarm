@@ -59,13 +59,13 @@ export interface ExternalApiOptions {
 function currentCaller(res: Response): ResolvedApiToken {
   const caller = res.locals.caller as ResolvedApiToken | undefined;
   if (!caller) {
-    throw new ApiError(401, "unauthenticated", "認証情報がありません");
+    throw new ApiError(401, "unauthenticated", "Missing credentials");
   }
   return caller;
 }
 
 function tooManyRequests(): ApiError {
-  return new ApiError(429, "rate_limited", "リクエストが多すぎます。しばらく待って再試行してください");
+  return new ApiError(429, "rate_limited", "Too many requests. Wait a while and try again");
 }
 
 /**
@@ -88,7 +88,7 @@ function authenticate(deps: Deps, options: Required<ExternalApiOptions>) {
     const plainToken = parseBearerToken(req.header("authorization"));
     // 形式が違うトークンは Firestore を引かずに弾く (認証前の読み取りを増やさない)
     if (!plainToken || !isApiTokenFormat(plainToken)) {
-      next(new ApiError(401, "unauthenticated", "Authorization: Bearer <API トークン> が必要です"));
+      next(new ApiError(401, "unauthenticated", "Authorization: Bearer <API token> is required"));
       return;
     }
     // 実在が未確認のトークンだけを共有の枠で数える。既知のトークンの呼び出しが、
@@ -105,7 +105,7 @@ function authenticate(deps: Deps, options: Required<ExternalApiOptions>) {
     }
     const resolved = await findUserByApiToken(deps.firestore, plainToken);
     if (!resolved) {
-      next(new ApiError(401, "unauthenticated", "API トークンが無効です"));
+      next(new ApiError(401, "unauthenticated", "Invalid API token"));
       return;
     }
     knownTokens.add(tokenHash);
@@ -300,21 +300,21 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         throw new ApiError(
           400,
           "invalid_argument",
-          `fire_at には ${MIN_FIRE_AT_LEAD_SECONDS} 秒以上先の日時を指定してください`,
+          `fire_at must be at least ${MIN_FIRE_AT_LEAD_SECONDS} seconds in the future`,
         );
       }
       if (fireAt.getTime() > now.getTime() + MAX_FIRE_AT_AHEAD_MS) {
         throw new ApiError(
           400,
           "invalid_argument",
-          `fire_at は ${MAX_FIRE_AT_AHEAD_DAYS} 日以内の日時を指定してください`,
+          `fire_at must be within ${MAX_FIRE_AT_AHEAD_DAYS} days from now`,
         );
       }
     }
 
     const devices = await listDevices(deps.firestore, uid);
     if (devices.length === 0) {
-      throw new ApiError(409, "no_device_registered", "アラームを配送する端末が登録されていません");
+      throw new ApiError(409, "no_device_registered", "No device is registered to receive alarms");
     }
 
     const alarmId = parsed.data.id ?? randomUUID();
@@ -331,7 +331,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const { created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const userSnapshot = await transaction.get(userDocRef);
       if (!userSnapshot.exists) {
-        throw new ApiError(404, "not_found", "ユーザーが見つかりません");
+        throw new ApiError(404, "not_found", "User not found");
       }
       const alarmSnapshot = await transaction.get(alarmRef);
       const user = userSchema.parse(userSnapshot.data());
@@ -366,7 +366,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           throw new ApiError(
             403,
             "plan_limit_exceeded",
-            `${plan} プランで登録できるアラームは月 ${limit} 件までです`,
+            `The ${plan} plan allows up to ${limit} alarms per month`,
           );
         }
         transaction.update(userDocRef, {
@@ -450,7 +450,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmId);
     const snapshot = await alarmRef.get();
     if (!snapshot.exists) {
-      throw new ApiError(404, "not_found", "アラームが見つかりません");
+      throw new ApiError(404, "not_found", "Alarm not found");
     }
     const now = deps.now();
     if (snapshot.get("status") !== "canceled") {

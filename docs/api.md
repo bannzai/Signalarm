@@ -119,7 +119,7 @@ Every error response has the same JSON body. `message` is for humans and may cha
 {
   "error": {
     "code": "invalid_argument",
-    "message": "fire_at: fire_at には 30 秒以上先の日時を指定してください"
+    "message": "fire_at must be at least 30 seconds in the future"
   }
 }
 ```

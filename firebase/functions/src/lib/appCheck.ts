@@ -39,7 +39,7 @@ export function requireAppCheck(deps: Deps) {
           new ApiError(
             401,
             "app_check_required",
-            `${APP_CHECK_HEADER} ヘッダー (App Check トークン) が必要です`,
+            `${APP_CHECK_HEADER} header (App Check token) is required`,
           ),
         );
         return;
@@ -52,7 +52,7 @@ export function requireAppCheck(deps: Deps) {
       res.locals.appId = (await deps.verifyAppCheckToken(appCheckToken)).appId;
     } catch (error) {
       if (enforcing) {
-        next(new ApiError(401, "app_check_invalid", "App Check トークンを検証できませんでした"));
+        next(new ApiError(401, "app_check_invalid", "Could not verify the App Check token"));
         return;
       }
       logger.warn("app check token invalid", { path: req.path, error: String(error) });

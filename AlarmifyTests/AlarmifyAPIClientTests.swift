@@ -616,3 +616,84 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 }
+
+/// サーバーのエラー応答を、画面に出す文 (表示言語の文) に変えることを検証する
+final class AlarmifyAPIErrorDescriptionTests: XCTestCase {
+    /// アプリが表示言語の文に置き換える code (issue #242 の完了条件の 4 つと、アプリ向け API・App Check が返す 5 つ) と、日本語の表示言語で出る文
+    private let japaneseMessages: [String: String] = [
+        "unauthenticated": "サインインを確認できませんでした。時間をおいてもう一度お試しください。",
+        "plan_limit_exceeded": "現在のプランの上限に達しました。",
+        "invalid_argument": "リクエストに正しくない値が含まれています。",
+        "internal": "サーバーでエラーが発生しました。時間をおいてもう一度お試しください。",
+        "app_check_required": "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。",
+        "app_check_invalid": "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。",
+        "device_limit_exceeded": "登録できる端末の数の上限に達しました。",
+        "rate_limited": "リクエストが多すぎます。しばらく待ってからもう一度お試しください。",
+        "account_deleted": "このアカウントは削除されています。",
+    ]
+
+    /// アプリに同梱した表示言語 (`en` / `ja`) の .lproj から、code に対応する文を引く
+    private func serverErrorMessage(code: String, language: String) throws -> String {
+        try XCTUnwrap(Bundle(url: XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj"), language))).localizedString(
+            forKey: XCTUnwrap(AlarmifyAPIError.serverErrorMessageResource(code: code), code).key,
+            value: nil,
+            table: nil
+        )
+    }
+
+    /// ひらがな・カタカナ・漢字・全角の記号を含むかどうか
+    private func containsJapanese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            ([0x3000...0x303F, 0x3040...0x30FF, 0x4E00...0x9FFF, 0xFF00...0xFFEF] as [ClosedRange<UInt32>]).contains { $0.contains(scalar.value) }
+        }
+    }
+
+    func testContainsJapaneseDetectsJapaneseAndPassesEnglish() {
+        XCTAssertTrue(containsJapanese("サーバー"))
+        XCTAssertTrue(containsJapanese("内部"))
+        XCTAssertTrue(containsJapanese("あ"))
+        XCTAssertTrue(containsJapanese("（"))
+        XCTAssertFalse(containsJapanese("Couldn't verify your sign-in. Please try again later."))
+        XCTAssertFalse(containsJapanese("Café"))
+    }
+
+    func testEnglishMessagesHaveNoJapanese() throws {
+        for code in japaneseMessages.keys {
+            let message = try serverErrorMessage(code: code, language: "en")
+            XCTAssertFalse(message.isEmpty, code)
+            XCTAssertFalse(containsJapanese(message), "\(code): \(message)")
+        }
+    }
+
+    func testJapaneseMessagesAreTranslated() throws {
+        for (code, expected) in japaneseMessages {
+            XCTAssertEqual(try serverErrorMessage(code: code, language: "ja"), expected, code)
+        }
+    }
+
+    /// 知っている code は、サーバーのメッセージではなく、テストを動かしている表示言語の文を出す
+    func testKnownCodeShowsLocalizedMessageInsteadOfServerMessage() throws {
+        let language = try XCTUnwrap(Bundle.main.preferredLocalizations.first)
+        for code in japaneseMessages.keys {
+            XCTAssertEqual(
+                AlarmifyAPIError.server(statusCode: 400, code: code, message: "サーバーの文").errorDescription,
+                try serverErrorMessage(code: code, language: language),
+                code
+            )
+        }
+    }
+
+    /// 知らない code と code の無い応答は、今までどおりステータスとサーバーのメッセージを出す
+    func testUnknownOrMissingCodeShowsServerMessage() {
+        XCTAssertNil(AlarmifyAPIError.serverErrorMessageResource(code: "not_found"))
+        XCTAssertNil(AlarmifyAPIError.serverErrorMessageResource(code: nil))
+        XCTAssertEqual(
+            AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "API token not found").errorDescription,
+            "HTTP 404: API token not found"
+        )
+        XCTAssertEqual(
+            AlarmifyAPIError.server(statusCode: 500, code: nil, message: "Internal Server Error").errorDescription,
+            "HTTP 500: Internal Server Error"
+        )
+    }
+}
