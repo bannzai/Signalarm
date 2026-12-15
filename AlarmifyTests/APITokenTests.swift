@@ -125,13 +125,19 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 200), Date(timeIntervalSince1970: 1_788_418_800))
     }
 
-    /// 成功でない応答・fire_at の無い応答・JSON でない応答は、本文を添えたエラーにする
-    func testUsageExampleFireDateThrowsForFailedOrUnreadableResponses() {
-        let success = Data("{\"fire_at\":\"2026-09-03T07:00:00.000Z\"}".utf8)
+    /// 成功でない応答は、サーバーの error.code と message を持つエラーにする (画面に JSON をそのまま出さない)
+    func testUsageExampleFireDateThrowsServerErrorForFailedResponses() {
+        let body = Data("{\"error\":{\"code\":\"no_device_registered\",\"message\":\"No device is registered to receive alarms\"}}".utf8)
 
-        for statusCode in [199, 300, 401, 403, 0] {
-            XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: success, statusCode: statusCode), "status \(statusCode)")
+        for statusCode in [199, 300, 409, 0] {
+            XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: body, statusCode: statusCode), "status \(statusCode)") { error in
+                XCTAssertEqual(error as? AlarmifyAPIError, .server(statusCode: statusCode, code: "no_device_registered", message: "No device is registered to receive alarms"))
+            }
         }
+    }
+
+    /// 成功なのに fire_at を読めない応答 (欠落・形式違い・JSON でない) は、本文を添えたエラーにする
+    func testUsageExampleFireDateThrowsForUnreadableSuccessfulResponses() {
         XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("{\"id\":\"a\"}".utf8), statusCode: 201))
         XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("{\"fire_at\":\"tomorrow\"}".utf8), statusCode: 201))
         XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("not json".utf8), statusCode: 201)) { error in

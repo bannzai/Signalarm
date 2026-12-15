@@ -251,7 +251,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
     }
 
     /// エラー本文は JSON の `error.code` / `error.message` を優先し、JSON でなければ body をそのままメッセージにする
-    private static func errorBody(from data: Data) -> (code: String?, message: String) {
+    static func errorBody(from data: Data) -> (code: String?, message: String) {
         if let decoded = try? JSONDecoder().decode(ErrorResponse.self, from: data) {
             return (decoded.error.code, decoded.error.message)
         }

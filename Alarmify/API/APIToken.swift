@@ -136,13 +136,17 @@ enum APITokenUsageExample {
         return request
     }
 
-    /// 登録の応答からアラームの発火日時 (`fire_at`) を読む。成功 (2xx) でない応答と、`fire_at` を読めない応答はエラーにする
+    /// 登録の応答からアラームの発火日時 (`fire_at`) を読む。成功 (2xx) でない応答は、アプリ向け API と同じくサーバーのエラー (`error.code` ごとの文) にし、
+    /// 成功なのに `fire_at` を読めない応答は本文を添えたエラーにする
     /// - Parameters:
     ///   - data: 応答の本文。成功の時は `fire_at` (小数秒つきの UTC。docs/api.md の Response) を含む JSON
     ///   - statusCode: 応答の HTTP ステータス
     static func fireDate(responseData data: Data, statusCode: Int) throws -> Date {
-        guard (200..<300).contains(statusCode),
-              let fireDate = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String)
+        guard (200..<300).contains(statusCode) else {
+            let error = URLSessionAlarmifyAPIClient.errorBody(from: data)
+            throw AlarmifyAPIError.server(statusCode: statusCode, code: error.code, message: error.message)
+        }
+        guard let fireDate = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String)
                   .flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) })
         else {
             throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))

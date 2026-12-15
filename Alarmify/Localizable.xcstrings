@@ -23477,6 +23477,16 @@
         }
       }
     },
+    "This iPhone isn't registered yet, so the alarm can't be delivered. Reopen the app and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。"
+          }
+        }
+      }
+    },
     "This value is shown only once. Save it into your service before closing." : {
       "localizations" : {
         "ar" : {
