@@ -206,8 +206,8 @@ extension IntegrationRecipe {
                 Text("Put the Authorization header value in 'secrets.yaml'."),
                 // ja: `configuration.yaml` に rest_command を定義し、Home Assistant を再起動します
                 Text("Define the rest_command in 'configuration.yaml' and restart Home Assistant."),
-                // ja: オートメーションの actions から `rest_command.alarmify_alarm` を `fire_in` と `title` 付きで呼びます
-                Text("Call 'rest_command.alarmify_alarm' from an automation's actions with 'fire_in' and 'title'."),
+                // ja: オートメーションの actions から `rest_command.signalarm_alarm` を `fire_in` と `title` 付きで呼びます
+                Text("Call 'rest_command.signalarm_alarm' from an automation's actions with 'fire_in' and 'title'."),
             ]
         case .shortcuts:
             [

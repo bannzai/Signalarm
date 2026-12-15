@@ -4,7 +4,7 @@ Cloud Monitoring のインシデント発生を iPhone のアラームで受け�
 
 ## 1. 中継の準備
 
-先に [Home Assistant のレシピ](./home-assistant) の手順 1・2 を適用し、API トークンを `secrets.yaml` に保存して `rest_command.alarmify_alarm` を定義してください。
+先に [Home Assistant のレシピ](./home-assistant) の手順 1・2 を適用し、API トークンを `secrets.yaml` に保存して `rest_command.signalarm_alarm` を定義してください。
 
 Home Assistant は、Google Cloud から到達できる有効な証明書付きの HTTPS URL が必要です。この手順ではインターネットからアクセスできる既存環境を使います。ローカル専用の環境では、そのまま動きません。
 
@@ -43,7 +43,7 @@ google_cloud_webhook_id: "<生成した秘密のID>"
            and trigger.json.incident.state is defined
            and trigger.json.incident.state == 'open' }}
   actions:
-    - action: rest_command.alarmify_alarm
+    - action: rest_command.signalarm_alarm
       data:
         fire_in: 0
         title: "Google Cloud のアラート"

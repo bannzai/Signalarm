@@ -98,20 +98,20 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
         case .homeAssistant:
             return [
                 Snippet(label: "secrets.yaml", body: """
-                alarmify_authorization: "Bearer \(Self.apiTokenMarker)"
+                signalarm_authorization: "Bearer \(Self.apiTokenMarker)"
                 """),
                 Snippet(label: "configuration.yaml", body: """
                 rest_command:
-                  alarmify_alarm:
+                  signalarm_alarm:
                     url: "\(endpoint)"
                     method: post
                     headers:
-                      authorization: !secret alarmify_authorization
+                      authorization: !secret signalarm_authorization
                     content_type: "application/json"
                     payload: '{"fire_in": {{ fire_in | default(0) }}, "title": {{ title | default("Home Assistant") | to_json }}}'
                 """),
                 Snippet(label: "automations.yaml", body: """
-                    - action: rest_command.alarmify_alarm
+                    - action: rest_command.signalarm_alarm
                       data:
                         fire_in: 0
                         title: "Front door opened"
