@@ -103,19 +103,17 @@ struct IssuedAPIToken: Equatable, Sendable, Decodable {
 /// 発行したトークンをそのまま貼って使える `POST /v1/alarms` の curl の例。
 /// 宛先は外部サービス向け API (`alarmsApi`)。表示は 1 行に収める (ユーザーがコピーしてそのまま実行できるようにするため)
 enum APITokenUsageExample {
-    /// 例の fire_at を「今」からどれだけ後にするか。コピーして外部サービスやターミナルに貼り、実行するまでに過去日時にならない長さで、
-    /// かつ鳴るのを待ちきれる短さにするため 5 分にする
-    static let fireDelay: TimeInterval = 300
+    /// 例の fire_in (受信から鳴るまでの秒数)。試した人が鳴るのを待てる長さにするため 1 分にする (owner の指定。2026-12-15)。
+    /// 絶対時刻の fire_at にしないのは、コピーした時点の時刻が文字列に固定され、貼って実行するまでに API の下限
+    /// (30 秒先。externalApi.ts の MIN_FIRE_AT_LEAD_SECONDS) を割って 400 になるため
+    static let fireDelay: TimeInterval = 60
+
+    /// 例に埋め込むアラームのタイトル。試しに送ったアラームだと通知とロック画面で分かる名前にする。外部サービスから送る値のため翻訳対象にしない
+    static let title = "Signalarm test"
 
     /// - Parameters:
-    ///   - secret: 発行直後の平文トークン
-    ///   - fireDate: 例に埋め込むアラームの発火日時
-    ///   - title: 例に埋め込むアラームのタイトル。外部サービスから送る値のため翻訳対象にしない
-    static func curl(secret: String, backend: AlarmifyBackend, fireDate: Date, title: String = "Deploy finished") -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let fireAt = formatter.string(from: fireDate)
-        let body = "{\"fire_at\":\"\(fireAt)\",\"title\":\"\(title)\"}"
-        return "curl -X POST \(backend.alarmsAPIBaseURL.absoluteString)/v1/alarms -H 'Authorization: Bearer \(secret)' -H 'Content-Type: application/json' -d '\(body)'"
+    ///   - secret: `Authorization: Bearer` に埋め込む値 (発行直後の平文トークンか、平文が無い時のプレースホルダ)
+    static func curl(secret: String, backend: AlarmifyBackend) -> String {
+        "curl -X POST \(backend.alarmsAPIBaseURL.absoluteString)/v1/alarms -H 'Authorization: Bearer \(secret)' -H 'Content-Type: application/json' -d '{\"fire_in\":\(Int(fireDelay)),\"title\":\"\(title)\"}'"
     }
 }

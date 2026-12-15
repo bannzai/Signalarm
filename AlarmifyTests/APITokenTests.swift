@@ -3,28 +3,16 @@ import XCTest
 
 /// API トークン画面の表示ロジック (curl の例・スタブ経由の一覧と失効) のテスト
 final class APITokenTests: XCTestCase {
-    func testCurlExampleIsASingleLineWithTheSecretAndFireAt() {
-        let example = APITokenUsageExample.curl(
-            secret: "alm_1a2b_secret",
-            backend: .production,
-            fireDate: Date(timeIntervalSince1970: 1_788_343_200),
-            title: "Deploy finished"
-        )
-
+    func testCurlExampleIsASingleLineWithTheSecretAndFireIn() {
         XCTAssertEqual(
-            example,
-            "curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer alm_1a2b_secret' -H 'Content-Type: application/json' -d '{\"fire_at\":\"2026-09-02T10:00:00Z\",\"title\":\"Deploy finished\"}'"
+            APITokenUsageExample.curl(secret: "alm_1a2b_secret", backend: .production),
+            "curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer alm_1a2b_secret' -H 'Content-Type: application/json' -d '{\"fire_in\":60,\"title\":\"Signalarm test\"}'"
         )
-        XCTAssertFalse(example.contains("\n"))
     }
 
     /// アプリ向け (appApi) ではなく外部サービス向け (alarmsApi) の URL を出す
     func testCurlExamplePointsAtTheSelectedBackend() {
-        let example = APITokenUsageExample.curl(
-            secret: "secret",
-            backend: .emulator,
-            fireDate: Date(timeIntervalSince1970: 0)
-        )
+        let example = APITokenUsageExample.curl(secret: "secret", backend: .emulator)
 
         XCTAssertTrue(example.contains("http://127.0.0.1:5410/demo-alarmify/asia-northeast1/alarmsApi/v1/alarms"), example)
     }
@@ -40,7 +28,7 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(model.tokens.count, 1)
         XCTAssertNil(model.errorMessage)
         let issued = try? XCTUnwrap(model.issued)
-        XCTAssertEqual(issued.map { model.curlExample(issued: $0, fireDate: .now).contains($0.secret) }, true)
+        XCTAssertEqual(issued.map { model.curlExample(issued: $0).contains($0.secret) }, true)
 
         await model.revoke(id: issued?.token.id ?? "")
 

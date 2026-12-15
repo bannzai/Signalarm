@@ -11088,216 +11088,216 @@
         }
       }
     },
-    "Keep the token in the 'ALARMIFY_TOKEN' environment variable rather than in a file you commit." : {
+    "Keep the token in the 'SIGNALARM_TOKEN' environment variable rather than in a file you commit." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "احتفظ بالرمز في متغير البيئة 'ALARMIFY_TOKEN' بدلًا من وضعه في ملف تلتزم به."
+            "value" : "احتفظ بالرمز في متغير البيئة 'SIGNALARM_TOKEN' بدلًا من وضعه في ملف تلتزم به."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desa el token a la variable d’entorn 'ALARMIFY_TOKEN' en lloc de posar-lo en un fitxer que fas commit."
+            "value" : "Desa el token a la variable d’entorn 'SIGNALARM_TOKEN' en lloc de posar-lo en un fitxer que fas commit."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uchovávej token v proměnné prostředí 'ALARMIFY_TOKEN' místo v souboru, který commituješ."
+            "value" : "Uchovávej token v proměnné prostředí 'SIGNALARM_TOKEN' místo v souboru, který commituješ."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gem tokenet i miljøvariablen 'ALARMIFY_TOKEN' i stedet for i en fil, du committer."
+            "value" : "Gem tokenet i miljøvariablen 'SIGNALARM_TOKEN' i stedet for i en fil, du committer."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewahre das Token in der Umgebungsvariable 'ALARMIFY_TOKEN' auf, statt in einer Datei, die du committest."
+            "value" : "Bewahre das Token in der Umgebungsvariable 'SIGNALARM_TOKEN' auf, statt in einer Datei, die du committest."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Διατήρησε το token στη μεταβλητή περιβάλλοντος 'ALARMIFY_TOKEN' αντί για ένα αρχείο που κάνεις commit."
+            "value" : "Διατήρησε το token στη μεταβλητή περιβάλλοντος 'SIGNALARM_TOKEN' αντί για ένα αρχείο που κάνεις commit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token en la variable de entorno 'ALARMIFY_TOKEN' en lugar de incluirlo en un archivo que añadas a un commit."
+            "value" : "Guarda el token en la variable de entorno 'SIGNALARM_TOKEN' en lugar de incluirlo en un archivo que añadas a un commit."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token en la variable de entorno 'ALARMIFY_TOKEN' en lugar de incluirlo en un archivo que confirmes."
+            "value" : "Guarda el token en la variable de entorno 'SIGNALARM_TOKEN' en lugar de incluirlo en un archivo que confirmes."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Säilytä token ympäristömuuttujassa 'ALARMIFY_TOKEN' äläkä tiedostossa, jonka commitoit."
+            "value" : "Säilytä token ympäristömuuttujassa 'SIGNALARM_TOKEN' äläkä tiedostossa, jonka commitoit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conservez le jeton dans la variable d’environnement 'ALARMIFY_TOKEN' plutôt que dans un fichier que vous commitez."
+            "value" : "Conservez le jeton dans la variable d’environnement 'SIGNALARM_TOKEN' plutôt que dans un fichier que vous commitez."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמור את האסימון במשתנה הסביבה 'ALARMIFY_TOKEN' ולא בקובץ שאתה עושה לו commit."
+            "value" : "שמור את האסימון במשתנה הסביבה 'SIGNALARM_TOKEN' ולא בקובץ שאתה עושה לו commit."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टोकन को 'ALARMIFY_TOKEN' पर्यावरण चर में रखें, उस फ़ाइल में नहीं जिसे आप कमिट करते हैं।"
+            "value" : "टोकन को 'SIGNALARM_TOKEN' पर्यावरण चर में रखें, उस फ़ाइल में नहीं जिसे आप कमिट करते हैं।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token drži u varijabli okruženja 'ALARMIFY_TOKEN', a ne u datoteci koju commitaš."
+            "value" : "Token drži u varijabli okruženja 'SIGNALARM_TOKEN', a ne u datoteci koju commitaš."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A tokent az 'ALARMIFY_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
+            "value" : "A tokent az 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token di variabel lingkungan 'ALARMIFY_TOKEN', bukan di file yang kamu commit."
+            "value" : "Simpan token di variabel lingkungan 'SIGNALARM_TOKEN', bukan di file yang kamu commit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conserva il token nella variabile d’ambiente 'ALARMIFY_TOKEN' invece che in un file di cui fai commit."
+            "value" : "Conserva il token nella variabile d’ambiente 'SIGNALARM_TOKEN' invece che in un file di cui fai commit."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンは環境変数「ALARMIFY_TOKEN」に置き、コミットするファイルに書かないようにします"
+            "value" : "トークンは環境変数「SIGNALARM_TOKEN」に置き、コミットするファイルに書かないようにします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "토큰은 'ALARMIFY_TOKEN' 환경 변수에 보관하고 커밋하는 파일에는 넣지 마세요."
+            "value" : "토큰은 'SIGNALARM_TOKEN' 환경 변수에 보관하고 커밋하는 파일에는 넣지 마세요."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token dalam pemboleh ubah persekitaran 'ALARMIFY_TOKEN' dan bukannya dalam fail yang anda commit."
+            "value" : "Simpan token dalam pemboleh ubah persekitaran 'SIGNALARM_TOKEN' dan bukannya dalam fail yang anda commit."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behold tokenet i miljøvariabelen 'ALARMIFY_TOKEN' i stedet for i en fil du committer."
+            "value" : "Behold tokenet i miljøvariabelen 'SIGNALARM_TOKEN' i stedet for i en fil du committer."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewaar het token in de omgevingsvariabele 'ALARMIFY_TOKEN' in plaats van in een bestand dat je commit."
+            "value" : "Bewaar het token in de omgevingsvariabele 'SIGNALARM_TOKEN' in plaats van in een bestand dat je commit."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Przechowuj token w zmiennej środowiskowej 'ALARMIFY_TOKEN', a nie w pliku, który commitujesz."
+            "value" : "Przechowuj token w zmiennej środowiskowej 'SIGNALARM_TOKEN', a nie w pliku, który commitujesz."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantenha o token na variável de ambiente 'ALARMIFY_TOKEN' em vez de em um arquivo que você commita."
+            "value" : "Mantenha o token na variável de ambiente 'SIGNALARM_TOKEN' em vez de em um arquivo que você commita."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda o token na variável de ambiente 'ALARMIFY_TOKEN' em vez de num ficheiro que adicionas ao commit."
+            "value" : "Guarda o token na variável de ambiente 'SIGNALARM_TOKEN' em vez de num ficheiro que adicionas ao commit."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Păstrează tokenul în variabila de mediu 'ALARMIFY_TOKEN', nu într-un fișier pe care îl incluzi în commit."
+            "value" : "Păstrează tokenul în variabila de mediu 'SIGNALARM_TOKEN', nu într-un fișier pe care îl incluzi în commit."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Храните токен в переменной окружения 'ALARMIFY_TOKEN', а не в файле, который вы добавляете в commit."
+            "value" : "Храните токен в переменной окружения 'SIGNALARM_TOKEN', а не в файле, который вы добавляете в commit."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token uchovávaj v premennej prostredia 'ALARMIFY_TOKEN' namiesto v súbore, ktorý commituješ."
+            "value" : "Token uchovávaj v premennej prostredia 'SIGNALARM_TOKEN' namiesto v súbore, ktorý commituješ."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behåll tokenet i miljövariabeln 'ALARMIFY_TOKEN' i stället för i en fil du committar."
+            "value" : "Behåll tokenet i miljövariabeln 'SIGNALARM_TOKEN' i stället för i en fil du committar."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เก็บโทเค็นไว้ในตัวแปรสภาพแวดล้อม 'ALARMIFY_TOKEN' แทนที่จะเก็บไว้ในไฟล์ที่คุณ commit"
+            "value" : "เก็บโทเค็นไว้ในตัวแปรสภาพแวดล้อม 'SIGNALARM_TOKEN' แทนที่จะเก็บไว้ในไฟล์ที่คุณ commit"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token'ı 'ALARMIFY_TOKEN' ortam değişkeninde tut; commit ettiğin bir dosyaya koyma."
+            "value" : "Token'ı 'SIGNALARM_TOKEN' ortam değişkeninde tut; commit ettiğin bir dosyaya koyma."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Зберігайте токен у змінній середовища 'ALARMIFY_TOKEN', а не у файлі, який ви комітите."
+            "value" : "Зберігайте токен у змінній середовища 'SIGNALARM_TOKEN', а не у файлі, який ви комітите."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lưu token trong biến môi trường 'ALARMIFY_TOKEN' thay vì trong tệp bạn commit."
+            "value" : "Lưu token trong biến môi trường 'SIGNALARM_TOKEN' thay vì trong tệp bạn commit."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 放在環境變數 'ALARMIFY_TOKEN' 中，不要放在你提交的檔案裡。"
+            "value" : "將 token 放在環境變數 'SIGNALARM_TOKEN' 中，不要放在你提交的檔案裡。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将令牌放在环境变量 'ALARMIFY_TOKEN' 中，不要放在你提交的文件里。"
+            "value" : "将令牌放在环境变量 'SIGNALARM_TOKEN' 中，不要放在你提交的文件里。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 放在環境變數 'ALARMIFY_TOKEN' 中，不要放在你提交的檔案裡。"
+            "value" : "將 token 放在環境變數 'SIGNALARM_TOKEN' 中，不要放在你提交的檔案裡。"
           }
         }
       }
@@ -14227,12 +14227,12 @@
         }
       }
     },
-    "Paste it into the service that should wake you. It is shown only once." : {
+    "Run the curl command below and this iPhone's alarm rings." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鳴らしたいサービスに貼り付けてください。表示されるのは今だけです。"
+            "value" : "下記の curl コマンドで iPhone のアラームが鳴ります"
           }
         }
       }
@@ -18028,6 +18028,16 @@
         }
       }
     },
+    "Replace %@ with the token you saved when you issued it. The token itself isn't shown again on this screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は発行した時に控えたトークンに置き換えてください。トークンの値はこの画面にもう一度は表示されません。"
+          }
+        }
+      }
+    },
     "Revoke" : {
       "localizations" : {
         "ar" : {
@@ -18129,7 +18139,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失効"
+            "value" : "失効する"
           }
         },
         "ko" : {
@@ -21655,216 +21665,216 @@
         }
       }
     },
-    "Store the token as the repository secret 'ALARMIFY_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history." : {
+    "Store the token as the repository secret 'SIGNALARM_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خزّن الرمز المميز باعتباره سر المستودع 'ALARMIFY_TOKEN'. يطلب 'gh secret set' القيمة، لذا لا يبقى الرمز المميز في سجل أوامر الصدفة لديك."
+            "value" : "خزّن الرمز المميز باعتباره سر المستودع 'SIGNALARM_TOKEN'. يطلب 'gh secret set' القيمة، لذا لا يبقى الرمز المميز في سجل أوامر الصدفة لديك."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desa el token com a secret del repositori 'ALARMIFY_TOKEN'. 'gh secret set' demana el valor, de manera que el token no queda a l'historial del shell."
+            "value" : "Desa el token com a secret del repositori 'SIGNALARM_TOKEN'. 'gh secret set' demana el valor, de manera que el token no queda a l'historial del shell."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ulož token jako tajný údaj repozitáře 'ALARMIFY_TOKEN'. 'gh secret set' si vyžádá hodnotu, takže token nezůstane v historii shellu."
+            "value" : "Ulož token jako tajný údaj repozitáře 'SIGNALARM_TOKEN'. 'gh secret set' si vyžádá hodnotu, takže token nezůstane v historii shellu."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gem tokenet som repository-hemmeligheden 'ALARMIFY_TOKEN'. 'gh secret set' beder om værdien, så tokenet ikke gemmes i din shell-historik."
+            "value" : "Gem tokenet som repository-hemmeligheden 'SIGNALARM_TOKEN'. 'gh secret set' beder om værdien, så tokenet ikke gemmes i din shell-historik."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speichere das Token als Repository-Secret 'ALARMIFY_TOKEN'. 'gh secret set' fragt den Wert ab, sodass das Token nicht in deiner Shell-Historie landet."
+            "value" : "Speichere das Token als Repository-Secret 'SIGNALARM_TOKEN'. 'gh secret set' fragt den Wert ab, sodass das Token nicht in deiner Shell-Historie landet."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Αποθήκευσε το token ως μυστικό του repository 'ALARMIFY_TOKEN'. Το 'gh secret set' ζητά την τιμή, οπότε το token δεν παραμένει στο ιστορικό του shell σου."
+            "value" : "Αποθήκευσε το token ως μυστικό του repository 'SIGNALARM_TOKEN'. Το 'gh secret set' ζητά την τιμή, οπότε το token δεν παραμένει στο ιστορικό του shell σου."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token como el secreto del repositorio 'ALARMIFY_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
+            "value" : "Guarda el token como el secreto del repositorio 'SIGNALARM_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token como el secreto del repositorio 'ALARMIFY_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
+            "value" : "Guarda el token como el secreto del repositorio 'SIGNALARM_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tallenna tokeni repositorion salaisuutena 'ALARMIFY_TOKEN'. 'gh secret set' pyytää arvoa, joten token ei jää shell-historiaasi."
+            "value" : "Tallenna tokeni repositorion salaisuutena 'SIGNALARM_TOKEN'. 'gh secret set' pyytää arvoa, joten token ei jää shell-historiaasi."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrez le jeton en tant que secret du dépôt 'ALARMIFY_TOKEN'. 'gh secret set' vous demande la valeur, afin que le jeton ne reste pas dans l’historique de votre shell."
+            "value" : "Enregistrez le jeton en tant que secret du dépôt 'SIGNALARM_TOKEN'. 'gh secret set' vous demande la valeur, afin que le jeton ne reste pas dans l’historique de votre shell."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמור את הטוקן כסוד של המאגר 'ALARMIFY_TOKEN'. הפקודה 'gh secret set' מבקשת את הערך, כך שהטוקן לא יישאר בהיסטוריית ה־shell שלך."
+            "value" : "שמור את הטוקן כסוד של המאגר 'SIGNALARM_TOKEN'. הפקודה 'gh secret set' מבקשת את הערך, כך שהטוקן לא יישאר בהיסטוריית ה־shell שלך."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टोकन को रिपॉज़िटरी सीक्रेट 'ALARMIFY_TOKEN' के रूप में सेव करें। 'gh secret set' मान के लिए प्रॉम्प्ट करता है, इसलिए टोकन आपके शेल इतिहास में सेव नहीं होता।"
+            "value" : "टोकन को रिपॉज़िटरी सीक्रेट 'SIGNALARM_TOKEN' के रूप में सेव करें। 'gh secret set' मान के लिए प्रॉम्प्ट करता है, इसलिए टोकन आपके शेल इतिहास में सेव नहीं होता।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spremi token kao tajnu repozitorija 'ALARMIFY_TOKEN'. 'gh secret set' traži vrijednost, pa token ne ostaje u tvojoj povijesti shella."
+            "value" : "Spremi token kao tajnu repozitorija 'SIGNALARM_TOKEN'. 'gh secret set' traži vrijednost, pa token ne ostaje u tvojoj povijesti shella."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mentsd a tokent a repository 'ALARMIFY_TOKEN' nevű titkaként. A 'gh secret set' bekéri az értéket, így a token nem kerül a shell-előzményeidbe."
+            "value" : "Mentsd a tokent a repository 'SIGNALARM_TOKEN' nevű titkaként. A 'gh secret set' bekéri az értéket, így a token nem kerül a shell-előzményeidbe."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token sebagai rahasia repositori 'ALARMIFY_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak tersimpan dalam riwayat shell kamu."
+            "value" : "Simpan token sebagai rahasia repositori 'SIGNALARM_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak tersimpan dalam riwayat shell kamu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salva il token come segreto del repository 'ALARMIFY_TOKEN'. 'gh secret set' richiede il valore, quindi il token non rimane nella cronologia della shell."
+            "value" : "Salva il token come segreto del repository 'SIGNALARM_TOKEN'. 'gh secret set' richiede il valore, quindi il token non rimane nella cronologia della shell."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンをリポジトリの secret「ALARMIFY_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
+            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "토큰을 리포지토리 시크릿 'ALARMIFY_TOKEN'으로 저장하세요. 'gh secret set'이 값을 입력하도록 요청하므로 토큰이 셸 기록에 남지 않아요."
+            "value" : "토큰을 리포지토리 시크릿 'SIGNALARM_TOKEN'으로 저장하세요. 'gh secret set'이 값을 입력하도록 요청하므로 토큰이 셸 기록에 남지 않아요."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token sebagai rahsia repositori 'ALARMIFY_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak kekal dalam sejarah shell anda."
+            "value" : "Simpan token sebagai rahsia repositori 'SIGNALARM_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak kekal dalam sejarah shell anda."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lagre tokenet som en repositoryhemmelighet 'ALARMIFY_TOKEN'. 'gh secret set' ber om verdien, så tokenet blir ikke liggende i shell-historikken din."
+            "value" : "Lagre tokenet som en repositoryhemmelighet 'SIGNALARM_TOKEN'. 'gh secret set' ber om verdien, så tokenet blir ikke liggende i shell-historikken din."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sla de token op als repositorygeheim 'ALARMIFY_TOKEN'. 'gh secret set' vraagt om de waarde, zodat de token niet in je shellgeschiedenis terechtkomt."
+            "value" : "Sla de token op als repositorygeheim 'SIGNALARM_TOKEN'. 'gh secret set' vraagt om de waarde, zodat de token niet in je shellgeschiedenis terechtkomt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zapisz token jako sekret repozytorium 'ALARMIFY_TOKEN'. 'gh secret set' prosi o podanie wartości, więc token nie pozostanie w historii powłoki."
+            "value" : "Zapisz token jako sekret repozytorium 'SIGNALARM_TOKEN'. 'gh secret set' prosi o podanie wartości, więc token nie pozostanie w historii powłoki."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Armazene o token como o segredo do repositório 'ALARMIFY_TOKEN'. O comando 'gh secret set' solicita o valor, então o token não fica no histórico do seu shell."
+            "value" : "Armazene o token como o segredo do repositório 'SIGNALARM_TOKEN'. O comando 'gh secret set' solicita o valor, então o token não fica no histórico do seu shell."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda o token como segredo do repositório 'ALARMIFY_TOKEN'. O comando 'gh secret set' pede o valor, por isso o token não fica no histórico da tua shell."
+            "value" : "Guarda o token como segredo do repositório 'SIGNALARM_TOKEN'. O comando 'gh secret set' pede o valor, por isso o token não fica no histórico da tua shell."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvează tokenul ca secret al depozitului 'ALARMIFY_TOKEN'. 'gh secret set' solicită valoarea, astfel încât tokenul nu rămâne în istoricul shell-ului tău."
+            "value" : "Salvează tokenul ca secret al depozitului 'SIGNALARM_TOKEN'. 'gh secret set' solicită valoarea, astfel încât tokenul nu rămâne în istoricul shell-ului tău."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохраните токен как секрет репозитория 'ALARMIFY_TOKEN'. 'gh secret set' запрашивает значение, поэтому токен не попадает в историю вашей оболочки."
+            "value" : "Сохраните токен как секрет репозитория 'SIGNALARM_TOKEN'. 'gh secret set' запрашивает значение, поэтому токен не попадает в историю вашей оболочки."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ulož token ako tajný údaj repozitára 'ALARMIFY_TOKEN'. 'gh secret set' si vyžiada hodnotu, takže token nezostane v histórii tvojho shellu."
+            "value" : "Ulož token ako tajný údaj repozitára 'SIGNALARM_TOKEN'. 'gh secret set' si vyžiada hodnotu, takže token nezostane v histórii tvojho shellu."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spara tokenet som repository-hemligheten 'ALARMIFY_TOKEN'. 'gh secret set' frågar efter värdet, så tokenet hamnar inte i din shellhistorik."
+            "value" : "Spara tokenet som repository-hemligheten 'SIGNALARM_TOKEN'. 'gh secret set' frågar efter värdet, så tokenet hamnar inte i din shellhistorik."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "บันทึกโทเคนเป็นข้อมูลลับของรีโพซิทอรี 'ALARMIFY_TOKEN' 'gh secret set' จะขอให้ป้อนค่า โทเคนจึงไม่อยู่ในประวัติ shell ของคุณ"
+            "value" : "บันทึกโทเคนเป็นข้อมูลลับของรีโพซิทอรี 'SIGNALARM_TOKEN' 'gh secret set' จะขอให้ป้อนค่า โทเคนจึงไม่อยู่ในประวัติ shell ของคุณ"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token'ı 'ALARMIFY_TOKEN' adlı repository secret olarak kaydet. 'gh secret set' değeri girmeni ister; böylece token shell geçmişinde kalmaz."
+            "value" : "Token'ı 'SIGNALARM_TOKEN' adlı repository secret olarak kaydet. 'gh secret set' değeri girmeni ister; böylece token shell geçmişinde kalmaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Збережіть токен як секрет репозиторію 'ALARMIFY_TOKEN'. 'gh secret set' запитує значення, тож токен не залишиться в історії вашої оболонки."
+            "value" : "Збережіть токен як секрет репозиторію 'SIGNALARM_TOKEN'. 'gh secret set' запитує значення, тож токен не залишиться в історії вашої оболонки."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lưu token dưới dạng secret của repository 'ALARMIFY_TOKEN'. 'gh secret set' sẽ yêu cầu nhập giá trị, nên token không nằm trong lịch sử shell của bạn."
+            "value" : "Lưu token dưới dạng secret của repository 'SIGNALARM_TOKEN'. 'gh secret set' sẽ yêu cầu nhập giá trị, nên token không nằm trong lịch sử shell của bạn."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 儲存為 repository secret 'ALARMIFY_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
+            "value" : "將 token 儲存為 repository secret 'SIGNALARM_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将令牌保存为仓库机密 'ALARMIFY_TOKEN'。'gh secret set' 会提示输入值，因此令牌不会留在你的 shell 历史记录中。"
+            "value" : "将令牌保存为仓库机密 'SIGNALARM_TOKEN'。'gh secret set' 会提示输入值，因此令牌不会留在你的 shell 历史记录中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 儲存為儲存庫機密 'ALARMIFY_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
+            "value" : "將 token 儲存為儲存庫機密 'SIGNALARM_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
           }
         }
       }
@@ -23437,32 +23447,32 @@
         }
       }
     },
-    "This example rings at %@ on this iPhone. fire_at is in UTC (Z)." : {
+    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この例はこの iPhone の時刻で%@に鳴ります。fire_at は UTC (Z) で指定します。"
+            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ に鳴ります。"
           }
         }
       }
     },
-    "This example's time (%@ on this iPhone) falls in this token's quiet hours, so it won't ring. fire_at is in UTC (Z)." : {
+    "This command asks for an alarm 1 minute after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この例の時刻 (この iPhone の時刻で%@) はこのトークンの鳴らさない時間帯に入るため鳴りません。fire_at は UTC (Z) で指定します。"
+            "value" : "このコマンドは 1 分後にアラームを鳴らす依頼ですが、今送ると %@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
           }
         }
       }
     },
-    "This example rings at %@ on this iPhone unless it falls in this token's quiet hours. fire_at is in UTC (Z)." : {
+    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この例はこの iPhone の時刻で%@に鳴ります (このトークンの鳴らさない時間帯に入る時は鳴りません)。fire_at は UTC (Z) で指定します。"
+            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
           }
         }
       }

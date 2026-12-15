@@ -95,7 +95,7 @@ struct APITokenView: View {
             Button(role: .destructive) {
                 Task { await model.revoke(id: token.id) }
             } label: {
-                // ja: 失効
+                // ja: 失効する
                 Text("Revoke")
             }
             .accessibilityIdentifier("api_token_revoke_confirm")
@@ -152,7 +152,7 @@ struct APITokenView: View {
         .card(border: .signalLine)
     }
 
-    /// トークン 1 件のカード。平文は発行直後のものにしか無いため、それ以外の curl とレシピは prefix + 省略記号で埋める
+    /// トークン 1 件のカード。平文は発行直後のものにしか無いため、それ以外の curl とレシピはプレースホルダで埋める
     private func tokenCard(_ token: APIToken) -> some View {
         let secret = model.issued?.token.id == token.id ? model.issued?.secret : nil
         return VStack(alignment: .leading, spacing: 12) {
@@ -172,10 +172,15 @@ struct APITokenView: View {
                 Button {
                     revokingToken = token
                 } label: {
-                    // ja: 失効
+                    // 灰色の文字だけだとトークンの状態の表示に見えるため、破壊的な操作の色と枠でボタンだと分かるようにする
+                    // ja: 失効する
                     Text("Revoke")
                         .font(.subheadline)
-                        .foregroundStyle(Color.paperTertiary)
+                        .foregroundStyle(Color.destructive)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(model.loading)
@@ -198,7 +203,8 @@ struct APITokenView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
             CurlExampleWithFireTime(
-                curl: { curlExample(secret: secret, token: token, fireDate: $0) },
+                curl: APITokenUsageExample.curl(secret: secret ?? IntegrationRecipe.apiTokenPlaceholder, backend: session.settings.backend),
+                hasSecret: secret != nil,
                 quietHours: token.quietHours,
                 copyIdentifier: "api_token_curl_copy_\(token.id)"
             )
@@ -223,48 +229,50 @@ struct APITokenView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
-
-    /// トークンカードの curl の例。平文が無いトークンは prefix + 省略記号で埋める
-    /// - Parameter fireDate: 例に埋め込むアラームの発火日時。画面に併記する発火時刻と同じ値を渡す
-    private func curlExample(secret: String?, token: APIToken, fireDate: Date) -> String {
-        APITokenUsageExample.curl(secret: secret ?? token.prefix + "…", backend: session.settings.backend, fireDate: fireDate)
-    }
 }
 
-/// curl の例と、その fire_at が端末の時刻でいつに当たるかの注記を並べたブロック。
-/// 例・注記・コピーの値が同じ発火日時を指すよう、発火日時は 1 度だけ求めて両方に渡す
+/// curl の例と、今送るとこの端末の時刻でいつ鳴るかの注記を並べたブロック
 struct CurlExampleWithFireTime: View {
-    /// 発火日時を受け取り、それを fire_at に埋め込んだ curl の例を返す
-    let curl: (Date) -> String
+    /// 表示とコピーに使う curl の例 (`APITokenUsageExample.curl`)
+    let curl: String
+    /// 例に平文のトークンが入っているか。false の時はプレースホルダが入っていて、そのままでは実行できないことを注記する
+    let hasSecret: Bool
     /// 例を送るトークンの鳴らさない時間帯。nil は未設定 (いつでも鳴らす)
     let quietHours: QuietHours?
     /// コピーボタンの accessibilityIdentifier
     let copyIdentifier: String
 
     var body: some View {
-        // 注記が秒まで表示するため、秒が変わるたびに例と注記を作り直す。例の fire_at が過去日時にならないようにする意味もある
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let fireDate = context.date.addingTimeInterval(APITokenUsageExample.fireDelay)
-            VStack(spacing: 8) {
-                // コピーは表示中の例をそのまま使い、注記の時刻と揃える
-                CodeBlock(code: curl(fireDate), copyIdentifier: copyIdentifier)
-                CurlExampleFireTimeNote(fireDate: fireDate, quietHours: quietHours)
+        VStack(spacing: 8) {
+            CodeBlock(code: curl, copyIdentifier: copyIdentifier)
+            if !hasSecret {
+                // ja: %@ は発行した時に控えたトークンに置き換えてください。トークンの値はこの画面にもう一度は表示されません。
+                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with the token you saved when you issued it. The token itself isn't shown again on this screen.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.paperTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("curl_example_placeholder_note")
+            }
+            // 注記が「今送ると鳴る時刻」を秒まで出すため、秒が変わるたびに作り直す
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                CurlExampleFireTimeNote(fireDate: context.date.addingTimeInterval(APITokenUsageExample.fireDelay), quietHours: quietHours)
             }
         }
     }
 }
 
-/// curl の例の fire_at (UTC) が、この端末のタイムゾーンで何日の何時に当たるかの注記。
-/// fire_at は `Z` 付きの UTC で書くため、例だけでは端末の時刻でいつ鳴るかが読み取れない。
-/// 発火日時がトークンの鳴らさない時間帯に入る時は、サーバーが受け付けても鳴らない (Issue #224) ため、鳴ると案内しない
+/// curl の例を今送ると、この端末のタイムゾーンで何時に鳴るかの注記。
+/// 例は fire_in (受信からの秒数) で送るため、いつ鳴るかは送った時刻で決まる。送る前に読んでも分かるよう、今送った時の時刻を出し続ける。
+/// その時刻がトークンの鳴らさない時間帯に入る時は、サーバーが受け付けても鳴らない (Issue #224) ため、鳴ると案内しない
 struct CurlExampleFireTimeNote: View {
-    /// curl の例に埋め込んだ発火日時
+    /// 例を今送った時にアラームが鳴る日時
     let fireDate: Date
     /// 例を送るトークンの鳴らさない時間帯。nil は未設定 (いつでも鳴らす)
     let quietHours: QuietHours?
 
-    /// 発火日時を端末のタイムゾーンで秒まで出す書式
-    private static let fireDateFormat = Date.FormatStyle.dateTime.month(.defaultDigits).day().hour().minute(.twoDigits).second(.twoDigits).timeZone(.specificName(.short))
+    /// 鳴る時刻を端末のタイムゾーンで秒まで出す書式
+    private static let fireDateFormat = Date.FormatStyle.dateTime.hour().minute(.twoDigits).second(.twoDigits)
 
     var body: some View {
         noteText
@@ -279,15 +287,15 @@ struct CurlExampleFireTimeNote: View {
     private var noteText: Text {
         switch quietHours?.contains(date: fireDate) {
         case true?:
-            // ja: この例の時刻 (この iPhone の時刻で%@) はこのトークンの鳴らさない時間帯に入るため鳴りません。fire_at は UTC (Z) で指定します。
-            Text("This example's time (\(fireDate, format: Self.fireDateFormat) on this iPhone) falls in this token's quiet hours, so it won't ring. fire_at is in UTC (Z).")
+            // ja: このコマンドは 1 分後にアラームを鳴らす依頼ですが、今送ると %@ はこのトークンの鳴らさない時間帯に入るため鳴りません。
+            Text("This command asks for an alarm 1 minute after you send it, but sent now, \(fireDate, format: Self.fireDateFormat) falls in this token's quiet hours, so it won't ring.")
         case nil where quietHours != nil:
             // 時間帯のタイムゾーンをこの端末が知らず判定できない時は、鳴ると言い切らない
-            // ja: この例はこの iPhone の時刻で%@に鳴ります (このトークンの鳴らさない時間帯に入る時は鳴りません)。fire_at は UTC (Z) で指定します。
-            Text("This example rings at \(fireDate, format: Self.fireDateFormat) on this iPhone unless it falls in this token's quiet hours. fire_at is in UTC (Z).")
+            // ja: このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。
+            Text("Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's \(fireDate, format: Self.fireDateFormat), unless it falls in this token's quiet hours.")
         default:
-            // ja: この例はこの iPhone の時刻で%@に鳴ります。fire_at は UTC (Z) で指定します。
-            Text("This example rings at \(fireDate, format: Self.fireDateFormat) on this iPhone. fire_at is in UTC (Z).")
+            // ja: このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ に鳴ります。
+            Text("Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at \(fireDate, format: Self.fireDateFormat).")
         }
     }
 }

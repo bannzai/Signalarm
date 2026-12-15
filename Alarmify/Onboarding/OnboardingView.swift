@@ -111,8 +111,8 @@ struct OnboardingView: View {
                 // ja: 最初の API トークン
                 Text("Your first API token")
                     .font(.largeTitle.bold())
-                // ja: 鳴らしたいサービスに貼り付けてください。表示されるのは今だけです。
-                lead(Text("Paste it into the service that should wake you. It is shown only once."))
+                // ja: 下記の curl コマンドで iPhone のアラームが鳴ります
+                lead(Text("Run the curl command below and this iPhone's alarm rings."))
             case .test:
                 stepEyebrow(4)
                 // ja: 鳴らしてみる
@@ -307,7 +307,8 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(border: .signalLine)
                 CurlExampleWithFireTime(
-                    curl: { tokenModel.curlExample(issued: issued, fireDate: $0) },
+                    curl: tokenModel.curlExample(issued: issued),
+                    hasSecret: true,
                     quietHours: issued.token.quietHours,
                     copyIdentifier: "onboarding_curl_copy"
                 )

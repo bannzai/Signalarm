@@ -44,15 +44,9 @@ final class APITokenModel {
     }
 
     /// 発行直後のトークンをそのまま使える curl の例
-    /// - Parameters:
-    ///   - issued: 発行直後のトークン。呼び出し側で `issued` を unwrap した値を渡す
-    ///   - fireDate: 例に埋め込むアラームの発火日時。画面に併記する発火時刻と同じ値を渡す
-    func curlExample(issued: IssuedAPIToken, fireDate: Date) -> String {
-        APITokenUsageExample.curl(
-            secret: issued.secret,
-            backend: session.settings.backend,
-            fireDate: fireDate
-        )
+    /// - Parameter issued: 発行直後のトークン。呼び出し側で `issued` を unwrap した値を渡す
+    func curlExample(issued: IssuedAPIToken) -> String {
+        APITokenUsageExample.curl(secret: issued.secret, backend: session.settings.backend)
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
