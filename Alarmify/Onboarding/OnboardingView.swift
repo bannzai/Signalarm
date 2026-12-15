@@ -426,6 +426,18 @@ struct OnboardingView: View {
         }
     }
 
+    /// 権限の画面の「あとで」ボタン。権限を求めずに `next` の画面へ進む (権限は後から設定 > Permissions で許可できる)
+    private func notNowButton(next: Step) -> some View {
+        Button {
+            advance(to: next)
+        } label: {
+            // ja: あとで
+            Text("Not now")
+        }
+        .buttonStyle(TextButtonStyle())
+        .accessibilityIdentifier("onboarding_not_now")
+    }
+
     // MARK: - 操作
 
     private func advance(to next: Step) {
