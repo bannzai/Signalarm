@@ -117,10 +117,7 @@ struct APITokenView: View {
                 // ja: 新しいトークン
                 Text("New token").eyebrowStyle()
                 Spacer()
-                // ja: この iPhone に保存済み
-                Text("Saved on this iPhone")
-                    .font(.footnote)
-                    .foregroundStyle(Color.paperTertiary)
+                IssuedSecretSavedNote(saved: model.issuedSecretSaved)
             }
             Text(verbatim: issued.secret)
                 .font(.subheadline.monospaced())
@@ -154,7 +151,7 @@ struct APITokenView: View {
 
     /// トークン 1 件のカード。平文はこの端末で発行したトークンにしか無いため、それ以外の curl とレシピはプレースホルダで埋める
     private func tokenCard(_ token: APIToken) -> some View {
-        let secret = model.secret(for: token)
+        let secret = model.secret(token: token)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -238,6 +235,26 @@ struct APITokenView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// 発行直後のトークンの横に出す、平文がこの端末に保存されたかの注記
+struct IssuedSecretSavedNote: View {
+    /// 平文がこの端末に保存されているか (`APITokenModel.issuedSecretSaved`)
+    let saved: Bool
+
+    var body: some View {
+        Group {
+            if saved {
+                // ja: この iPhone に保存済み
+                Text("Saved on this iPhone")
+            } else {
+                // ja: 今のうちに控えてください
+                Text("Copy it now")
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Color.paperTertiary)
     }
 }
 

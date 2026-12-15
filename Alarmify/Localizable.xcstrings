@@ -6628,6 +6628,16 @@
         }
       }
     },
+    "Copy it now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のうちに控えてください"
+          }
+        }
+      }
+    },
     "Copy token" : {
       "localizations" : {
         "ar" : {

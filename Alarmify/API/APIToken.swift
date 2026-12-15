@@ -3,7 +3,7 @@ import Security
 
 /// バックエンドが発行した API トークン 1 件のメタデータ。
 /// 平文の値はサーバーに保存されない (SHA-256 ハッシュと表示用プレフィックスだけを持つ) ため、
-/// この型からは平文を復元できない。平文は発行直後の `IssuedAPIToken` にしか存在しない
+/// この型からは平文を復元できない。平文は発行の応答 (`IssuedAPIToken`) でだけ受け取り、発行した端末が `APITokenSecretStore` に保存する
 struct APIToken: Identifiable, Equatable, Sendable, Decodable {
     let id: String
     /// 発行時に付ける、サービス名などの表示用の名前 (省略時はサーバー側の既定値 `default`)
@@ -64,8 +64,8 @@ struct QuietHours: Equatable, Sendable, Decodable {
     }
 }
 
-/// 発行直後にだけ手に入る、平文の値つきの API トークン。
-/// `secret` は再取得できないため、この画面表示の 1 回でコピーしてもらう。
+/// 発行の応答でだけ手に入る、平文の値つきの API トークン。
+/// `secret` はサーバーから再取得できないため、発行した端末が `APITokenSecretStore` に保存して後から使う。
 /// `POST /v1/api-tokens` の応答は入れ子のないオブジェクトのため、メタデータと平文へ分けて受け取る
 struct IssuedAPIToken: Equatable, Sendable, Decodable {
     let token: APIToken
@@ -112,10 +112,42 @@ enum APITokenUsageExample {
     /// 例に埋め込むアラームのタイトル。試しに送ったアラームだと通知とロック画面で分かる名前にする。外部サービスから送る値のため翻訳対象にしない
     static let title = "Signalarm test"
 
+    /// アラームを登録する API のパス。API のベース URL (`AlarmifyBackend.alarmsAPIBaseURL`) に続ける
+    static let path = "v1/alarms"
+
+    /// 例のリクエストの本文 (JSON)。curl の例と、アプリから送る同じリクエスト (`request`) の両方がこの文字列を使う
+    static let body = "{\"fire_in\":\(Int(fireDelay)),\"title\":\"\(title)\"}"
+
     /// - Parameters:
-    ///   - secret: `Authorization: Bearer` に埋め込む値 (発行直後の平文トークンか、平文が無い時のプレースホルダ)
+    ///   - secret: `Authorization: Bearer` に埋め込む値 (平文のトークンか、平文が無い時のプレースホルダ)
     static func curl(secret: String, backend: AlarmifyBackend) -> String {
-        "curl -X POST \(backend.alarmsAPIBaseURL.absoluteString)/v1/alarms -H 'Authorization: Bearer \(secret)' -H 'Content-Type: application/json' -d '{\"fire_in\":\(Int(fireDelay)),\"title\":\"\(title)\"}'"
+        "curl -X POST \(backend.alarmsAPIBaseURL.absoluteString)/\(path) -H 'Authorization: Bearer \(secret)' -H 'Content-Type: application/json' -d '\(body)'"
+    }
+
+    /// curl の例と同じリクエスト。アプリからそのまま送る時に使う
+    /// - Parameters:
+    ///   - secret: `Authorization: Bearer` に設定する平文のトークン
+    static func request(secret: String, backend: AlarmifyBackend) -> URLRequest {
+        var request = URLRequest(url: backend.alarmsAPIBaseURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(body.utf8)
+        return request
+    }
+
+    /// 登録の応答からアラームの発火日時 (`fire_at`) を読む。成功 (2xx) でない応答と、`fire_at` を読めない応答はエラーにする
+    /// - Parameters:
+    ///   - data: 応答の本文。成功の時は `fire_at` (小数秒つきの UTC。docs/api.md の Response) を含む JSON
+    ///   - statusCode: 応答の HTTP ステータス
+    static func fireDate(responseData data: Data, statusCode: Int) throws -> Date {
+        guard (200..<300).contains(statusCode),
+              let fireDate = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String)
+                  .flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) })
+        else {
+            throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
+        }
+        return fireDate
     }
 }
 
@@ -124,59 +156,55 @@ enum APITokenUsageExample {
 /// 発行した端末の keychain にだけ残す (owner の決定 2026-12-15: https://github.com/bannzai/Signalarm/issues/14#issuecomment-7724226456 )。
 /// 別の端末で発行したトークンと、keychain を扱えない構成 (署名なしのビルド等) では値が無く、画面はプレースホルダを出す
 struct APITokenSecretStore: Sendable {
-    /// トークンの id に平文を結び付けて保存する。同じ id への保存は上書きする (冪等)
+    /// トークンの id に平文を結び付けて保存する。同じ id への保存は上書きする (冪等)。保存できなかった時 (keychain を扱えない構成) は何もしない
     var save: @Sendable (_ secret: String, _ tokenID: String) -> Void
     /// トークンの id に結び付けた平文。保存していなければ nil
     var read: @Sendable (_ tokenID: String) -> String?
     /// トークンの id に結び付けた平文を消す。保存していなくても何もしない (冪等)
     var delete: @Sendable (_ tokenID: String) -> Void
-    /// 保存した平文をすべて消す (アカウントを削除した時)
+    /// 保存した平文をすべて消す (アカウントを削除した時と、別のアカウントへ切り替えた時)
     var deleteAll: @Sendable () -> Void
 
-    /// keychain の項目をこの置き場のものに絞る service 名
+    /// keychain の項目をこの置き場のものに絞る service 名。配布後に変えると保存済みの平文を読めなくなる
     private static let keychainService = "com.bannzai.Alarmify.apiTokenSecret"
 
-    /// この端末の keychain に保存する置き場。
+    /// この置き場の項目を指す keychain の検索条件。`tokenID` が nil なら全件
+    private static func keychainQuery(tokenID: String?) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+        ]
+        if let tokenID {
+            query[kSecAttrAccount as String] = tokenID
+        }
+        return query
+    }
+
+    /// この端末の keychain に保存する置き場。項目は service が `keychainService`、account がトークンの id、値が平文 (UTF-8)。
     /// 画面を開いている間 (ロック解除中) にしか読まないため WhenUnlocked、発行した端末でだけ使えればよく iCloud やバックアップの復元で
     /// 別の端末へ移す必要が無いため ThisDeviceOnly にする (同期もしない)
     static let keychain = APITokenSecretStore(
         save: { secret, tokenID in
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: keychainService,
-                kSecAttrAccount as String: tokenID,
-            ]
-            var attributes = query
+            var attributes = keychainQuery(tokenID: tokenID)
             attributes[kSecValueData as String] = Data(secret.utf8)
             attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             if SecItemAdd(attributes as CFDictionary, nil) == errSecDuplicateItem {
-                _ = SecItemUpdate(query as CFDictionary, [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
+                _ = SecItemUpdate(keychainQuery(tokenID: tokenID) as CFDictionary, [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
             }
         },
         read: { tokenID in
+            var query = keychainQuery(tokenID: tokenID)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
-            guard SecItemCopyMatching([
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: keychainService,
-                kSecAttrAccount as String: tokenID,
-                kSecReturnData as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne,
-            ] as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-            let secret = String(decoding: data, as: UTF8.self)
-            return secret.isEmpty ? nil : secret
+            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data, !data.isEmpty else { return nil }
+            return String(decoding: data, as: UTF8.self)
         },
         delete: { tokenID in
-            _ = SecItemDelete([
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: keychainService,
-                kSecAttrAccount as String: tokenID,
-            ] as CFDictionary)
+            _ = SecItemDelete(keychainQuery(tokenID: tokenID) as CFDictionary)
         },
         deleteAll: {
-            _ = SecItemDelete([
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: keychainService,
-            ] as CFDictionary)
+            _ = SecItemDelete(keychainQuery(tokenID: nil) as CFDictionary)
         }
     )
 

@@ -43,7 +43,7 @@ final class APITokenModel {
     }
 
     /// トークンの平文。発行直後のものか、この端末で発行して保存してあるもの。どちらも無ければ nil (別の端末で発行したトークン等)
-    func secret(for token: APIToken) -> String? {
+    func secret(token: APIToken) -> String? {
         if let issued, issued.token.id == token.id {
             return issued.secret
         }
@@ -77,22 +77,9 @@ final class APITokenModel {
             try await AlarmKitScheduler.schedule(id: UUID(), fireDate: fireDate, title: APITokenUsageExample.title)
             return fireDate
         }
-        var request = URLRequest(url: session.settings.backend.alarmsAPIBaseURL.appendingPathComponent("v1/alarms"))
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(issued.secret)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["fire_in": Int(APITokenUsageExample.fireDelay), "title": APITokenUsageExample.title])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, (200..<300).contains(httpResponse.statusCode) else {
-            throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
-        }
-        // 応答の fire_at は小数秒つきの UTC (docs/api.md の Response)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let fireAt = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String, let fireDate = formatter.date(from: fireAt) else {
-            throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
-        }
-        return fireDate
+        let (data, response) = try await URLSession.shared.data(for: APITokenUsageExample.request(secret: issued.secret, backend: session.settings.backend))
+        // HTTP でない応答は成功として扱わない (ステータス 0 は 2xx に入らない)
+        return try APITokenUsageExample.fireDate(responseData: data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
@@ -169,6 +156,12 @@ final class APITokenModel {
         let updatedToken = try await client.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
         tokens = tokens.map { $0.id == updatedToken.id ? updatedToken : $0 }
         tokensMutationCount += 1
+    }
+
+    /// 発行直後のトークンの平文がこの端末に保存されているか。保存できなかった時 (keychain を扱えない構成、通信をスタブに差し替えている間) は false で、
+    /// 画面は今のうちに控えるよう促す
+    var issuedSecretSaved: Bool {
+        issued.map { secretStore.read($0.token.id) != nil } ?? false
     }
 
     /// 発行直後の平文表示を閉じる
