@@ -17,6 +17,52 @@ final class APITokenTests: XCTestCase {
         XCTAssertTrue(example.contains("http://127.0.0.1:5410/demo-alarmify/asia-northeast1/alarmsApi/v1/alarms"), example)
     }
 
+    /// keychain に触れずに平文の保存を確かめるための、メモリ上の置き場
+    @MainActor
+    private func inMemorySecretStore() -> APITokenSecretStore {
+        // テストは main actor の上だけで読み書きする
+        final class Box: @unchecked Sendable { var secrets: [String: String] = [:] }
+        let box = Box()
+        return APITokenSecretStore(
+            save: { secret, tokenID in box.secrets[tokenID] = secret },
+            read: { tokenID in box.secrets[tokenID] },
+            delete: { tokenID in box.secrets[tokenID] = nil },
+            deleteAll: { box.secrets = [:] }
+        )
+    }
+
+    /// 発行の画面を閉じた後も、この端末で発行したトークンの平文を取り出せる。失効すると取り出せなくなる
+    @MainActor
+    func testIssuedSecretStaysAvailableAfterDismissUntilRevoked() async throws {
+        let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
+        let store = inMemorySecretStore()
+        let model = APITokenModel(session: session, secretStoreOverride: store)
+
+        await model.issue()
+        let issued = try XCTUnwrap(model.issued)
+        model.dismissIssued()
+
+        let token = try XCTUnwrap(model.tokens.first)
+        XCTAssertEqual(model.secret(for: token), issued.secret)
+        // 別の画面のモデル (オンボーディングで発行して API トークンの画面で見る時) からも同じ置き場で取り出せる
+        XCTAssertEqual(APITokenModel(session: session, secretStoreOverride: store).secret(for: token), issued.secret)
+
+        await model.revoke(id: token.id)
+
+        XCTAssertNil(store.read(token.id))
+    }
+
+    /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない
+    @MainActor
+    func testStubSessionDoesNotKeepSecretAfterDismiss() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
+
+        await model.issue()
+        model.dismissIssued()
+
+        XCTAssertNil(model.secret(for: try XCTUnwrap(model.tokens.first)))
+    }
+
     @MainActor
     func testIssueThenRevokeUpdatesTheList() async {
         // 保存済みの開発者設定を書き換えないよう、shared ではなくテスト専用のインスタンスを組み立てる

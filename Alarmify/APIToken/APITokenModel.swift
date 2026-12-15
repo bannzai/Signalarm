@@ -9,6 +9,8 @@ final class APITokenModel {
     /// 一覧の取得・発行・失効・時間帯の保存に使う呼び出し口の差し替え。nil の間は `session.client` を使う
     /// (開発者メニューで差し替わるため、保持せず毎回読む)。テストは応答の順序を制御できる実装を渡す
     private let clientOverride: AlarmifyAPIClient?
+    /// 平文の置き場の差し替え。nil の間は `secretStore` が設定から選ぶ。テストは keychain に触れない実装を渡す
+    private let secretStoreOverride: APITokenSecretStore?
 
     private(set) var tokens: [APIToken] = []
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
@@ -19,7 +21,7 @@ final class APITokenModel {
     private var tokensMutationCount = 0
     /// 直前の操作で発生したエラーの説明。成功したら nil に戻す
     private(set) var errorMessage: String?
-    /// 発行直後のトークン。平文を表示できるのはこの 1 回だけなので、画面から明示的に閉じるまで保持する
+    /// 発行直後のトークン。新しいトークンのカードを、画面から明示的に閉じるまで出すために保持する
     private(set) var issued: IssuedAPIToken?
     /// 表示中のペイウォールの文脈。発行が無料プランの上限 (`plan_limit_exceeded`) で拒否された時に立て、画面が sheet で開く。
     /// 閉じる操作で画面側から nil に戻すため設定可能にする
@@ -27,10 +29,25 @@ final class APITokenModel {
 
     /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
     /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
-    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値
-    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil) {
+    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値。
+    /// `secretStoreOverride` の既定の nil は、設定に応じた置き場 (`secretStore`) を選ぶ値
+    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil, secretStoreOverride: APITokenSecretStore? = nil) {
         self.session = session ?? .shared
         self.clientOverride = clientOverride
+        self.secretStoreOverride = secretStoreOverride
+    }
+
+    /// 平文の置き場。通信をスタブに差し替えている間は保存しない (開発者メニューで切り替わるため、保持せず毎回選ぶ)
+    private var secretStore: APITokenSecretStore {
+        secretStoreOverride ?? (session.settings.stubAPIClient ? .disabled : .keychain)
+    }
+
+    /// トークンの平文。発行直後のものか、この端末で発行して保存してあるもの。どちらも無ければ nil (別の端末で発行したトークン等)
+    func secret(for token: APIToken) -> String? {
+        if let issued, issued.token.id == token.id {
+            return issued.secret
+        }
+        return secretStore.read(token.id)
     }
 
     /// 実行中の操作があるか。画面は二重送信を防ぐためにボタンを無効にする
@@ -113,7 +130,9 @@ final class APITokenModel {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
         do {
-            issued = try await client.issueAPIToken()
+            let issuedToken = try await client.issueAPIToken()
+            issued = issuedToken
+            secretStore.save(issuedToken.secret, issuedToken.token.id)
             tokensMutationCount += 1
             try await reloadTokens()
             errorMessage = nil
@@ -131,8 +150,9 @@ final class APITokenModel {
         defer { runningOperationCount -= 1 }
         do {
             try await client.revokeAPIToken(id: id)
-            // 失効させたトークンの平文を表示したままにしない
+            // 失効させたトークンの平文を表示にも端末にも残さない
             if issued?.token.id == id { issued = nil }
+            secretStore.delete(id)
             tokensMutationCount += 1
             try await reloadTokens()
             errorMessage = nil

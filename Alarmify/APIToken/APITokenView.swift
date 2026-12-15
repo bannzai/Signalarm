@@ -117,8 +117,8 @@ struct APITokenView: View {
                 // ja: 新しいトークン
                 Text("New token").eyebrowStyle()
                 Spacer()
-                // ja: 表示は今だけ
-                Text("Shown only once")
+                // ja: この iPhone に保存済み
+                Text("Saved on this iPhone")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
             }
@@ -152,9 +152,9 @@ struct APITokenView: View {
         .card(border: .signalLine)
     }
 
-    /// トークン 1 件のカード。平文は発行直後のものにしか無いため、それ以外の curl とレシピはプレースホルダで埋める
+    /// トークン 1 件のカード。平文はこの端末で発行したトークンにしか無いため、それ以外の curl とレシピはプレースホルダで埋める
     private func tokenCard(_ token: APIToken) -> some View {
-        let secret = model.issued?.token.id == token.id ? model.issued?.secret : nil
+        let secret = model.secret(for: token)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -202,6 +202,16 @@ struct APITokenView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
+            if let secret {
+                Button {
+                    UIPasteboard.general.string = secret
+                } label: {
+                    // ja: トークンをコピー
+                    Label("Copy token", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight))
+                .accessibilityIdentifier("api_token_copy_\(token.id)")
+            }
             CurlExampleWithFireTime(
                 curl: APITokenUsageExample.curl(secret: secret ?? IntegrationRecipe.apiTokenPlaceholder, backend: session.settings.backend),
                 hasSecret: secret != nil,
@@ -246,8 +256,8 @@ struct CurlExampleWithFireTime: View {
         VStack(spacing: 8) {
             CodeBlock(code: curl, copyIdentifier: copyIdentifier)
             if !hasSecret {
-                // ja: %@ は発行した時に控えたトークンに置き換えてください。トークンの値はこの画面にもう一度は表示されません。
-                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with the token you saved when you issued it. The token itself isn't shown again on this screen.")
+                // ja: %@ はこのトークンの値に置き換えてください。値は発行した iPhone にだけ保存されていて、この iPhone にはありません。
+                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with this token's value. It's saved only on the iPhone that issued it, not on this one.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
                     .fixedSize(horizontal: false, vertical: true)

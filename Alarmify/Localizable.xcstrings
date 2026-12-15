@@ -18018,12 +18018,12 @@
         }
       }
     },
-    "Replace %@ with the token you saved when you issued it. The token itself isn't shown again on this screen." : {
+    "Replace %@ with this token's value. It's saved only on the iPhone that issued it, not on this one." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ は発行した時に控えたトークンに置き換えてください。トークンの値はこの画面にもう一度は表示されません。"
+            "value" : "%@ はこのトークンの値に置き換えてください。値は発行した iPhone にだけ保存されていて、この iPhone にはありません。"
           }
         }
       }
@@ -20930,12 +20930,12 @@
         }
       }
     },
-    "Shown only once" : {
+    "Saved on this iPhone" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "表示は今だけ"
+            "value" : "この iPhone に保存済み"
           }
         }
       }

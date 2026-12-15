@@ -442,6 +442,8 @@ final class AccountSession {
         }
         // スタブは実際には何も削除していないため、Firebase Auth の実アカウントを捨てない (画面のフローの確認だけに使う)
         guard !settings.stubAPIClient else { return }
+        // 削除したアカウントのトークンの平文を端末に残さない
+        APITokenSecretStore.keychain.deleteAll()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
         try Auth.auth().signOut()
         DeveloperMenu.authenticatedBackend = nil

@@ -274,8 +274,8 @@ struct OnboardingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("onboarding_token_secret")
                     HStack {
-                        // ja: 表示は今だけ
-                        Text("Shown only once")
+                        // ja: この iPhone に保存済み
+                        Text("Saved on this iPhone")
                             .font(.footnote)
                             .foregroundStyle(Color.paperTertiary)
                         Spacer()

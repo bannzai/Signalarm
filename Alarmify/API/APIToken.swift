@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// バックエンドが発行した API トークン 1 件のメタデータ。
 /// 平文の値はサーバーに保存されない (SHA-256 ハッシュと表示用プレフィックスだけを持つ) ため、
@@ -116,4 +117,69 @@ enum APITokenUsageExample {
     static func curl(secret: String, backend: AlarmifyBackend) -> String {
         "curl -X POST \(backend.alarmsAPIBaseURL.absoluteString)/v1/alarms -H 'Authorization: Bearer \(secret)' -H 'Content-Type: application/json' -d '{\"fire_in\":\(Int(fireDelay)),\"title\":\"\(title)\"}'"
     }
+}
+
+/// 発行した API トークンの平文を、発行した端末に保存しておく置き場。
+/// サーバーは平文を持たない (ハッシュだけ) ため、発行の画面を閉じた後にもトークンと値入りの curl・レシピをコピーできるよう、
+/// 発行した端末の keychain にだけ残す (owner の決定 2026-12-15: https://github.com/bannzai/Signalarm/issues/14#issuecomment-7724226456 )。
+/// 別の端末で発行したトークンと、keychain を扱えない構成 (署名なしのビルド等) では値が無く、画面はプレースホルダを出す
+struct APITokenSecretStore: Sendable {
+    /// トークンの id に平文を結び付けて保存する。同じ id への保存は上書きする (冪等)
+    var save: @Sendable (_ secret: String, _ tokenID: String) -> Void
+    /// トークンの id に結び付けた平文。保存していなければ nil
+    var read: @Sendable (_ tokenID: String) -> String?
+    /// トークンの id に結び付けた平文を消す。保存していなくても何もしない (冪等)
+    var delete: @Sendable (_ tokenID: String) -> Void
+    /// 保存した平文をすべて消す (アカウントを削除した時)
+    var deleteAll: @Sendable () -> Void
+
+    /// keychain の項目をこの置き場のものに絞る service 名
+    private static let keychainService = "com.bannzai.Alarmify.apiTokenSecret"
+
+    /// この端末の keychain に保存する置き場。
+    /// 画面を開いている間 (ロック解除中) にしか読まないため WhenUnlocked、発行した端末でだけ使えればよく iCloud やバックアップの復元で
+    /// 別の端末へ移す必要が無いため ThisDeviceOnly にする (同期もしない)
+    static let keychain = APITokenSecretStore(
+        save: { secret, tokenID in
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: tokenID,
+            ]
+            var attributes = query
+            attributes[kSecValueData as String] = Data(secret.utf8)
+            attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            if SecItemAdd(attributes as CFDictionary, nil) == errSecDuplicateItem {
+                _ = SecItemUpdate(query as CFDictionary, [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
+            }
+        },
+        read: { tokenID in
+            var item: CFTypeRef?
+            guard SecItemCopyMatching([
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: tokenID,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ] as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+            let secret = String(decoding: data, as: UTF8.self)
+            return secret.isEmpty ? nil : secret
+        },
+        delete: { tokenID in
+            _ = SecItemDelete([
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: tokenID,
+            ] as CFDictionary)
+        },
+        deleteAll: {
+            _ = SecItemDelete([
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: keychainService,
+            ] as CFDictionary)
+        }
+    )
+
+    /// 何も保存しない置き場。通信をスタブに差し替えている間 (開発者メニュー) に使い、偽のトークンを keychain に残さない
+    static let disabled = APITokenSecretStore(save: { _, _ in }, read: { _ in nil }, delete: { _ in }, deleteAll: {})
 }
