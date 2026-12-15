@@ -49,6 +49,35 @@ final class APITokenModel {
         APITokenUsageExample.curl(secret: issued.secret, backend: session.settings.backend)
     }
 
+    /// curl の例 (`APITokenUsageExample.curl`) と同じリクエストを、この端末から外部サービス向け API へ送る
+    /// - Parameter issued: 発行直後のトークン。平文を `Authorization: Bearer` に使う
+    /// - Returns: サーバーが決めたアラームの発火日時 (応答の `fire_at`)
+    func sendUsageExample(issued: IssuedAPIToken) async throws -> Date {
+        // 通信をスタブに差し替えている間 (開発者メニュー) はサーバーへ送れないため、同じ秒数後に鳴るアラームを端末の中で登録して代える。
+        // この経路は push の配送と Notification Service Extension を通らない
+        if session.settings.stubAPIClient {
+            let fireDate = Date.now.addingTimeInterval(APITokenUsageExample.fireDelay)
+            try await AlarmKitScheduler.schedule(id: UUID(), fireDate: fireDate, title: APITokenUsageExample.title)
+            return fireDate
+        }
+        var request = URLRequest(url: session.settings.backend.alarmsAPIBaseURL.appendingPathComponent("v1/alarms"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(issued.secret)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["fire_in": Int(APITokenUsageExample.fireDelay), "title": APITokenUsageExample.title])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200..<300).contains(httpResponse.statusCode) else {
+            throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
+        }
+        // 応答の fire_at は小数秒つきの UTC (docs/api.md の Response)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let fireAt = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String, let fireDate = formatter.date(from: fireAt) else {
+            throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
+        }
+        return fireDate
+    }
+
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
     func load() async {
         runningOperationCount += 1

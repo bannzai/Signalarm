@@ -3940,16 +3940,6 @@
         }
       }
     },
-    "Allow alarms in Settings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定でアラームを許可"
-          }
-        }
-      }
-    },
     "Allow notifications" : {
       "localizations" : {
         "ja" : {
@@ -6186,16 +6176,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連携"
-          }
-        }
-      }
-    },
-    "Continue" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次へ"
           }
         }
       }
@@ -9984,16 +9964,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ホームへ"
-          }
-        }
-      }
-    },
-    "Hear it ring" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鳴らしてみる"
           }
         }
       }
@@ -14223,6 +14193,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在網路上開啟此食譜"
+          }
+        }
+      }
+    },
+    "Request sent" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストを送りました"
+          }
+        }
+      }
+    },
+    "Rings %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に鳴ります"
           }
         }
       }
@@ -18944,16 +18934,6 @@
         }
       }
     },
-    "Schedule a test alarm one minute from now. Lock the iPhone and wait. Real requests from your services work the same way." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 分後にテストアラームを登録します。iPhone をロックして待ってください。サービスからの本番の依頼も同じように鳴ります。"
-          }
-        }
-      }
-    },
     "Schedule the alarm in the background" : {
       "localizations" : {
         "ja" : {
@@ -21217,16 +21197,6 @@
         }
       }
     },
-    "Skip" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スキップ"
-          }
-        }
-      }
-    },
     "Step %lld of %lld" : {
       "localizations" : {
         "ja" : {
@@ -23443,6 +23413,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買已完成，但無法確認 Pro。請稍後再嘗試回復購買項目。"
+          }
+        }
+      }
+    },
+    "Send the same request from this iPhone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone から同じリクエストを送る"
           }
         }
       }
@@ -26071,12 +26051,12 @@
         }
       }
     },
-    "rings after you lock the iPhone" : {
+    "this iPhone's alarm rings at 0:00" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone をロックすると鳴ります"
+            "value" : "0:00 になるとこの iPhone のアラームが鳴ります"
           }
         }
       }

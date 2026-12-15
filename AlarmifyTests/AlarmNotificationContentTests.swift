@@ -50,7 +50,7 @@ final class AlarmNotificationContentTests: XCTestCase {
         return try XCTUnwrap(Bundle(url: lprojURL), "\(lprojURL.path) が無い")
     }
 
-    /// 取り消しを反映できた通知には副題を足さない (本文の「Alarm canceled」と食い違う「Alarm scheduled」を出さない)
+    /// 取り消しを反映できた通知には副題を足さない (取り消したことは本文の「Alarm canceled」が伝える)
     func testCancelAppliedLeavesSubtitleEmpty() async {
         let content = UNMutableNotificationContent()
 
@@ -59,13 +59,45 @@ final class AlarmNotificationContentTests: XCTestCase {
         XCTAssertEqual(content.subtitle, "")
     }
 
-    /// 登録を反映できた通知にも副題を足さない (登録したことは本文が伝える)
-    func testScheduleAppliedLeavesSubtitleEmpty() async {
+    /// 鳴る日時の書式を、端末の設定に依らない値 (ロケール language、タイムゾーン GMT) に固定したもの
+    private func fireDateFormat(language: String) -> Date.FormatStyle {
+        var format = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
+        format.locale = Locale(identifier: language)
+        format.timeZone = TimeZone(secondsFromGMT: 0)!
+        return format
+    }
+
+    /// 表示言語が English の端末では、登録を反映できた通知の副題が鳴る日時になる
+    func testScheduleAppliedSubtitleShowsFireDateInEnglish() async throws {
         let content = UNMutableNotificationContent()
 
-        await applyAlarmRequest(request: scheduleRequest, notificationContent: content, dependencies: dependencies(failure: nil))
+        await applyAlarmRequest(
+            request: scheduleRequest,
+            notificationContent: content,
+            dependencies: dependencies(failure: nil),
+            localizationBundle: try extensionLocalizationBundle(language: "en"),
+            fireDateFormat: fireDateFormat(language: "en_US")
+        )
 
-        XCTAssertEqual(content.subtitle, "")
+        XCTAssertEqual(content.subtitle, "Rings \(scheduleRequest.fireDate!.formatted(fireDateFormat(language: "en_US")))")
+        XCTAssertTrue(content.subtitle.contains("Sep 3"), content.subtitle)
+        XCTAssertTrue(content.subtitle.contains("7:00"), content.subtitle)
+    }
+
+    /// 表示言語が日本語の端末では、登録を反映できた通知の副題が Extension のバンドルから日本語で引かれる
+    func testScheduleAppliedSubtitleShowsFireDateInJapanese() async throws {
+        let content = UNMutableNotificationContent()
+
+        await applyAlarmRequest(
+            request: scheduleRequest,
+            notificationContent: content,
+            dependencies: dependencies(failure: nil),
+            localizationBundle: try extensionLocalizationBundle(language: "ja"),
+            fireDateFormat: fireDateFormat(language: "ja_JP")
+        )
+
+        XCTAssertEqual(content.subtitle, "\(scheduleRequest.fireDate!.formatted(fireDateFormat(language: "ja_JP"))) に鳴ります")
+        XCTAssertTrue(content.subtitle.contains("9月3日"), content.subtitle)
     }
 
     /// 表示言語が English の端末では、反映できなかった通知の副題が英語の文とエラーの説明になる
