@@ -943,8 +943,9 @@ final class APITokenNameLimitTests: XCTestCase {
         XCTAssertEqual(limitedAPITokenName(name: String(repeating: "a", count: 65)), String(repeating: "a", count: 64))
     }
 
-    /// 文字数は書記素で数え、絵文字を途中で割らない
-    func testCountsEmojiAsOneCharacter() {
-        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "👍", count: 65)), String(repeating: "👍", count: 64))
+    /// サーバーは UTF-16 の長さで数えるため、UTF-16 で 2 単位の絵文字は 32 個までにし、絵文字を途中で割らない
+    func testCountsEmojiByUTF16LengthWithoutSplittingIt() {
+        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "👍", count: 33)), String(repeating: "👍", count: 32))
+        XCTAssertEqual(limitedAPITokenName(name: "a" + String(repeating: "👍", count: 32)), "a" + String(repeating: "👍", count: 31))
     }
 }

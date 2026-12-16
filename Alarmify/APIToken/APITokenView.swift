@@ -610,10 +610,16 @@ struct QuietHoursView: View {
     }
 }
 
-/// トークンの名前の入力を、サーバーが受け付ける長さ (firebase/functions/src/schema/request.ts の発行の `name` の max、64 文字) までに切り詰めて返す。
-/// 上限以内ならそのまま返す。純粋関数で、同じ入力に同じ結果を返す (冪等)
+/// トークンの名前の入力を、サーバーが受け付ける長さまでに切り詰めて返す。上限以内ならそのまま返す。
+/// 上限はサーバーの zod の `max(64)` (firebase/functions/src/schema/request.ts の発行の `name`) で、JavaScript の文字列の長さ (UTF-16 の符号単位) で数える。
+/// そのため UTF-16 で数え、書記素 (絵文字など) を途中で割らないよう文字単位で切る。純粋関数で、同じ入力に同じ結果を返す (冪等)
 func limitedAPITokenName(name: String) -> String {
-    String(name.prefix(64))
+    var limited = ""
+    for character in name {
+        guard limited.utf16.count + character.utf16.count <= 64 else { break }
+        limited.append(character)
+    }
+    return limited
 }
 
 #Preview {
