@@ -233,7 +233,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
     /// 名前を付けた発行は name を送る
     func testIssueWithNameSendsTheName() async throws {
         StubURLProtocol.handler = { request in
-            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.bodyData(of: request)) as? [String: String], ["name": "GitHub Actions"])
+            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: String], ["name": "GitHub Actions"])
             return (201, Data(#"{"id":"tok_2","name":"GitHub Actions","prefix":"alm_1a2b","token":"alm_1a2b_secret","created_at":"2026-09-02T10:00:00Z"}"#.utf8))
         }
 
@@ -246,7 +246,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
         StubURLProtocol.handler = { request in
             XCTAssertEqual(request.httpMethod, "POST")
             XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/alarms/3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e/cancel")
-            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.bodyData(of: request)) as? [String: String], ["device_id": "device-1"])
+            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: String], ["device_id": "device-1"])
             return (200, Data(#"{"id":"3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e","status":"canceled"}"#.utf8))
         }
 
