@@ -98,3 +98,56 @@ final class HomeAttentionTests: XCTestCase {
     }
 }
 
+
+/// ホームの注意の直す操作 (`homeAttentionAction`) の分岐を確かめる
+final class HomeAttentionActionTests: XCTestCase {
+    /// アラームの権限は、未確認ならその場で求め、拒否済みなら設定を開く
+    func testAlarmPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .authorized),
+            .requestPermission
+        )
+        XCTAssertEqual(
+            homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .authorized),
+            .openSettings
+        )
+    }
+
+    /// 通知の権限は、未確認ならその場で求め、拒否済みなら設定を開く。アラームの権限の状態には左右されない
+    func testNotificationPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .notDetermined),
+            .requestPermission
+        )
+        XCTAssertEqual(
+            homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .denied),
+            .openSettings
+        )
+    }
+
+    /// 端末の登録の失敗は、権限の状態によらず登録をやり直す
+    func testDeviceRegistrationFailureRetries() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .deviceRegistrationFailed("offline"), alarmAuthorization: .notDetermined, notificationAuthorization: .notDetermined),
+            .retryDeviceRegistration
+        )
+    }
+}
+
+/// 「すべての履歴を見る」の導線 (`showsAllHistoryLink`) の 2 条件を確かめる
+final class AllHistoryLinkTests: XCTestCase {
+    /// Pro で続きがある時だけ出す
+    func testShownOnlyForProWithNextCursor() {
+        XCTAssertTrue(showsAllHistoryLink(isPro: true, nextCursor: "cursor"))
+    }
+
+    /// Pro でも続きが無ければ出さない
+    func testHiddenForProWithoutNextCursor() {
+        XCTAssertFalse(showsAllHistoryLink(isPro: true, nextCursor: nil))
+    }
+
+    /// 続きの cursor が残っていても、Pro でなければ出さない (失効の直後など)
+    func testHiddenForFreeEvenWithNextCursor() {
+        XCTAssertFalse(showsAllHistoryLink(isPro: false, nextCursor: "cursor"))
+    }
+}

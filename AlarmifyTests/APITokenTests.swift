@@ -929,3 +929,22 @@ final class AccountSwitchConfirmationTests: XCTestCase {
         XCTAssertTrue(nextResult)
     }
 }
+
+/// トークンの名前の入力の上限 (`limitedAPITokenName`) を確かめる
+final class APITokenNameLimitTests: XCTestCase {
+    /// サーバーの上限の 64 文字ちょうどはそのまま残す
+    func testKeepsANameOf64Characters() {
+        let name = String(repeating: "a", count: 64)
+        XCTAssertEqual(limitedAPITokenName(name: name), name)
+    }
+
+    /// 65 文字は 64 文字に切り詰める
+    func testTruncatesANameOf65CharactersTo64() {
+        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "a", count: 65)), String(repeating: "a", count: 64))
+    }
+
+    /// 文字数は書記素で数え、絵文字を途中で割らない
+    func testCountsEmojiAsOneCharacter() {
+        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "👍", count: 65)), String(repeating: "👍", count: 64))
+    }
+}

@@ -359,7 +359,7 @@ struct ContentView: View {
                 AlarmHistoryRow(entry: entry, tokens: tokens)
                 HairlineDivider()
             }
-            if ProEntitlement.isPro, historyNextCursor != nil {
+            if showsAllHistoryLink(isPro: ProEntitlement.isPro, nextCursor: historyNextCursor) {
                 NavigationLink {
                     AlarmHistoryListView(tokens: tokens)
                 } label: {
@@ -544,7 +544,7 @@ struct ContentView: View {
             Button {
                 Task { await handleAttentionAction(attention: attention) }
             } label: {
-                switch attentionAction(attention: attention) {
+                switch homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization) {
                 case .requestPermission:
                     // ja: 許可する
                     Text("Allow")
@@ -566,21 +566,9 @@ struct ContentView: View {
         .accessibilityIdentifier("home_attention_\(attention.identifier)")
     }
 
-    /// 鳴らない理由を直す操作。まだ聞いていない権限はその場で求め、拒否済みの権限は OS の設定アプリでしか変えられないため設定を開く
-    private func attentionAction(attention: HomeAttention) -> HomeAttentionAction {
-        switch attention {
-        case .alarmPermissionMissing:
-            return alarmAuthorization == .notDetermined ? .requestPermission : .openSettings
-        case .notificationPermissionMissing:
-            return notificationAuthorization == .notDetermined ? .requestPermission : .openSettings
-        case .deviceRegistrationFailed:
-            return .retryDeviceRegistration
-        }
-    }
-
     /// ホームの注意の直す操作を実行する。権限の要求・設定アプリを開く・端末の登録のやり直しのどれかを行い、権限の状態を読み直す
     private func handleAttentionAction(attention: HomeAttention) async {
-        switch (attention, attentionAction(attention: attention)) {
+        switch (attention, homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization)) {
         case (_, .openSettings):
             guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
             openURL(url)
@@ -930,6 +918,29 @@ func homeAttentions(
         attentions.append(.deviceRegistrationFailed(error))
     }
     return attentions
+}
+
+/// 鳴らない理由を直す操作を返す。まだ聞いていない権限はその場で求め、拒否済みの権限は OS の設定アプリでしか変えられないため設定を開く。
+/// 純粋関数で、同じ入力に同じ結果を返す (冪等)
+func homeAttentionAction(
+    attention: HomeAttention,
+    alarmAuthorization: AlarmManager.AuthorizationState,
+    notificationAuthorization: UNAuthorizationStatus?
+) -> HomeAttentionAction {
+    switch attention {
+    case .alarmPermissionMissing:
+        return alarmAuthorization == .notDetermined ? .requestPermission : .openSettings
+    case .notificationPermissionMissing:
+        return notificationAuthorization == .notDetermined ? .requestPermission : .openSettings
+    case .deviceRegistrationFailed:
+        return .retryDeviceRegistration
+    }
+}
+
+/// ホームの履歴に「すべての履歴を見る」の導線を出すか。続きを読めるのは Pro だけで、続きがある (next cursor がある) 時だけ出す。
+/// 失効の直後のように Pro でないのに古い cursor が残っている時は出さない。純粋関数で、同じ入力に同じ結果を返す (冪等)
+func showsAllHistoryLink(isPro: Bool, nextCursor: String?) -> Bool {
+    isPro && nextCursor != nil
 }
 
 /// 次に鳴るアラームの発火日を今日 / 明日 / それ以外に分ける

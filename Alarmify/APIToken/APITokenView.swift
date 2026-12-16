@@ -10,9 +10,6 @@ struct APITokenView: View {
     /// 発行するトークンに付ける名前の入力。空なら名前を送らない
     @State private var newTokenName = ""
 
-    /// 名前の入力の上限。サーバーが受け付ける長さ (firebase/functions/src/schema/request.ts の発行の `name` の max) に合わせる
-    private static let tokenNameMaxLength = 64
-
     /// トークンカードのチップから開く連携レシピ (design_handoff/screens/api-tokens.md「Recipes」)
     private static let featuredRecipes: [IntegrationRecipe] = [.githubActions, .homeAssistant, .shortcuts]
 
@@ -50,8 +47,8 @@ struct APITokenView: View {
                     .rowPadding()
                     .card()
                     .onChange(of: newTokenName) { _, name in
-                        if name.count > Self.tokenNameMaxLength {
-                            newTokenName = String(name.prefix(Self.tokenNameMaxLength))
+                        if limitedAPITokenName(name: name) != name {
+                            newTokenName = limitedAPITokenName(name: name)
                         }
                     }
                     .accessibilityIdentifier("api_token_name")
@@ -611,6 +608,12 @@ struct QuietHoursView: View {
         // 保存の応答を待つ間に一覧へ戻ると、失敗を出す場所が無くなり、利用者は保存できたと思ったままになる
         .navigationBarBackButtonHidden(saving)
     }
+}
+
+/// トークンの名前の入力を、サーバーが受け付ける長さ (firebase/functions/src/schema/request.ts の発行の `name` の max、64 文字) までに切り詰めて返す。
+/// 上限以内ならそのまま返す。純粋関数で、同じ入力に同じ結果を返す (冪等)
+func limitedAPITokenName(name: String) -> String {
+    String(name.prefix(64))
 }
 
 #Preview {
