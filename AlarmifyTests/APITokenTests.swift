@@ -452,7 +452,6 @@ final class APITokenTests: XCTestCase {
     /// 切り替え後のアカウントのトークン (id が `tok_2`)
     private static let otherAccountToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
 
-    /// id が `tok_1` のトークンを、時間帯だけを変えて作る
     /// 名前の前後の空白は送らず、空白だけの名前は送らずにサーバーの既定値に任せる
     @MainActor
     func testIssueTrimsTheNameAndSendsNilForABlankName() async throws {
@@ -470,20 +469,38 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(client.issuedNames, ["github-actions", nil])
     }
 
-    /// 鳴る前のアラームの数を取れた時は数を返してエラーを消し、取れなかった時は nil を返してエラーを出す
+    /// 鳴る前のアラームの数を取れなかった時は nil を返してエラーを出し、その後に取れた時は数を返してエラーを消す
     /// (数が分からないまま「アラームはありません」の確認を出さないため)
     @MainActor
     func testPendingAlarmCountReturnsNilAndShowsTheErrorOnFailure() async {
         let client = OrderedResponseAPIClient()
-        client.scriptPendingAlarmCounts([.success(3), .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))])
+        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")), .success(3)])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let failedCount = await model.pendingAlarmCount(tokenID: "tok_1")
+        XCTAssertNil(failedCount)
+        XCTAssertNotNil(model.errorMessage)
 
         let succeededCount = await model.pendingAlarmCount(tokenID: "tok_1")
         XCTAssertEqual(succeededCount, 3)
         XCTAssertNil(model.errorMessage)
+    }
 
-        let failedCount = await model.pendingAlarmCount(tokenID: "tok_1")
-        XCTAssertNil(failedCount)
+    /// 失効が済んだ後に残りの数の取得に失敗しても、一覧は読み直して失効したトークンを有効と見せず、取り消せなかったことを出す
+    @MainActor
+    func testRevokeReloadsTheTokensWhenCancellingTheAlarmsFails() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        // 一覧の読み直しが届いたこと (waitForPendingAPITokens) が、失効の後に一覧を読み直した証拠
+        await revoke.value
+
         XCTAssertNotNil(model.errorMessage)
     }
 
@@ -491,7 +508,7 @@ final class APITokenTests: XCTestCase {
     @MainActor
     func testRevokeCancellingAlarmsResendsUntilNoAlarmIsLeft() async throws {
         let client = OrderedResponseAPIClient()
-        client.scriptPendingAlarmCounts([.success(1), .success(0)])
+        client.scriptPendingAlarmCounts(results: [.success(1), .success(0)])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
 
         let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
@@ -511,7 +528,7 @@ final class APITokenTests: XCTestCase {
     @MainActor
     func testRevokeCancellingAlarmsStopsAndShowsTheErrorWhenTheRestDoesNotDecrease() async throws {
         let client = OrderedResponseAPIClient()
-        client.scriptPendingAlarmCounts([.success(5), .success(5)])
+        client.scriptPendingAlarmCounts(results: [.success(5), .success(5)])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
 
         let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
@@ -544,6 +561,7 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
     }
 
+    /// id が `tok_1` のトークンを、時間帯だけを変えて作る
     private static func token(quietHours: QuietHours?) -> APIToken {
         APIToken(id: "tok_1", name: "default", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: quietHours)
     }
@@ -615,13 +633,18 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
         try await waitUntil(count: count) { pendingHistories.count }
     }
 
+    /// いちばん古い履歴の取得を `error` で失敗させる
+    func failHistory(error: Error) {
+        lock.withLock { pendingHistories.removeFirst() }.resume(throwing: error)
+    }
+
     /// いちばん古い履歴の取得に `page` を返す
-    func respondHistory(_ page: AlarmHistoryPage) {
+    func respondHistory(page: AlarmHistoryPage) {
         lock.withLock { pendingHistories.removeFirst() }.resume(returning: page)
     }
 
     /// 鳴る前のアラームの数の取得に、古い要求から順に返す結果を決める
-    func scriptPendingAlarmCounts(_ results: [Result<Int, Error>]) {
+    func scriptPendingAlarmCounts(results: [Result<Int, Error>]) {
         lock.withLock { pendingAlarmCountResults = results }
     }
 
@@ -750,11 +773,11 @@ final class AlarmHistoryPagesModelTests: XCTestCase {
 
         let first = Task { await pages.loadNextPage(client: client) }
         try await client.waitForPendingHistories(count: 1)
-        client.respondHistory(AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: "cursor-1"))
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: "cursor-1"))
         await first.value
         let second = Task { await pages.loadNextPage(client: client) }
         try await client.waitForPendingHistories(count: 1)
-        client.respondHistory(AlarmHistoryPage(alarms: [entry(id: "b")], nextCursor: nil))
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "b")], nextCursor: nil))
         await second.value
         await pages.loadNextPage(client: client)
 
@@ -762,6 +785,29 @@ final class AlarmHistoryPagesModelTests: XCTestCase {
         XCTAssertEqual(client.historyCursors, [nil, "cursor-1"])
         XCTAssertFalse(pages.hasMore)
         XCTAssertFalse(pages.loading)
+    }
+
+    /// 取得に失敗した時はエラーを出して読み込み中を終え、もう一度読むと同じ位置から読める
+    func testFailedLoadShowsTheErrorAndCanBeRetried() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let failing = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.failHistory(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await failing.value
+        XCTAssertNotNil(pages.errorMessage)
+        XCTAssertFalse(pages.loading)
+        XCTAssertTrue(pages.hasMore)
+
+        let retry = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: nil))
+        await retry.value
+
+        XCTAssertEqual(pages.entries.map(\.id), ["a"])
+        XCTAssertNil(pages.errorMessage)
+        XCTAssertEqual(client.historyCursors, [nil, nil])
     }
 
     /// 読み直しの前に送った取得の応答は、読み直した後の一覧に足さない。読み直しは読み込み中でも 1 ページ目を取得する
@@ -773,9 +819,9 @@ final class AlarmHistoryPagesModelTests: XCTestCase {
         try await client.waitForPendingHistories(count: 1)
         let reload = Task { await pages.reload(client: client) }
         try await client.waitForPendingHistories(count: 2)
-        client.respondHistory(AlarmHistoryPage(alarms: [entry(id: "stale")], nextCursor: "stale-cursor"))
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "stale")], nextCursor: "stale-cursor"))
         await staleLoad.value
-        client.respondHistory(AlarmHistoryPage(alarms: [entry(id: "fresh")], nextCursor: nil))
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "fresh")], nextCursor: nil))
         await reload.value
 
         XCTAssertEqual(pages.entries.map(\.id), ["fresh"])

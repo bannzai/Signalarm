@@ -896,7 +896,15 @@ describe("プラン別の配送先端末", () => {
     return context.sentBatches[batchIndex].map((message) => (message as TokenMessage).token);
   }
 
-  it("無料プランは 2 台登録していても最後に登録した 1 台だけへ配送する (機種変更した新しい iPhone が鳴る)", async () => {
+  /** batchIndex 番目に送った push の、宛先の FCM トークンと指示 (schedule / cancel) の組 */
+  function sentActions(batchIndex: number): [string, unknown][] {
+    return context.sentBatches[batchIndex].map((message) => [
+      (message as TokenMessage).token,
+      (message.apns?.payload?.alarm as { action?: unknown } | undefined)?.action,
+    ]);
+  }
+
+  it("無料プランは 2 台登録していても最後に登録した 1 台だけへ登録を送り、ほかの端末には取り消しを送る (機種変更した新しい iPhone が鳴る)", async () => {
     await registerTwoDevices();
     const issued = await issueApiToken();
 
@@ -905,8 +913,11 @@ describe("プラン別の配送先端末", () => {
       .set("authorization", `Bearer ${issued.token}`)
       .send({ fire_at: toIso8601Seconds(FIRE_AT), title: "Deploy finished" })
       .expect(201);
-    expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(0)).toEqual(["fcm-token-second"]);
+    expect(response.body.delivery).toEqual({ success_count: 2, failure_count: 0 });
+    expect(sentActions(0)).toEqual([
+      ["fcm-token-first", "cancel"],
+      ["fcm-token-second", "schedule"],
+    ]);
 
     // 2 台目以降の端末登録自体は受け付けたまま (登録は拒否せず配送先だけを絞る)
     const devices = await request(appApi)
@@ -947,8 +958,33 @@ describe("プラン別の配送先端末", () => {
       .set("authorization", `Bearer ${issued.token}`)
       .send({ fire_at: toIso8601Seconds(FIRE_AT) })
       .expect(201);
-    expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(0)).toEqual(["fcm-token-second"]);
+    expect(response.body.delivery).toEqual({ success_count: 2, failure_count: 0 });
+    expect(sentActions(0)).toEqual([
+      ["fcm-token-first", "cancel"],
+      ["fcm-token-second", "schedule"],
+    ]);
+  });
+
+  it("無料プランで登録の後に新しい端末を登録しても、取り消しは登録を受け取った前の端末にも届く", async () => {
+    await registerDevice("device-1", "fcm-token-1");
+    const issued = await issueApiToken();
+    const created = await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+      .expect(201);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-2", "fcm-token-2");
+
+    await request(externalApi)
+      .delete(`/v1/alarms/${created.body.id}`)
+      .set("authorization", `Bearer ${issued.token}`)
+      .expect(200);
+
+    expect(sentActions(context.sentBatches.length - 1)).toEqual([
+      ["fcm-token-1", "cancel"],
+      ["fcm-token-2", "cancel"],
+    ]);
   });
 
   it("2 台のうち 1 台だけ失敗した配送を、全台成功として報告しない", async () => {
@@ -2347,6 +2383,32 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 
+  it("鳴らさない時間帯で端末へ届けていない登録も鳴る前のアラームに数え、cancel_alarms=true で取り消す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    // 時間帯が明けると鳴る登録。status は scheduled のまま、端末へは届けていない
+    await userRef(context.deps.firestore, context.uid)
+      .collection(collections.alarms)
+      .doc("00000000-0000-4000-8000-000000000001")
+      .set({
+        title: null,
+        fireAt: Timestamp.fromDate(FIRE_AT),
+        status: "scheduled",
+        tokenId: issued.id,
+        createdAt: Timestamp.fromDate(TEST_NOW),
+        updatedAt: Timestamp.fromDate(TEST_NOW),
+        expiresAt: Timestamp.fromDate(LATER_FIRE_AT),
+        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+        deviceReports: {},
+        suppressedByQuietHours: true,
+        deliveredToDevices: false,
+      });
+
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+    await revoke(issued.id, true).expect(204);
+    expect(await alarmStatus("00000000-0000-4000-8000-000000000001")).toBe("canceled");
+  });
+
   it("cancel_alarms が true / false 以外なら 400", async () => {
     const issued = await issueApiToken();
     await request(appApi)
@@ -2560,6 +2622,17 @@ describe("月の上限の通知と今月の利用数", () => {
     await postAlarm(issued.token).expect(403);
     await postAlarm(issued.token).expect(403);
     expect(context.sentBatches).toHaveLength(1);
+  });
+
+  it("ユーザーの文書がまだ無ければ、無料プランで 0 件として返す", async () => {
+    await userRef(context.deps.firestore, context.uid).delete();
+
+    expect((await usage().expect(200)).body).toEqual({
+      plan: "free",
+      month: "2026-09",
+      scheduled_alarm_count: 0,
+      alarms_per_month: 50,
+    });
   });
 
   it("今月の登録数とプランの上限を返し、別の月の記録は 0 と数える", async () => {

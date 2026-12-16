@@ -316,7 +316,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       deps,
       uid,
       alarmId,
-      deliveryTargets(devices, plan),
+      devices,
+      plan,
       state,
     );
     await recordDelivery(deps, uid, alarmId, delivery);

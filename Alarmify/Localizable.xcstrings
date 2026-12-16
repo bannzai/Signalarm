@@ -26684,6 +26684,16 @@
         }
       }
     },
+    "Revoked the token, but couldn't cancel its alarms: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トークンを失効させましたが、アラームを取り消せませんでした: %@"
+          }
+        }
+      }
+    },
     "Revoked the token, but couldn't cancel %lld alarms. Please try again." : {
       "localizations" : {
         "ja" : {

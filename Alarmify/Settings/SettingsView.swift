@@ -22,6 +22,8 @@ struct SettingsView: View {
     @State private var monthlyUsage: MonthlyUsage?
     /// 今月の利用数の取得に失敗したエラー。成功したら nil
     @State private var monthlyUsageError: String?
+    /// 今月の利用数を取り直した回数。応答が届いた時にこの値が送った時と違えば、後から始めた取得があるので捨てる
+    @State private var monthlyUsageLoadCount = 0
     /// App Store の購読の管理のシートを出しているか (アカウントの削除の確認から開く)
     @State private var manageSubscriptionsPresented = false
 
@@ -134,7 +136,8 @@ struct SettingsView: View {
             await refreshNowAtExpiration()
         }
         .task { await refreshPermissions() }
-        .task(id: session.uid) { await loadMonthlyUsage() }
+        // アカウントとプランが変わった時 (Pro の購入を含む) に、前の値を今の値として出さないよう取り直す
+        .task(id: "\(session.uid ?? "")-\(isPro)") { await loadMonthlyUsage() }
         .manageSubscriptionsSheet(isPresented: $manageSubscriptionsPresented)
         .accountSwitchConfirmationAlert(session: session)
         .onChange(of: scenePhase) { _, phase in
@@ -143,6 +146,8 @@ struct SettingsView: View {
             if phase == .active {
                 now = .now
                 Task { await refreshPermissions() }
+                // 外部サービスからの登録と月の切り替わりで、表示中に変わるため
+                Task { await loadMonthlyUsage() }
             }
         }
         // iOS 26 の confirmationDialog はポップオーバーで出てキャンセルのボタンを表示しないため、
@@ -582,16 +587,18 @@ struct SettingsView: View {
 
     /// 今月の利用数を取り直す。サインイン前は取得しない (取得できない状態をエラーと見せないため)
     private func loadMonthlyUsage() async {
+        monthlyUsageLoadCount += 1
+        let loadCount = monthlyUsageLoadCount
         // 前のアカウントの利用数を、別のアカウントの値として出さない
         monthlyUsage = nil
         monthlyUsageError = nil
         guard session.uid != nil else { return }
         do {
-            monthlyUsage = try await session.client.monthlyUsage()
-            monthlyUsageError = nil
+            let usage = try await session.client.monthlyUsage()
+            guard loadCount == monthlyUsageLoadCount, !Task.isCancelled else { return }
+            monthlyUsage = usage
         } catch {
-            guard !Task.isCancelled else { return }
-            monthlyUsage = nil
+            guard loadCount == monthlyUsageLoadCount, !Task.isCancelled else { return }
             monthlyUsageError = error.localizedDescription
         }
     }

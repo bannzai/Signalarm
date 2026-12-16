@@ -156,10 +156,17 @@ final class APITokenModel {
         defer { runningOperationCount -= 1 }
         do {
             try await client.revokeAPIToken(id: id, cancelsAlarms: cancelsAlarms)
-            // 失効させたトークンの平文を表示にも端末にも残さない
-            if issued?.token.id == id { issued = nil }
-            secretStore.delete(id)
-            tokensMutationCount += 1
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        // ここから先はサーバーで失効が済んでいる。続きの取り消しに失敗しても、一覧は失効した状態に読み直す
+        // 失効させたトークンの平文を表示にも端末にも残さない
+        if issued?.token.id == id { issued = nil }
+        secretStore.delete(id)
+        tokensMutationCount += 1
+        var cancelErrorMessage: String?
+        do {
             var remainingAlarmCount = cancelsAlarms ? try await client.pendingAlarmCount(tokenID: id) : 0
             while remainingAlarmCount > 0 {
                 try await client.revokeAPIToken(id: id, cancelsAlarms: true)
@@ -167,13 +174,19 @@ final class APITokenModel {
                 guard nextRemainingAlarmCount < remainingAlarmCount else { break }
                 remainingAlarmCount = nextRemainingAlarmCount
             }
-            try await reloadTokens()
             // ja: トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。
-            errorMessage = remainingAlarmCount > 0
+            cancelErrorMessage = remainingAlarmCount > 0
                 ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount) alarms. Please try again.")
                 : nil
         } catch {
-            errorMessage = error.localizedDescription
+            // ja: トークンを失効させましたが、アラームを取り消せませんでした: %@
+            cancelErrorMessage = String(localized: "Revoked the token, but couldn't cancel its alarms: \(error.localizedDescription)")
+        }
+        do {
+            try await reloadTokens()
+            errorMessage = cancelErrorMessage
+        } catch {
+            errorMessage = cancelErrorMessage ?? error.localizedDescription
         }
     }
 

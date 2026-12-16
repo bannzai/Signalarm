@@ -585,6 +585,9 @@ struct DeveloperMenuView: View {
         fatalError("Forced crash from the developer menu")
     }
 
+    /// この iPhone の AlarmKit からだけアラームを消す。サーバーには取り消しを記録しない。
+    /// サーバーには登録が残り、この iPhone にだけ無い状態 (取り消しの push を受け取れなかった端末の状態) を作るための検証用の操作で、
+    /// サーバーに記録する取り消しはホームの登録済みの一覧の「アラームを取り消す」で行う
     private func cancel(_ alarm: Alarm) {
         do {
             try AlarmKitScheduler.cancel(id: alarm.id)
