@@ -187,8 +187,8 @@ struct PaywallPage: View {
                     .accessibilityIdentifier("paywall_sign_in_with_apple_required")
             }
 
-            // ja: 設定で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。
-            Text("Renews automatically until canceled in Settings. Prices shown in your local currency.")
+            // ja: iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。
+            Text("Renews automatically until you cancel it in the iPhone Settings app under your name > Subscriptions. Prices shown in your local currency.")
                 .font(.caption2)
                 .foregroundStyle(Color.paperQuaternary)
                 .multilineTextAlignment(.center)

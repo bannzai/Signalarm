@@ -1,6 +1,6 @@
 # Integration recipes
 
-Copy-and-paste setups for the systems people most often want to be woken up by. Every recipe ends in the same call, `POST /v1/alarms` with your API token, so anything not listed here works the same way. The request and response are documented in the [API reference](../api).
+Copy-and-paste setups for the systems people most often want to be woken up by. Every recipe ends in the same call, `POST /v1/alarms` with your API token, so any system that can send that request with an `Authorization` header and a JSON body works the same way. A webhook whose headers or body you can't change can't call the API directly; put a relay in between, as the Grafana and Google Cloud Monitoring recipes do. The request and response are documented in the [API reference](../api).
 
 Replace `<API_TOKEN>` with the token issued in the Signalarm app. The in-app "Integration recipes" screen shows these snippets with your token already filled in.
 
@@ -10,9 +10,5 @@ Replace `<API_TOKEN>` with the token issued in the Signalarm app. The in-app "In
 - [Apple Shortcuts](./shortcuts): the "Get Contents of URL" action, for Shortcuts automations
 - [Grafana](./grafana): a webhook contact point that rings when an alert fires
 - [Uptime Kuma](./uptime-kuma): a webhook notification that rings when a monitor goes down
-- [Google Cloud Monitoring](./google-cloud-monitoring-ja): Home Assistant を経由し、インシデントの発生時に鳴らす
-- [Datadog](./datadog-ja): Webhooks 連携で、モニターがアラート状態になったときに鳴らす
-
-Google Cloud Monitoring は通知形式の変換が必要です。Datadog はカスタムペイロードを使って Signalarm API を直接呼べます。
-
-> The API is still under development; the host name and request shape may change before release. See the note at the top of the [API reference](../api).
+- [Google Cloud Monitoring](./google-cloud-monitoring-ja) (in Japanese): rings when an incident opens, relayed through Home Assistant because the notification format has to be converted
+- [Datadog](./datadog-ja) (in Japanese): a Webhooks integration with a custom payload that calls the API directly when a monitor alerts

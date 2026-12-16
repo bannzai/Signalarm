@@ -82,8 +82,8 @@ struct OnboardingView: View {
             case .concept:
                 // 製品名。翻訳対象ではないため verbatim
                 Text(verbatim: "Signalarm").eyebrowStyle()
-                // ja: どんな Webhook も本物のアラームに
-                Text("Turn any webhook into a real alarm")
+                // ja: HTTP リクエストで本物のアラームを
+                Text("Ring a real alarm with an HTTP request")
                     .font(.largeTitle.bold())
                 // ja: サービスから HTTP リクエストを 1 つ送るだけで、この iPhone が鳴ります。通知ではなくアラームなので、サイレントモードや集中モードでも、アプリを閉じていても鳴ります。
                 lead(Text("Send one HTTP request from your service and this iPhone rings. Not a notification but an alarm that cuts through Silent mode and Focus even when the app is closed."))
