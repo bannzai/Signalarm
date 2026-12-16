@@ -12,7 +12,7 @@ import {
   deliveryTargets,
   recordDelivery,
 } from "../lib/alarmDelivery.js";
-import { effectivePlan, monthKey, planLimits } from "../lib/plan.js";
+import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
 import { buildMonthlyLimitNoticeMessage } from "../lib/push.js";
 import { isInQuietHours } from "../lib/quietHours.js";
 import { createRateLimiter, createRecentKeys, type RateLimit } from "../lib/rateLimit.js";
@@ -233,8 +233,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
 
       if (!suppressedByQuietHours) {
         const currentMonth = monthKey(now);
-        const used =
-          user.monthlyUsage.month === currentMonth ? user.monthlyUsage.scheduledAlarmCount : 0;
+        const used = scheduledAlarmCountInMonth(user.monthlyUsage, currentMonth);
         const limit = planLimits[plan].alarmsPerMonth;
         if (used >= limit) {
           // 断ったことを端末へ知らせるのは月ごとに最初の 1 回だけ。知らせた月を同じトランザクションで記録し、

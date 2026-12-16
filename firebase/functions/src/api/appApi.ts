@@ -17,7 +17,7 @@ import { contactInquirySlackChannel } from "../lib/slackChannel.js";
 import type { Deps, VerifiedIdToken } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
 import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms } from "../lib/alarmDelivery.js";
-import { effectivePlan, monthKey, planLimits } from "../lib/plan.js";
+import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
 import { decodeCursor, encodeCursor, type ListCursor } from "../lib/cursor.js";
 import {
   currentPlan,
@@ -464,8 +464,9 @@ export function createAppApi(deps: Deps): Express {
   });
 
   // 失効させる。既に失効済みでも 204 を返す (冪等)。
-  // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームも取り消し、端末へ取り消しの push を送る。
-  // 失効を先に確定させてから取り消す。途中で止まった時の再送でも、失効済みのトークンに残ったアラームを取り消す
+  // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームも 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、
+  // 端末へ取り消しの push を送る。失効を先に確定させてから取り消す。アプリは pending-alarm-count で残りを確かめ、
+  // 残っていれば同じ要求を送り直して続きを取り消す (失効済みのトークンに残ったアラームも取り消す)
   app.delete("/v1/api-tokens/:tokenId", async (req, res) => {
     const parsedQuery = revokeAPITokenQuerySchema.safeParse(req.query);
     if (!parsedQuery.success) {
@@ -498,7 +499,7 @@ export function createAppApi(deps: Deps): Express {
     res.status(200).json({
       plan,
       month,
-      scheduled_alarm_count: user?.monthlyUsage.month === month ? user.monthlyUsage.scheduledAlarmCount : 0,
+      scheduled_alarm_count: user ? scheduledAlarmCountInMonth(user.monthlyUsage, month) : 0,
       alarms_per_month: planLimits[plan].alarmsPerMonth,
     });
   });
@@ -524,38 +525,18 @@ export function createAppApi(deps: Deps): Express {
   // 取り消した端末 (device_id) へは送らず、その端末が反映した結果として記録する (端末は AlarmKit から消し終えている)。
   // 取り消し済みでも同じ応答を返す (冪等)。サーバーが知らない id (開発者メニューのアラーム等) は 404
   app.post("/v1/alarms/:alarmId/cancel", async (req, res) => {
-    const parsedId = canonicalUuidSchema.safeParse(req.params.alarmId);
-    if (!parsedId.success) {
-      throw badRequestFromZod(parsedId.error);
+    const parsedID = canonicalUuidSchema.safeParse(req.params.alarmId);
+    if (!parsedID.success) {
+      throw badRequestFromZod(parsedID.error);
     }
     const parsedBody = cancelAlarmFromAppRequestSchema.safeParse(req.body ?? {});
     if (!parsedBody.success) {
       throw badRequestFromZod(parsedBody.error);
     }
-    const uid = currentUid(res);
-    const alarmID = parsedId.data;
-    const deviceID = parsedBody.data.device_id ?? null;
-    const canceled = await cancelAlarm(deps, uid, alarmID, deviceID);
+    const alarmID = parsedID.data;
+    const canceled = await cancelAlarm(deps, currentUid(res), alarmID, parsedBody.data.device_id ?? null);
     if (!canceled) {
       throw new ApiError(404, "alarm_not_found", "Alarm not found");
-    }
-    if (deviceID) {
-      const now = Timestamp.fromDate(deps.now());
-      const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
-      const deviceRef = userRef(deps.firestore, uid).collection(collections.devices).doc(deviceID);
-      await deps.firestore.runTransaction(async (transaction) => {
-        // 報告と同じく、登録済みの端末の分だけを書く (任意の device_id でキーを増やさせない)
-        if (!(await transaction.get(deviceRef)).exists) {
-          return;
-        }
-        transaction.update(alarmRef, new FieldPath("deviceReports", deviceID), {
-          action: "cancel",
-          result: "applied",
-          error: null,
-          occurredAt: now,
-          reportedAt: now,
-        } satisfies DeviceReport);
-      });
     }
     res.status(200).json(alarmResponse(alarmID, canceled.state, canceled.delivery));
   });

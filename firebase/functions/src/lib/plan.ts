@@ -1,5 +1,5 @@
 import type { Timestamp } from "firebase-admin/firestore";
-import type { Plan } from "../schema/index.js";
+import type { MonthlyUsage, Plan } from "../schema/index.js";
 
 export interface PlanLimits {
   /** 同時に持てる有効な API トークンの数 */
@@ -34,6 +34,13 @@ export function monthKey(date: Date): string {
   const year = date.getUTCFullYear();
   const month = `${date.getUTCMonth() + 1}`.padStart(2, "0");
   return `${year}-${month}`;
+}
+
+/**
+ * month (monthKey の形) に登録した数。記録が別の月のものなら、その月はまだ登録していないので 0 を返す。純粋関数
+ */
+export function scheduledAlarmCountInMonth(monthlyUsage: MonthlyUsage, month: string): number {
+  return monthlyUsage.month === month ? monthlyUsage.scheduledAlarmCount : 0;
 }
 
 /**

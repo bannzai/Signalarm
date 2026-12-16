@@ -1,5 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { collections, type AlarmStatus, type Plan } from "../schema/index.js";
+import { FieldPath } from "firebase-admin/firestore";
+import { collections, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
 import { alarmActionOf, buildAlarmMessage, type PushResult } from "./push.js";
@@ -52,8 +53,11 @@ export async function deliver(
 
 /** 端末へ送る指示を決めるのに要る、アラームの状態 */
 export interface AlarmState {
+  /** 登録済みか取り消し済みか (alarms の status) */
   status: AlarmStatus;
+  /** 鳴らす時刻 (alarms の fireAt) */
   fireAt: Date;
+  /** 外部サービスが送ったタイトル。送られていなければ null (alarms の title) */
   title: string | null;
   /** 鳴らさない時間帯のため端末へ届けない登録か (alarms の suppressedByQuietHours) */
   suppressedByQuietHours: boolean;
@@ -68,12 +72,12 @@ export interface AlarmState {
 export async function currentAlarmState(
   deps: Deps,
   uid: string,
-  alarmId: string,
+  alarmID: string,
   fallback: AlarmState,
 ): Promise<AlarmState> {
   const snapshot = await userRef(deps.firestore, uid)
     .collection(collections.alarms)
-    .doc(alarmId)
+    .doc(alarmID)
     .get();
   if (!snapshot.exists) {
     return fallback;
@@ -105,12 +109,12 @@ export function alarmPushOf(alarmID: string, state: AlarmState) {
 export async function deliverCurrentState(
   deps: Deps,
   uid: string,
-  alarmId: string,
+  alarmID: string,
   devices: RegisteredDevice[],
   state: AlarmState,
 ): Promise<{ state: AlarmState; delivery: PushResult }> {
-  const delivery = await deliver(deps, devices, alarmPushOf(alarmId, state));
-  const latest = await currentAlarmState(deps, uid, alarmId, state);
+  const delivery = await deliver(deps, devices, alarmPushOf(alarmID, state));
+  const latest = await currentAlarmState(deps, uid, alarmID, state);
   if (
     latest.status === state.status &&
     latest.fireAt.getTime() === state.fireAt.getTime() &&
@@ -119,9 +123,10 @@ export async function deliverCurrentState(
   ) {
     return { state, delivery };
   }
-  return { state: latest, delivery: await deliver(deps, devices, alarmPushOf(alarmId, latest)) };
+  return { state: latest, delivery: await deliver(deps, devices, alarmPushOf(alarmID, latest)) };
 }
 
+/** アラームの登録・取り消しの API が返す本文 (docs/api.md の Alarm オブジェクト) */
 export function alarmResponse(id: string, state: AlarmState, delivery: PushResult): Record<string, unknown> {
   return {
     id,
@@ -133,15 +138,16 @@ export function alarmResponse(id: string, state: AlarmState, delivery: PushResul
   };
 }
 
+/** 最後に送った push の配送結果を、アラームの delivery に上書きで記録する (冪等) */
 export async function recordDelivery(
   deps: Deps,
   uid: string,
-  alarmId: string,
+  alarmID: string,
   delivery: PushResult,
 ): Promise<void> {
   await userRef(deps.firestore, uid)
     .collection(collections.alarms)
-    .doc(alarmId)
+    .doc(alarmID)
     .update({
       delivery: {
         sentAt: Timestamp.fromDate(deps.now()),
@@ -154,35 +160,60 @@ export async function recordDelivery(
 
 /** 取り消しを確定させて配送した結果 (`cancelAlarm` の戻り値) */
 export interface CanceledAlarm {
+  /** 取り消した後のアラームの状態 */
   state: AlarmState;
+  /** 取り消しの push の配送結果 */
   delivery: PushResult;
 }
 
 /**
  * 登録済みのアラームを取り消し、取り消し時点の配送先へ取り消しの push を送って配送結果を記録する。
  * 取り消し済みでも push を送り直す (前の取り消しの push が届いていない場合があるため)。何度呼んでも状態は取り消し済みに収束する。
- * excludedDeviceID の端末には送らない (その端末で取り消した操作を、同じ端末へ送り返さないため)。
+ * reportingDeviceID は、その端末で取り消した時の端末。その端末へは push を送らず、登録済みの端末なら
+ * 取り消しを反映済みとして deviceReports に記録する。記録は取り消しの確定と同じトランザクションで書き、
+ * 取り消しの後に同じ id で登録し直された時に、新しい登録の報告を古い取り消しの記録で上書きしない。
  * アラームが無ければ null を返す
  */
 export async function cancelAlarm(
   deps: Deps,
   uid: string,
   alarmID: string,
-  excludedDeviceID: string | null = null,
+  reportingDeviceID: string | null = null,
 ): Promise<CanceledAlarm | null> {
   const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
-  const snapshot = await alarmRef.get();
-  if (!snapshot.exists) {
-    return null;
-  }
   const now = deps.now();
-  if (snapshot.get("status") !== "canceled") {
-    await alarmRef.update({
-      status: "canceled",
-      updatedAt: Timestamp.fromDate(now),
-      // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
-      expiresAt: expiresAfter(now),
-    });
+  const snapshot = await deps.firestore.runTransaction(async (transaction) => {
+    const alarmSnapshot = await transaction.get(alarmRef);
+    if (!alarmSnapshot.exists) {
+      return null;
+    }
+    // 報告の API と同じく、登録済みの端末の分だけを書く (任意の device_id でキーを増やさせない)
+    const reportsDevice =
+      reportingDeviceID !== null &&
+      (await transaction.get(
+        userRef(deps.firestore, uid).collection(collections.devices).doc(reportingDeviceID),
+      )).exists;
+    if (alarmSnapshot.get("status") !== "canceled") {
+      transaction.update(alarmRef, {
+        status: "canceled",
+        updatedAt: Timestamp.fromDate(now),
+        // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
+        expiresAt: expiresAfter(now),
+      });
+    }
+    if (reportsDevice && reportingDeviceID !== null) {
+      transaction.update(alarmRef, new FieldPath("deviceReports", reportingDeviceID), {
+        action: "cancel",
+        result: "applied",
+        error: null,
+        occurredAt: Timestamp.fromDate(now),
+        reportedAt: Timestamp.fromDate(now),
+      } satisfies DeviceReport);
+    }
+    return alarmSnapshot;
+  });
+  if (!snapshot) {
+    return null;
   }
   const state = await currentAlarmState(deps, uid, alarmID, {
     status: "canceled",
@@ -200,7 +231,7 @@ export async function cancelAlarm(
     deliveryTargets(
       await listDevices(deps.firestore, uid),
       await currentPlan(deps.firestore, uid, now),
-    ).filter((device) => device.deviceId !== excludedDeviceID),
+    ).filter((device) => device.deviceId !== reportingDeviceID),
     state,
   );
   await recordDelivery(deps, uid, alarmID, delivered.delivery);
@@ -208,13 +239,15 @@ export async function cancelAlarm(
 }
 
 /**
- * 1 回の問い合わせで読む、トークンの鳴る前のアラームの件数。
- * 取り消しは 1 件ずつ push を送るため、1 回の読み取りを小さくして、途中で止まっても次の呼び出しで続きから消せるようにする
+ * 1 回の失効の要求で取り消す、トークンの鳴る前のアラームの最大の件数。
+ * 1 件ごとに Firestore の読み書きと push を待つため、件数で要求の時間が伸びて関数のタイムアウトに届かないよう 1 回の要求の量を区切る。
+ * 残りはアプリが件数を確かめて失効の要求を送り直し、続きから取り消す (cancelPendingAlarms は冪等)
  */
-const PENDING_ALARM_PAGE_SIZE = 100;
+export const PENDING_ALARM_PAGE_SIZE = 100;
 
 /**
  * トークン tokenID で登録して、まだ鳴る時刻を過ぎていない取り消し前のアラームの問い合わせ。
+ * 鳴らさない時間帯で端末へ届けていない登録も status は scheduled のため含む (時間帯が明けると鳴るため)。
  * 複合インデックス (tokenId, status, fireAt) を firestore.indexes.json に置く
  */
 function pendingAlarmsQuery(deps: Deps, uid: string, tokenID: string, now: Date) {
@@ -231,22 +264,15 @@ export async function countPendingAlarms(deps: Deps, uid: string, tokenID: strin
 }
 
 /**
- * トークン tokenID で登録して、まだ鳴っていない取り消し前のアラームをすべて取り消し、端末へ取り消しの push を送る。
- * 取り消した件数を返す。取り消したアラームは問い合わせに出なくなるため、何度呼んでも残りだけを取り消す (冪等)
+ * トークン tokenID で登録して、まだ鳴っていない取り消し前のアラームを、鳴る時刻の早い順に最大 PENDING_ALARM_PAGE_SIZE 件取り消し、
+ * 端末へ取り消しの push を送る。取り消した件数を返す。取り消したアラームは問い合わせに出なくなるため、
+ * 何度呼んでも残りだけを取り消す (冪等)
  */
 export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
-  let canceledCount = 0;
-  for (;;) {
-    const snapshot = await pendingAlarmsQuery(deps, uid, tokenID, deps.now())
-      .orderBy("fireAt", "asc")
-      .limit(PENDING_ALARM_PAGE_SIZE)
-      .get();
-    if (snapshot.empty) {
-      return canceledCount;
-    }
-    for (const doc of snapshot.docs) {
-      await cancelAlarm(deps, uid, doc.id);
-      canceledCount += 1;
-    }
-  }
+  const snapshot = await pendingAlarmsQuery(deps, uid, tokenID, deps.now())
+    .orderBy("fireAt", "asc")
+    .limit(PENDING_ALARM_PAGE_SIZE)
+    .get();
+  await Promise.all(snapshot.docs.map((doc) => cancelAlarm(deps, uid, doc.id)));
+  return snapshot.size;
 }
