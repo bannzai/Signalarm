@@ -2116,7 +2116,9 @@ describe("鳴らさない時間帯", () => {
         .code,
     ).toBe("plan_limit_exceeded");
 
-    expect(context.sentBatches).toHaveLength(0);
+    // 端末へ送るのは月の上限のお知らせだけで、アラームの指示は送らない
+    expect(context.sentBatches).toHaveLength(1);
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toBeUndefined();
     expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 50 });
     expect(
       (
@@ -2368,8 +2370,11 @@ describe("アプリからのアラームの取り消し", () => {
       .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
       .expect(200);
     expect(history.body.alarms[0].status).toBe("canceled");
-    expect(history.body.alarms[0].device_reports["device-1"]).toMatchObject({ action: "cancel", result: "applied" });
-    expect(history.body.alarms[0].device_reports["device-2"]).toBeUndefined();
+    // device_reports は device_id の昇順の配列で、取り消した端末の分だけがある
+    expect(history.body.alarms[0].device_reports).toMatchObject([
+      { device_id: "device-1", action: "cancel", result: "applied" },
+    ]);
+    expect(history.body.alarms[0].device_reports).toHaveLength(1);
   });
 
   it("サーバーが知らないアラームは 404 で、未登録の device_id の報告は書かない", async () => {
