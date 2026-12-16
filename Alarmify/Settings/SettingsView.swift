@@ -625,8 +625,8 @@ struct SettingsView: View {
 
 extension View {
     /// 既存の Apple アカウントへの切り替えの前の確認 (`AccountSession.accountSwitchConfirmation`) を alert で出す。
-    /// Sign in with Apple を始める画面 (設定とペイウォール) に付ける。ペイウォールはシートで出るため、
-    /// 下の画面の alert はシートの上に出せず、両方に付けて表示中の画面の方が出す
+    /// Sign in with Apple を始める画面 (設定とペイウォール) に付ける。ペイウォールはシートで出るため、シートを出している間も確認を出せるよう
+    /// ペイウォールにも付ける。シートの表示中に設定の alert ではなくペイウォールの alert が出ることは未確認で、実機の購入の確認 (#14) で確かめる
     func accountSwitchConfirmationAlert(session: AccountSession) -> some View {
         alert(
             // ja: Apple アカウントに切り替えますか?

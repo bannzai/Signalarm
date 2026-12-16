@@ -112,7 +112,8 @@ enum AlarmKitScheduler {
     }
 
     /// タイトルの無いアラームを鳴らす時の、AlarmKit のアラーム画面のタイトル。
-    /// システムの画面はタイトルを必須にしていて空にできないため、どのアプリのアラームか分かる製品名にする。
+    /// AlarmKit の `AlarmPresentation.Alert` の `title` は非 Optional の `LocalizedStringResource` で省略できない (iOS 26 SDK の AlarmKit.swiftinterface の `init(title:...)`)。
+    /// 空文字を渡した時のシステムの画面は確かめていないため、どのアプリのアラームか分かる製品名にする。
     /// アプリの画面 (次に鳴るアラーム・登録済みの一覧・履歴) はこの値を使わず、どれも「タイトルなし」と出す
     static let untitledAlertTitle = "Signalarm"
 
