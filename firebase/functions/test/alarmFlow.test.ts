@@ -1008,7 +1008,7 @@ describe("プラン別の配送先端末", () => {
     expect(stored.get("delivery").errors).toEqual(["messaging/invalid-registration-token"]);
   });
 
-  it("取り消しは取り消し時点の配送先へ届ける (pro で登録した後に失効すると 1 台だけになる)", async () => {
+  it("取り消しは全端末へ届ける (pro で両方の端末に登録した後に失効しても、配送先から外れた端末のアラームも消す)", async () => {
     await registerTwoDevices();
     const issued = await issueApiToken();
     await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
@@ -1024,8 +1024,11 @@ describe("プラン別の配送先端末", () => {
       .delete(`/v1/alarms/${created.body.id}`)
       .set("authorization", `Bearer ${issued.token}`)
       .expect(200);
-    expect(canceled.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(1)).toEqual(["fcm-token-second"]);
+    expect(canceled.body.delivery).toEqual({ success_count: 2, failure_count: 0 });
+    expect(sentActions(1)).toEqual([
+      ["fcm-token-first", "cancel"],
+      ["fcm-token-second", "cancel"],
+    ]);
   });
 });
 
