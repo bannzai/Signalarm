@@ -17570,16 +17570,6 @@
         }
       }
     },
-    "Renews automatically until canceled in Settings. Prices shown in your local currency." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
-          }
-        }
-      }
-    },
     "Requests from services using this token will stop arriving. This cannot be undone." : {
       "localizations" : {
         "ja" : {
@@ -20950,16 +20940,6 @@
         }
       }
     },
-    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします"
-          }
-        }
-      }
-    },
     "Signalarm" : {
       "shouldTranslate" : false
     },
@@ -24179,16 +24159,6 @@
         }
       }
     },
-    "Turn any webhook into a real alarm" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どんな Webhook も本物のアラームに"
-          }
-        }
-      }
-    },
     "Turn on Disable resolved message so a resolved alert does not ring again." : {
       "localizations" : {
         "ar" : {
@@ -26600,6 +26570,346 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "サーバーでエラーが発生しました。時間をおいてもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Ring a real alarm with an HTTP request" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTP リクエストで本物のアラームを"
+          }
+        }
+      }
+    },
+    "Renews automatically until you cancel it in the iPhone Settings app under your name > Subscriptions. Prices shown in your local currency." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
+          }
+        }
+      }
+    },
+    "An alarm wasn't registered because this month's alarm limit was reached" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月のアラームの上限に達したため、アラームを登録できませんでした"
+          }
+        }
+      }
+    },
+    "Name (optional, e.g. GitHub Actions)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前 (任意。例: GitHub Actions)"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残す"
+          }
+        }
+      }
+    },
+    "There are %lld alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。"
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後に使われた日時: %@"
+          }
+        }
+      }
+    },
+    "Not used yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ使われていません"
+          }
+        }
+      }
+    },
+    "Set to failed from the developer menu" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発者メニューから失敗した状態にしました"
+          }
+        }
+      }
+    },
+    "See all alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての履歴を見る"
+          }
+        }
+      }
+    },
+    "Canceled on this iPhone, but couldn't record it on the server: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Alarms aren't allowed, so alarms from your services won't ring" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームが許可されていないため、サービスからのアラームが鳴りません"
+          }
+        }
+      }
+    },
+    "Notifications aren't allowed, so you won't see when alarms are registered or canceled, or when you reach the monthly limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知が許可されていないため、アラームの登録・取り消しや上限のお知らせが表示されません"
+          }
+        }
+      }
+    },
+    "This iPhone couldn't be registered to receive alarms: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone をアラームの配送先に登録できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可する"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を開く"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        }
+      }
+    },
+    "All alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての履歴"
+          }
+        }
+      }
+    },
+    "Mark device registration as failed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配送先の登録を失敗した状態にする"
+          }
+        }
+      }
+    },
+    "Show the Apple account switch confirmation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple アカウントへの切り替えの確認を出す"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "Manage Subscription" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購読を管理"
+          }
+        }
+      }
+    },
+    "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled. Your Pro subscription is not cancelled automatically and will keep billing; to stop it, cancel it from Manage Subscription." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。"
+          }
+        }
+      }
+    },
+    "Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください。"
+          }
+        }
+      }
+    },
+    "Alarms registered this month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月のアラームの登録"
+          }
+        }
+      }
+    },
+    "%lld / %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld 件"
+          }
+        }
+      }
+    },
+    "Couldn't load" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得できませんでした"
+          }
+        }
+      }
+    },
+    "You've reached this month's limit, so new alarms from your services won't be registered until next month." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません。"
+          }
+        }
+      }
+    },
+    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring on the iPhone that signed in most recently." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは最後にサインインした iPhone でアラームが鳴ります。"
+          }
+        }
+      }
+    },
+    "Switch to your Apple account?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple アカウントに切り替えますか?"
+          }
+        }
+      }
+    },
+    "Switch" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替える"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。"
           }
         }
       }

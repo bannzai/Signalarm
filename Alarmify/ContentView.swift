@@ -1,5 +1,6 @@
 import AlarmKit
 import SwiftUI
+import UserNotifications
 
 /// ホーム。次に鳴るアラームのカード、直近の履歴、連携 (API トークン・レシピ) への導線を出す。
 /// 構成と文言は design_handoff/screens/home.md。技術検証用の情報 (権限状態・登録済みアラーム・デバイストークン) は開発者メニューにある
@@ -17,6 +18,16 @@ struct ContentView: View {
     @State private var tokens: [APIToken] = []
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
+    /// ホームに出した履歴の続きのページ。Pro で続きがある時だけ値があり、すべての履歴の画面への導線を出す
+    @State private var historyNextCursor: String?
+    /// アラームの権限。ホームの先頭の、鳴らない理由の表示に使う
+    @State private var alarmAuthorization = AlarmKitScheduler.authorizationState
+    /// 通知の権限。取得前は nil (取得前に「許可が無い」と出さない)
+    @State private var notificationAuthorization: UNAuthorizationStatus?
+    /// 権限の要求に失敗した時のエラー
+    @State private var permissionError: String?
+    /// 設定アプリを開く (権限が拒否された時の直す操作)
+    @Environment(\.openURL) private var openURL
 
     /// 履歴の取得件数。無料プランはサーバー側で直近数件に切り詰められ、Pro はこの件数まで返る (ホームに収まる量)
     private static let historyLimit = 20
@@ -25,6 +36,22 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    ForEach(homeAttentions(
+                        alarmAuthorization: alarmAuthorization,
+                        notificationAuthorization: notificationAuthorization,
+                        deviceRegistration: session.deviceRegistration
+                    ), id: \.self) { attention in
+                        attentionCard(attention: attention)
+                            .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                            .padding(.bottom, 12)
+                    }
+                    if let permissionError {
+                        Text(permissionError)
+                            .font(.footnote)
+                            .foregroundStyle(Color.destructive)
+                            .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                            .padding(.bottom, 12)
+                    }
                     nextAlarmCard
                         .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                         .padding(.top, 4)
@@ -73,6 +100,7 @@ struct ContentView: View {
             // 起動直後はサインインの完了前に走って履歴を取れないため、uid が決まったらもう一度読む
             .task(id: session.uid) {
                 refresh()
+                await refreshPermissions()
                 await loadRemote()
             }
             .task {
@@ -98,6 +126,8 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
                 refresh()
+                // 設定アプリで許可を変えて戻った時に、先頭の表示を消す
+                Task { await refreshPermissions() }
                 // 起動時のサインインが一過性のエラーで失敗していた場合、前面復帰のたびにやり直す。
                 // サインインの中で未送信の適用結果も送られるため、その後に履歴を読み直す
                 Task {
@@ -138,18 +168,9 @@ struct ContentView: View {
                             .font(.body)
                             .foregroundStyle(Color.paperSecondary)
                     }
-                    if let title = AlarmTitleStore.shared.title(id: nextAlarm.id) {
-                        // 外部サービスから送られたタイトルはそのまま表示する
-                        Text(verbatim: title)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.paper)
-                            .lineLimit(2)
-                    } else {
-                        // ja: タイトルなし
-                        Text("Untitled alarm")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.paperTertiary)
-                    }
+                    AlarmTitleText(title: AlarmTitleStore.shared.title(id: nextAlarm.id))
+                        .font(.title3.weight(.semibold))
+                        .lineLimit(2)
                     // 送信元のトークン。サーバーの履歴に同じ id があるものだけ分かる (アプリ内のテストアラームには無い)。
                     // サービス名は `APIToken.name` がアプリからの発行では常にサーバーの既定値のため出さない (design_handoff/README.md「前提と未確定事項」)
                     if let prefix = history.first(where: { $0.id == nextAlarm.id.uuidString.lowercased() }).flatMap({ tokens.prefix(tokenID: $0.tokenID) }) {
@@ -236,18 +257,14 @@ struct ContentView: View {
                                         .font(.headline)
                                         .foregroundStyle(Color.paper)
                                 }
-                                if let title = AlarmTitleStore.shared.title(id: alarm.id) {
-                                    // 外部サービスから送られたタイトルはそのまま表示する
-                                    Text(verbatim: title)
-                                        .font(.footnote)
-                                        .foregroundStyle(Color.paperTertiary)
-                                        .lineLimit(2)
-                                }
+                                AlarmTitleText(title: AlarmTitleStore.shared.title(id: alarm.id))
+                                    .font(.footnote)
+                                    .lineLimit(2)
                             }
                             .accessibilityIdentifier("scheduled_alarm_\(alarm.id.uuidString)")
                             Spacer(minLength: 8)
                             Button {
-                                cancel(alarm)
+                                Task { await cancel(alarm) }
                             } label: {
                                 // ja: アラームを取り消す
                                 Text("Cancel alarm")
@@ -339,8 +356,25 @@ struct ContentView: View {
                     .accessibilityIdentifier("home_history_empty")
             }
             ForEach(history) { entry in
-                historyRow(entry)
+                AlarmHistoryRow(entry: entry, tokens: tokens)
                 HairlineDivider()
+            }
+            if ProEntitlement.isPro, historyNextCursor != nil {
+                NavigationLink {
+                    AlarmHistoryListView(tokens: tokens)
+                } label: {
+                    HStack {
+                        // ja: すべての履歴を見る
+                        Text("See all alarms")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.paper)
+                        Spacer()
+                        RowChevron()
+                    }
+                    .rowPadding()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home_history_all")
             }
             if !ProEntitlement.isPro {
                 Button {
@@ -361,125 +395,6 @@ struct ContentView: View {
             }
         }
         .card()
-    }
-
-    private func historyRow(_ entry: AlarmHistoryEntry) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let title = entry.title {
-                    // 外部サービスから送られたタイトルはそのまま表示する
-                    Text(verbatim: title)
-                        .font(.headline)
-                        .foregroundStyle(Color.paper)
-                        .lineLimit(1)
-                } else {
-                    // ja: タイトルなし
-                    Text("Untitled alarm")
-                        .font(.headline)
-                        .foregroundStyle(Color.paperTertiary)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(entry.fireAt, format: .dateTime.month().day().hour().minute())
-                        .font(.footnote)
-                        .foregroundStyle(Color.paperTertiary)
-                    if let prefix = tokens.prefix(tokenID: entry.tokenID) {
-                        Text(verbatim: prefix)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(Color.paperTertiary)
-                    }
-                }
-            }
-            Spacer(minLength: 8)
-            // 発火時刻を迎えた瞬間に「登録済み」から「鳴りました」へ切り替えるため、次に鳴るアラームのカードと同じ 1 秒周期で判定し直す。
-            // `.explicit([entry.fireAt])` は最初の描画から context.date が発火時刻になり、未来の登録が「鳴りました」と出る (simtunnel で確認) ため使わない
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                historyStatusText(entry, now: context.date)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.paperTertiary)
-                    .multilineTextAlignment(.trailing)
-            }
-        }
-        .padding(.horizontal, DesignMetrics.rowHorizontalPadding)
-        .padding(.vertical, 12)
-        .accessibilityIdentifier("home_history_\(entry.id)")
-    }
-
-    /// この iPhone で取り消しに失敗した時の履歴の文言。アラームが残っていて鳴り得るため、取り消し済み・スキップと言い切らない
-    private func cancelFailedText(error: String?) -> Text {
-        // ja: この iPhone で取り消しに失敗: %@
-        Text("Failed to cancel on this iPhone: \(error ?? "")")
-    }
-
-    /// 取り消しの push の配送に失敗した端末がある時の履歴の文言。配送結果は全端末の合計のため、この iPhone に届いたとは言えない
-    private var cancelPushMayNotHaveReachedText: Text {
-        // ja: 取り消しの push がこの iPhone に届いていない可能性があります
-        Text("Cancel push may not have reached this iPhone")
-    }
-
-    /// 履歴 1 件の状態。サーバーの状態と、この端末からの反映結果・配送結果を組み合わせて決める。
-    /// 発火したかどうかはサーバーにも端末にも記録が無い (AlarmKit は発火を通知しない) ため、発火時刻の経過で表す。
-    /// 失敗系も色は変えず文言で伝える (橙は鳴ることにだけ使う。design_handoff/tokens.md「状態と強調」)
-    private func historyStatusText(_ entry: AlarmHistoryEntry, now: Date) -> Text {
-        switch entry.status {
-        case .canceled:
-            switch entry.cancellation(deviceID: DeviceIdentifier.current) {
-            case .cancelFailed(let error):
-                // この iPhone にはアラームが残っていて鳴り得るので、取り消し済みと言い切らない
-                return cancelFailedText(error: error)
-            case .cancelPushMayNotHaveReached:
-                return cancelPushMayNotHaveReachedText
-            case .waitingForCancel:
-                // この iPhone に残り得るまま、取り消しの指示がまだ反映されていない
-                // ja: 取り消し済み (この iPhone への反映を待っています)
-                return Text("Canceled, waiting for this iPhone")
-            case .notOnDevice, nil:
-                // ja: 取り消し済み
-                return Text("Canceled")
-            }
-        case .scheduled:
-            switch entry.quietHoursSuppression(deviceID: DeviceIdentifier.current) {
-            case .cancelFailed(let error):
-                return cancelFailedText(error: error)
-            case .cancelPushMayNotHaveReached:
-                return cancelPushMayNotHaveReachedText
-            case .waitingForCancel:
-                // 届けていた登録の取り消しを、この iPhone がまだ反映していない
-                // ja: この iPhone への反映を待っています
-                return Text("Waiting for this iPhone")
-            case .notOnDevice:
-                // ja: 鳴らさない時間帯のためスキップ
-                return Text("Skipped for quiet hours")
-            case nil:
-                break
-            }
-            if let report = entry.deviceReport(deviceID: DeviceIdentifier.current) {
-                switch (report.action, report.result) {
-                case (.schedule, .applied) where entry.fireAt <= now:
-                    // ja: 鳴りました
-                    return Text("Rang")
-                case (.schedule, .applied):
-                    // ja: この iPhone に登録済み
-                    return Text("Scheduled on this iPhone")
-                case (.schedule, .failed):
-                    // ja: この iPhone で登録に失敗: %@
-                    return Text("Failed on this iPhone: \(report.error ?? "")")
-                case (.cancel, _):
-                    // サーバーでは登録し直されているが、この端末はまだ取り消しまでしか反映していない
-                    // ja: この iPhone への反映を待っています
-                    return Text("Waiting for this iPhone")
-                }
-            }
-            if let delivery = entry.delivery, delivery.failureCount > 0, delivery.successCount == 0 {
-                // ja: push を配送できませんでした
-                return Text("Push could not be delivered")
-            }
-            if entry.fireAt <= now {
-                // ja: 発火時刻を過ぎました
-                return Text("Alarm time has passed")
-            }
-            // ja: この iPhone への反映を待っています
-            return Text("Waiting for this iPhone")
-        }
     }
 
     // MARK: - 連携
@@ -553,17 +468,20 @@ struct ContentView: View {
         historyLoading = true
         defer { historyLoading = false }
         do {
-            let loaded = try await session.client.alarmHistory(limit: Self.historyLimit)
+            let page = try await session.client.alarmHistory(limit: Self.historyLimit, cursor: nil)
             guard !Task.isCancelled else { return }
-            history = loaded
+            history = page.alarms
+            historyNextCursor = page.nextCursor
             historyError = nil
         } catch AlarmifyAPIError.notSignedIn {
             history = []
+            historyNextCursor = nil
             historyError = nil
         } catch {
             // サインインの完了で `.task(id:)` が読み直す時、進行中の取得は取り消される。取り消しはエラーではなく、後続の取得結果に任せる
             guard !Task.isCancelled else { return }
             history = []
+            historyNextCursor = nil
             historyError = error.localizedDescription
         }
     }
@@ -587,15 +505,119 @@ struct ContentView: View {
         alarms = AlarmKitScheduler.alarms
     }
 
-    /// 登録済みアラームを取り消す。取り消し失敗のエラーは `scheduledAlarmsList` と ホームの両方に出す
-    private func cancel(_ alarm: Alarm) {
+    /// 登録済みアラームを取り消す。この端末の AlarmKit から消した後、サーバーの取り消しとして記録し、ほかの配送先の端末にも取り消しを届ける
+    /// (履歴に取り消し済みと出し、ほかの iPhone でも鳴らないようにする)。
+    /// 取り消し失敗のエラーは `scheduledAlarmsList` と ホームの両方に出す
+    private func cancel(_ alarm: Alarm) async {
         do {
             try AlarmKitScheduler.cancel(id: alarm.id)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+            refresh()
+            return
         }
         refresh()
+        do {
+            try await session.client.cancelAlarm(id: alarm.id)
+        } catch let error as AlarmifyAPIError where error.isAlarmNotFound {
+            // テストアラームなど、サーバーを通さずに登録したアラーム。記録する取り消しが無い
+        } catch {
+            // ja: この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@
+            errorMessage = String(localized: "Canceled on this iPhone, but couldn't record it on the server: \(error.localizedDescription)")
+        }
+        await loadHistory()
+    }
+
+    /// 鳴らない理由 1 件のカード。理由と、直す操作 (許可を求める・設定を開く・登録し直す) を出す
+    private func attentionCard(attention: HomeAttention) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Group {
+                switch attention {
+                case .alarmPermissionMissing:
+                    // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
+                    Text("Alarms aren't allowed, so alarms from your services won't ring")
+                case .notificationPermissionMissing:
+                    // ja: 通知が許可されていないため、アラームの登録・取り消しや上限のお知らせが表示されません
+                    Text("Notifications aren't allowed, so you won't see when alarms are registered or canceled, or when you reach the monthly limit")
+                case .deviceRegistrationFailed(let error):
+                    // ja: この iPhone をアラームの配送先に登録できませんでした: %@
+                    Text("This iPhone couldn't be registered to receive alarms: \(error)")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.paper)
+            .fixedSize(horizontal: false, vertical: true)
+            Button {
+                Task { await handleAttentionAction(attention: attention) }
+            } label: {
+                switch attentionAction(attention: attention) {
+                case .requestPermission:
+                    // ja: 許可する
+                    Text("Allow")
+                case .openSettings:
+                    // ja: 設定を開く
+                    Text("Open Settings")
+                case .retryDeviceRegistration:
+                    // ja: もう一度試す
+                    Text("Try again")
+                }
+            }
+            .buttonStyle(SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight))
+            .disabled(session.deviceRegistration == .registering)
+            .accessibilityIdentifier("home_attention_action_\(attention.identifier)")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(border: .signalLine)
+        .accessibilityIdentifier("home_attention_\(attention.identifier)")
+    }
+
+    /// 鳴らない理由を直す操作。まだ聞いていない権限はその場で求め、拒否済みの権限は OS の設定アプリでしか変えられないため設定を開く
+    private func attentionAction(attention: HomeAttention) -> HomeAttentionAction {
+        switch attention {
+        case .alarmPermissionMissing:
+            return alarmAuthorization == .notDetermined ? .requestPermission : .openSettings
+        case .notificationPermissionMissing:
+            return notificationAuthorization == .notDetermined ? .requestPermission : .openSettings
+        case .deviceRegistrationFailed:
+            return .retryDeviceRegistration
+        }
+    }
+
+    /// ホームの注意の直す操作を実行する。権限の要求・設定アプリを開く・端末の登録のやり直しのどれかを行い、権限の状態を読み直す
+    private func handleAttentionAction(attention: HomeAttention) async {
+        switch (attention, attentionAction(attention: attention)) {
+        case (_, .openSettings):
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+            openURL(url)
+        case (.alarmPermissionMissing, .requestPermission):
+            do {
+                alarmAuthorization = try await AlarmKitScheduler.requestAuthorization()
+                permissionError = nil
+            } catch {
+                permissionError = error.localizedDescription
+            }
+        case (.notificationPermissionMissing, .requestPermission):
+            do {
+                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                permissionError = nil
+            } catch {
+                permissionError = error.localizedDescription
+            }
+            UIApplication.shared.registerForRemoteNotifications()
+        case (_, .retryDeviceRegistration):
+            await session.retryDeviceRegistration()
+        case (.deviceRegistrationFailed, .requestPermission):
+            break
+        }
+        await refreshPermissions()
+    }
+
+    /// 権限の状態を取り直す
+    private func refreshPermissions() async {
+        alarmAuthorization = AlarmKitScheduler.authorizationState
+        notificationAuthorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
     private func scheduleTestAlarm() async {
@@ -607,6 +629,279 @@ struct ContentView: View {
         }
         refresh()
     }
+}
+
+/// 履歴 1 件の行。タイトル・発火日時・送信元のトークンと、この iPhone から見た状態を出す (ホームと全件の履歴で共通)
+struct AlarmHistoryRow: View {
+    /// 表示する履歴
+    let entry: AlarmHistoryEntry
+    /// 発行済みのトークン。送信元の prefix を引くために使う
+    let tokens: [APIToken]
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                AlarmTitleText(title: entry.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(entry.fireAt, format: .dateTime.month().day().hour().minute())
+                        .font(.footnote)
+                        .foregroundStyle(Color.paperTertiary)
+                    if let prefix = tokens.prefix(tokenID: entry.tokenID) {
+                        Text(verbatim: prefix)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(Color.paperTertiary)
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            // 発火時刻を迎えた瞬間に「登録済み」から「鳴りました」へ切り替えるため、次に鳴るアラームのカードと同じ 1 秒周期で判定し直す。
+            // `.explicit([entry.fireAt])` は最初の描画から context.date が発火時刻になり、未来の登録が「鳴りました」と出る (simtunnel で確認) ため使わない
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                historyStatusText(now: context.date)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.paperTertiary)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .padding(.horizontal, DesignMetrics.rowHorizontalPadding)
+        .padding(.vertical, 12)
+        .accessibilityIdentifier("home_history_\(entry.id)")
+    }
+
+    /// この iPhone で取り消しに失敗した時の履歴の文言。アラームが残っていて鳴り得るため、取り消し済み・スキップと言い切らない
+    private func cancelFailedText(error: String?) -> Text {
+        // ja: この iPhone で取り消しに失敗: %@
+        Text("Failed to cancel on this iPhone: \(error ?? "")")
+    }
+
+    /// 取り消しの push の配送に失敗した端末がある時の履歴の文言。配送結果は全端末の合計のため、この iPhone に届いたとは言えない
+    private var cancelPushMayNotHaveReachedText: Text {
+        // ja: 取り消しの push がこの iPhone に届いていない可能性があります
+        Text("Cancel push may not have reached this iPhone")
+    }
+
+    /// 履歴 1 件の状態。サーバーの状態と、この端末からの反映結果・配送結果を組み合わせて決める。
+    /// 発火したかどうかはサーバーにも端末にも記録が無い (AlarmKit は発火を通知しない) ため、発火時刻の経過で表す。
+    /// 失敗系も色は変えず文言で伝える (橙は鳴ることにだけ使う。design_handoff/tokens.md「状態と強調」)
+    private func historyStatusText(now: Date) -> Text {
+        switch entry.status {
+        case .canceled:
+            switch entry.cancellation(deviceID: DeviceIdentifier.current) {
+            case .cancelFailed(let error):
+                // この iPhone にはアラームが残っていて鳴り得るので、取り消し済みと言い切らない
+                return cancelFailedText(error: error)
+            case .cancelPushMayNotHaveReached:
+                return cancelPushMayNotHaveReachedText
+            case .waitingForCancel:
+                // この iPhone に残り得るまま、取り消しの指示がまだ反映されていない
+                // ja: 取り消し済み (この iPhone への反映を待っています)
+                return Text("Canceled, waiting for this iPhone")
+            case .notOnDevice, nil:
+                // ja: 取り消し済み
+                return Text("Canceled")
+            }
+        case .scheduled:
+            switch entry.quietHoursSuppression(deviceID: DeviceIdentifier.current) {
+            case .cancelFailed(let error):
+                return cancelFailedText(error: error)
+            case .cancelPushMayNotHaveReached:
+                return cancelPushMayNotHaveReachedText
+            case .waitingForCancel:
+                // 届けていた登録の取り消しを、この iPhone がまだ反映していない
+                // ja: この iPhone への反映を待っています
+                return Text("Waiting for this iPhone")
+            case .notOnDevice:
+                // ja: 鳴らさない時間帯のためスキップ
+                return Text("Skipped for quiet hours")
+            case nil:
+                break
+            }
+            if let report = entry.deviceReport(deviceID: DeviceIdentifier.current) {
+                switch (report.action, report.result) {
+                case (.schedule, .applied) where entry.fireAt <= now:
+                    // ja: 鳴りました
+                    return Text("Rang")
+                case (.schedule, .applied):
+                    // ja: この iPhone に登録済み
+                    return Text("Scheduled on this iPhone")
+                case (.schedule, .failed):
+                    // ja: この iPhone で登録に失敗: %@
+                    return Text("Failed on this iPhone: \(report.error ?? "")")
+                case (.cancel, _):
+                    // サーバーでは登録し直されているが、この端末はまだ取り消しまでしか反映していない
+                    // ja: この iPhone への反映を待っています
+                    return Text("Waiting for this iPhone")
+                }
+            }
+            if let delivery = entry.delivery, delivery.failureCount > 0, delivery.successCount == 0 {
+                // ja: push を配送できませんでした
+                return Text("Push could not be delivered")
+            }
+            if entry.fireAt <= now {
+                // ja: 発火時刻を過ぎました
+                return Text("Alarm time has passed")
+            }
+            // ja: この iPhone への反映を待っています
+            return Text("Waiting for this iPhone")
+        }
+    }
+}
+
+/// Pro の利用者が、ホームの直近の履歴より前も含めて、すべての履歴を新しい順に読む画面。下端まで読むと続きのページを取得する
+struct AlarmHistoryListView: View {
+    /// 発行済みのトークン。送信元の prefix を引くために使う
+    let tokens: [APIToken]
+    /// 履歴の取得に使う API クライアントとプランの持ち主
+    @State private var session = AccountSession.shared
+    /// 読み込んだ履歴 (新しい順)
+    @State private var entries: [AlarmHistoryEntry] = []
+    /// 次に読むページ。nil で最後のページまで読み終えた
+    @State private var nextCursor: String?
+    /// 1 ページ目を読み終えたか。読み終える前に「履歴なし」を出さない
+    @State private var loadedFirstPage = false
+    /// ページを読み込み中か。同じページを二重に取得しない
+    @State private var loading = false
+    /// 直前の取得に失敗したエラーの説明。成功したら nil
+    @State private var errorMessage: String?
+
+    /// 1 ページで取得する件数。サーバーの既定の件数 (firebase/functions/src/schema/request.ts の `alarmHistoryLimitSchema` の default) に合わせる
+    private static let pageSize = 50
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(entries) { entry in
+                    AlarmHistoryRow(entry: entry, tokens: tokens)
+                    HairlineDivider()
+                }
+                if loadedFirstPage, entries.isEmpty {
+                    // ja: 履歴はまだありません
+                    Text("No alarms yet")
+                        .font(.body)
+                        .foregroundStyle(Color.paperTertiary)
+                        .rowPadding()
+                }
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(Color.destructive)
+                        .rowPadding()
+                        .accessibilityIdentifier("history_all_error")
+                } else if !loadedFirstPage || nextCursor != nil {
+                    // 下端が見えたら続きを読む
+                    ProgressView()
+                        .rowPadding()
+                        .frame(maxWidth: .infinity)
+                        .onAppear { Task { await loadNextPage() } }
+                }
+            }
+            .card()
+            .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+            .padding(.vertical, 8)
+        }
+        .screenBackground()
+        // ja: すべての履歴
+        .navigationTitle(Text("All alarms"))
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await reload() }
+        .accessibilityIdentifier("history_all")
+    }
+
+    /// 1 ページ目から読み直す
+    private func reload() async {
+        entries = []
+        nextCursor = nil
+        loadedFirstPage = false
+        errorMessage = nil
+        await loadNextPage()
+    }
+
+    /// 続きのページを読み、`entries` の後ろに足す。読み終えている・読み込み中なら何もしない
+    private func loadNextPage() async {
+        guard !loading, !loadedFirstPage || nextCursor != nil else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let page = try await session.client.alarmHistory(limit: Self.pageSize, cursor: loadedFirstPage ? nextCursor : nil)
+            entries += page.alarms
+            nextCursor = page.nextCursor
+            loadedFirstPage = true
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// アラームのタイトルの表示。外部サービスが送ったタイトルはそのまま出し、無ければ「タイトルなし」を出す。
+/// 次に鳴るアラーム・登録済みの一覧・履歴で同じ表示にするため、3 つの画面はこの View だけでタイトルを出す
+struct AlarmTitleText: View {
+    /// 外部サービスが送ったタイトル。端末は `AlarmTitleStore`、履歴はサーバーの `title` から渡す
+    let title: String?
+
+    var body: some View {
+        if let title {
+            // 外部サービスから送られたタイトルはユーザー入力値として扱い、翻訳しない
+            Text(verbatim: title)
+                .foregroundStyle(Color.paper)
+        } else {
+            // ja: タイトルなし
+            Text("Untitled alarm")
+                .foregroundStyle(Color.paperTertiary)
+        }
+    }
+}
+
+/// ホームの先頭に出す、アラームが鳴らない (または気付けない) 理由
+enum HomeAttention: Hashable {
+    /// アラームの権限が無い (未確認か拒否)
+    case alarmPermissionMissing
+    /// 通知の権限が無い (未確認か拒否)
+    case notificationPermissionMissing
+    /// この iPhone を配送先に登録できなかった。失敗したエラーの説明を持つ
+    case deviceRegistrationFailed(String)
+
+    /// accessibilityIdentifier に使う、理由ごとの名前
+    var identifier: String {
+        switch self {
+        case .alarmPermissionMissing: "alarm_permission"
+        case .notificationPermissionMissing: "notification_permission"
+        case .deviceRegistrationFailed: "device_registration"
+        }
+    }
+}
+
+/// 鳴らない理由を直す操作
+enum HomeAttentionAction: Equatable {
+    /// まだ聞いていない権限をその場で求める
+    case requestPermission
+    /// 拒否済みの権限を変えるため、OS の設定アプリを開く
+    case openSettings
+    /// 配送先の登録をやり直す
+    case retryDeviceRegistration
+}
+
+/// ホームの先頭に出す理由を、表示する順に返す。どれにも当たらなければ空。
+/// 通知の権限は取得前 (nil) なら出さない (取得前に「許可が無い」と見せないため)。
+/// 純粋関数で、同じ入力に同じ結果を返す (冪等)
+func homeAttentions(
+    alarmAuthorization: AlarmManager.AuthorizationState,
+    notificationAuthorization: UNAuthorizationStatus?,
+    deviceRegistration: DeviceRegistrationState
+) -> [HomeAttention] {
+    var attentions: [HomeAttention] = []
+    if alarmAuthorization != .authorized {
+        attentions.append(.alarmPermissionMissing)
+    }
+    if notificationAuthorization == .notDetermined || notificationAuthorization == .denied {
+        attentions.append(.notificationPermissionMissing)
+    }
+    if case .failed(let error) = deviceRegistration {
+        attentions.append(.deviceRegistrationFailed(error))
+    }
+    return attentions
 }
 
 /// 次に鳴るアラームの発火日を今日 / 明日 / それ以外に分ける

@@ -233,6 +233,20 @@ struct DeveloperMenuView: View {
                     Text("Register this device again")
                 }
                 .accessibilityIdentifier("debug_register_device")
+                Button {
+                    session.debugMarkDeviceRegistrationFailed()
+                } label: {
+                    // ja: 配送先の登録を失敗した状態にする
+                    Text("Mark device registration as failed")
+                }
+                .accessibilityIdentifier("debug_mark_device_registration_failed")
+                Button {
+                    Task { await session.debugShowAccountSwitchConfirmation() }
+                } label: {
+                    // ja: Apple アカウントへの切り替えの確認を出す
+                    Text("Show the Apple account switch confirmation")
+                }
+                .accessibilityIdentifier("debug_show_account_switch_confirmation")
                 if let signInError = session.signInError {
                     Text(signInError)
                         .foregroundStyle(.red)

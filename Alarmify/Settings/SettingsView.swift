@@ -1,6 +1,7 @@
 import AlarmKit
 import AuthenticationServices
 import LicenseList
+import StoreKit
 import SwiftUI
 import UserNotifications
 
@@ -17,6 +18,12 @@ struct SettingsView: View {
 
     @State private var session = AccountSession.shared
     @State private var deletionState: DeletionState = .idle
+    /// 今月の登録数と上限。取得前・取得に失敗した時は nil (サーバーが正を持つ値のため、仮の値を出さない)
+    @State private var monthlyUsage: MonthlyUsage?
+    /// 今月の利用数の取得に失敗したエラー。成功したら nil
+    @State private var monthlyUsageError: String?
+    /// App Store の購読の管理のシートを出しているか (アカウントの削除の確認から開く)
+    @State private var manageSubscriptionsPresented = false
 
     /// entitlement 判定のキャッシュ (ProEntitlement.cacheEntitlement が更新する)。
     /// 購入・復元の直後に表示を追従させるため @AppStorage で購読する
@@ -127,6 +134,9 @@ struct SettingsView: View {
             await refreshNowAtExpiration()
         }
         .task { await refreshPermissions() }
+        .task(id: session.uid) { await loadMonthlyUsage() }
+        .manageSubscriptionsSheet(isPresented: $manageSubscriptionsPresented)
+        .accountSwitchConfirmationAlert(session: session)
         .onChange(of: scenePhase) { _, phase in
             // Task.sleep はアプリが停止している間は進まないため、前面に戻った時にも取り直す。
             // OS の設定アプリで権限を変えて戻った時も同じタイミングで読み直す
@@ -154,9 +164,23 @@ struct SettingsView: View {
                 // ja: キャンセル
                 Text("Cancel")
             }
+            if isPro {
+                Button {
+                    manageSubscriptionsPresented = true
+                } label: {
+                    // ja: 購読を管理
+                    Text("Manage Subscription")
+                }
+                .accessibilityIdentifier("settings_delete_manage_subscription")
+            }
         } message: {
-            // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。
-            Text("Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled.")
+            if isPro {
+                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。
+                Text("Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled. Your Pro subscription is not cancelled automatically and will keep billing; to stop it, cancel it from Manage Subscription.")
+            } else {
+                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。
+                Text("Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled.")
+            }
         }
         .alert(
             // ja: アカウントを削除しました
@@ -176,9 +200,23 @@ struct SettingsView: View {
                 // ja: OK
                 Text("OK")
             }
+            if isPro {
+                Button {
+                    deletionState = .idle
+                    manageSubscriptionsPresented = true
+                } label: {
+                    // ja: 購読を管理
+                    Text("Manage Subscription")
+                }
+            }
         } message: {
-            // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください
-            Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them.")
+            if isPro {
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください
+                Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription.")
+            } else {
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください
+                Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them.")
+            }
         }
     }
 
@@ -198,6 +236,36 @@ struct SettingsView: View {
                     .foregroundStyle(Color.paperTertiary)
             }
             .accessibilityIdentifier("settings_plan")
+            HStack {
+                // ja: 今月のアラームの登録
+                Text("Alarms registered this month")
+                    .font(.body)
+                    .foregroundStyle(Color.paper)
+                Spacer()
+                if let monthlyUsage {
+                    // ja: %1$lld / %2$lld 件
+                    Text("\(monthlyUsage.scheduledAlarmCount) / \(monthlyUsage.alarmsPerMonth)")
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(monthlyUsage.limitReached ? Color.destructive : Color.paperTertiary)
+                } else if monthlyUsageError != nil {
+                    // ja: 取得できませんでした
+                    Text("Couldn't load")
+                        .font(.footnote)
+                        .foregroundStyle(Color.paperTertiary)
+                } else {
+                    ProgressView()
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings_monthly_usage")
+            if monthlyUsage?.limitReached == true {
+                // ja: 今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません
+                Text("You've reached this month's limit, so new alarms from your services won't be registered until next month.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.destructive)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("settings_monthly_usage_limit_reached")
+            }
             if !isPro {
                 Button {
                     paywallTrigger = .settings
@@ -342,8 +410,8 @@ struct SettingsView: View {
                 .frame(height: 44)
                 .disabled(session.uid == nil || session.appleSignInInProgress || session.accountDeletionInProgress)
                 .accessibilityIdentifier("settings_sign_in_with_apple")
-                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします
-                Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone")
+                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは最後にサインインした iPhone でアラームが鳴ります
+                Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring on the iPhone that signed in most recently.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
             }
@@ -513,6 +581,19 @@ struct SettingsView: View {
         now = .now
     }
 
+    /// 今月の利用数を取り直す。サインイン前は取得しない (取得できない状態をエラーと見せないため)
+    private func loadMonthlyUsage() async {
+        guard session.uid != nil else { return }
+        do {
+            monthlyUsage = try await session.client.monthlyUsage()
+            monthlyUsageError = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            monthlyUsage = nil
+            monthlyUsageError = error.localizedDescription
+        }
+    }
+
     private func deleteAccount() async {
         deletionState = .deleting
         do {
@@ -530,5 +611,49 @@ struct SettingsView: View {
 #Preview {
     NavigationStack {
         SettingsView()
+    }
+}
+
+extension View {
+    /// 既存の Apple アカウントへの切り替えの前の確認 (`AccountSession.accountSwitchConfirmation`) を alert で出す。
+    /// Sign in with Apple を始める画面 (設定とペイウォール) に付ける。ペイウォールはシートで出るため、
+    /// 下の画面の alert はシートの上に出せず、両方に付けて表示中の画面の方が出す
+    func accountSwitchConfirmationAlert(session: AccountSession) -> some View {
+        alert(
+            // ja: Apple アカウントに切り替えますか?
+            Text("Switch to your Apple account?"),
+            isPresented: Binding(
+                get: { session.accountSwitchConfirmation != nil },
+                set: { if !$0 { session.answerAccountSwitchConfirmation(proceeds: false) } }
+            ),
+            presenting: session.accountSwitchConfirmation
+        ) { _ in
+            Button(role: .destructive) {
+                session.answerAccountSwitchConfirmation(proceeds: true)
+            } label: {
+                // ja: 切り替える
+                Text("Switch")
+            }
+            .accessibilityIdentifier("account_switch_confirm")
+            Button(role: .cancel) {
+                session.answerAccountSwitchConfirmation(proceeds: false)
+            } label: {
+                // ja: キャンセル
+                Text("Cancel")
+            }
+            .accessibilityIdentifier("account_switch_cancel")
+        } message: { confirmation in
+            switch confirmation.tokensToBeDeleted {
+            case let tokens? where !tokens.isEmpty:
+                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@
+                Text("This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: \(tokens.map { "\($0.name) (\($0.prefix))" }.formatted(.list(type: .and)))")
+            case []?:
+                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。
+                Text("This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone.")
+            default:
+                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。
+                Text("This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone.")
+            }
+        }
     }
 }

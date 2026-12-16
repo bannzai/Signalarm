@@ -276,13 +276,10 @@ struct OnboardingView: View {
                     HStack {
                         IssuedSecretSavedNote(saved: tokenModel.issuedSecretSaved)
                         Spacer()
-                        Button {
-                            UIPasteboard.general.string = issued.secret
-                        } label: {
-                            // ja: コピー
-                            Label("Copy", systemImage: "doc.on.doc")
+                        // ja: コピー
+                        CopyButton(title: Text("Copy"), style: SoftAccentButtonStyle()) {
+                            issued.secret
                         }
-                        .buttonStyle(SoftAccentButtonStyle())
                         .accessibilityIdentifier("onboarding_token_copy")
                     }
                 }
@@ -491,7 +488,7 @@ struct OnboardingView: View {
             complete()
             return
         }
-        await tokenModel.issue()
+        await tokenModel.issue(name: "")
     }
 
     /// curl の例と同じリクエストをこの iPhone から送る。await の間に連打されると別 id のアラームが重複登録されるため、送信中はボタンを無効にして再入を防ぐ

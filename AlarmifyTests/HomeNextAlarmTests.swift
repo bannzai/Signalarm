@@ -1,3 +1,5 @@
+import AlarmKit
+import UserNotifications
 import XCTest
 
 @testable import Alarmify
@@ -45,3 +47,54 @@ final class HomeNextAlarmTests: XCTestCase {
         XCTAssertNil(tokens.prefix(tokenID: "tok-revoked"))
     }
 }
+
+/// ホームの先頭に出す、鳴らない理由 (homeAttentions) のテスト。権限ごとに「出る状態」と「似ているが出ない状態」の両側を置く
+final class HomeAttentionTests: XCTestCase {
+    /// 権限がそろい登録も済んでいれば何も出さない
+    func testNothingWhenEverythingIsReady() {
+        XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: .registered), [])
+    }
+
+    /// アラームの権限は、拒否と未確認のどちらでも出す
+    func testAlarmPermissionMissing() {
+        for state in [AlarmManager.AuthorizationState.denied, .notDetermined] {
+            XCTAssertEqual(
+                homeAttentions(alarmAuthorization: state, notificationAuthorization: .authorized, deviceRegistration: .registered),
+                [.alarmPermissionMissing]
+            )
+        }
+    }
+
+    /// 通知の権限は、拒否と未確認で出し、許可・仮の許可 (provisional)・取得前 (nil) では出さない
+    func testNotificationPermissionMissing() {
+        for status in [UNAuthorizationStatus.denied, .notDetermined] {
+            XCTAssertEqual(
+                homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: status, deviceRegistration: .registered),
+                [.notificationPermissionMissing]
+            )
+        }
+        for status in [UNAuthorizationStatus.provisional, .ephemeral, nil] {
+            XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: status, deviceRegistration: .registered), [])
+        }
+    }
+
+    /// 端末の登録は、失敗した時だけ出し、登録中・未登録 (サインイン待ち) では出さない
+    func testDeviceRegistrationFailed() {
+        XCTAssertEqual(
+            homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: .failed("offline")),
+            [.deviceRegistrationFailed("offline")]
+        )
+        for state in [DeviceRegistrationState.registering, .notRegistered] {
+            XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: state), [])
+        }
+    }
+
+    /// 複数当たる時は、アラーム・通知・端末の登録の順に並べる
+    func testAllAttentionsInOrder() {
+        XCTAssertEqual(
+            homeAttentions(alarmAuthorization: .denied, notificationAuthorization: .denied, deviceRegistration: .failed("offline")),
+            [.alarmPermissionMissing, .notificationPermissionMissing, .deviceRegistrationFailed("offline")]
+        )
+    }
+}
+

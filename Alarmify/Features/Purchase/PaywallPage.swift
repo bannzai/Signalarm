@@ -108,6 +108,7 @@ struct PaywallPage: View {
         }
         .screenBackground()
         .task { await loadOffering() }
+        .accountSwitchConfirmationAlert(session: session)
         .alert(purchaseError ?? "", isPresented: Binding(
             get: { purchaseError != nil },
             set: { if !$0 { purchaseError = nil } }
