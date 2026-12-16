@@ -45,3 +45,53 @@ final class HomeNextAlarmTests: XCTestCase {
         XCTAssertNil(tokens.prefix(tokenID: "tok-revoked"))
     }
 }
+
+/// ホームの直近の履歴 (HomeHistoryModel) の読み込み中の表示のテスト。
+/// 引き下げ更新・アラームの変化・報告の送信後の取得は重なり得るため、先に終わった取得が、まだ実行中の取得の読み込み中を消さないことを確かめる
+final class HomeHistoryModelTests: XCTestCase {
+    /// 2 件の取得が重なった時、先の取得が空の履歴で終わっても、後の取得が終わるまで読み込み中のまま
+    @MainActor
+    func testLoadingStaysTrueUntilTheLastOverlappingLoadFinishes() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+        XCTAssertFalse(model.loading)
+
+        let first = Task { await model.load() }
+        try await client.waitForPendingAlarmHistories(count: 1)
+        let second = Task { await model.load() }
+        try await client.waitForPendingAlarmHistories(count: 2)
+        XCTAssertTrue(model.loading)
+
+        client.respondAlarmHistory([])
+        await first.value
+        // 履歴が空のまま読み込み中を消すと、ホームは後の取得を待つ間に「履歴はまだありません」を出す
+        XCTAssertTrue(model.history.isEmpty)
+        XCTAssertTrue(model.loading)
+
+        client.respondAlarmHistory([])
+        await second.value
+        XCTAssertFalse(model.loading)
+    }
+
+    /// 取り消された取得が終わっても、後から始めた取得が終わるまで読み込み中のまま
+    /// (サインインの完了で `.task(id:)` が読み直す時、進行中の取得は取り消される)
+    @MainActor
+    func testCancelledLoadDoesNotEndLoadingOfTheNextLoad() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let cancelled = Task { await model.load() }
+        try await client.waitForPendingAlarmHistories(count: 1)
+        cancelled.cancel()
+        let next = Task { await model.load() }
+        try await client.waitForPendingAlarmHistories(count: 2)
+
+        client.respondAlarmHistory([])
+        await cancelled.value
+        XCTAssertTrue(model.loading)
+
+        client.respondAlarmHistory([])
+        await next.value
+        XCTAssertFalse(model.loading)
+    }
+}
