@@ -113,11 +113,13 @@ final class APITokenModel {
         }
     }
 
-    func issue() async {
+    /// トークンを発行する。`name` は一覧で見分けるための名前で、空白だけなら名前を送らずサーバーの既定値にする
+    func issue(name: String) async {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
         do {
-            let issuedToken = try await client.issueAPIToken()
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let issuedToken = try await client.issueAPIToken(name: trimmedName.isEmpty ? nil : trimmedName)
             issued = issuedToken
             secretStore.save(issuedToken.secret, issuedToken.token.id)
             tokensMutationCount += 1
@@ -132,11 +134,26 @@ final class APITokenModel {
         }
     }
 
-    func revoke(id: String) async {
+    /// そのトークンで登録して、まだ鳴っていないアラームの数。失効の確認に出す。取得に失敗したら `errorMessage` に残して nil を返す
+    /// (数が分からないまま「アラームはありません」と同じ確認を出さないため)
+    func pendingAlarmCount(tokenID: String) async -> Int? {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
         do {
-            try await client.revokeAPIToken(id: id)
+            defer { errorMessage = nil }
+            return try await client.pendingAlarmCount(tokenID: tokenID)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
+    func revoke(id: String, cancelsAlarms: Bool) async {
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
+        do {
+            try await client.revokeAPIToken(id: id, cancelsAlarms: cancelsAlarms)
             // 失効させたトークンの平文を表示にも端末にも残さない
             if issued?.token.id == id { issued = nil }
             secretStore.delete(id)

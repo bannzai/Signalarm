@@ -61,7 +61,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
             return (201, Data(body.utf8))
         }
 
-        let issued = try await makeClient().issueAPIToken()
+        let issued = try await makeClient().issueAPIToken(name: nil)
 
         XCTAssertEqual(issued.token.id, "tok_2")
         XCTAssertEqual(issued.token.name, "default")
@@ -202,7 +202,93 @@ final class AlarmifyAPIClientTests: XCTestCase {
             return (204, Data())
         }
 
-        try await makeClient().revokeAPIToken(id: "tok_3")
+        try await makeClient().revokeAPIToken(id: "tok_3", cancelsAlarms: false)
+    }
+
+    /// 「削除」を選んだ失効は cancel_alarms=true を付けて、そのトークンの鳴る前のアラームも取り消させる
+    func testRevokeWithAlarmsSendsCancelAlarmsTrue() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "DELETE")
+            let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
+            XCTAssertEqual(components?.path, "/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok_3")
+            XCTAssertEqual(components?.queryItems, [URLQueryItem(name: "cancel_alarms", value: "true")])
+            return (204, Data())
+        }
+
+        try await makeClient().revokeAPIToken(id: "tok_3", cancelsAlarms: true)
+    }
+
+    /// 失効の確認に出す件数は、トークンごとのパスから pending_alarm_count を読む
+    func testPendingAlarmCountReadsTheCount() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok_3/pending-alarm-count")
+            return (200, Data(#"{"pending_alarm_count":4}"#.utf8))
+        }
+
+        let pendingAlarmCount = try await makeClient().pendingAlarmCount(tokenID: "tok_3")
+        XCTAssertEqual(pendingAlarmCount, 4)
+    }
+
+    /// 名前を付けた発行は name を送る
+    func testIssueWithNameSendsTheName() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.bodyData(of: request)) as? [String: String], ["name": "GitHub Actions"])
+            return (201, Data(#"{"id":"tok_2","name":"GitHub Actions","prefix":"alm_1a2b","token":"alm_1a2b_secret","created_at":"2026-09-02T10:00:00Z"}"#.utf8))
+        }
+
+        let issuedName = try await makeClient().issueAPIToken(name: "GitHub Actions").token.name
+        XCTAssertEqual(issuedName, "GitHub Actions")
+    }
+
+    /// アプリからの取り消しは、小文字の id のパスへこの端末の device_id を送る
+    func testCancelAlarmSendsTheDeviceID() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/alarms/3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e/cancel")
+            XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.bodyData(of: request)) as? [String: String], ["device_id": "device-1"])
+            return (200, Data(#"{"id":"3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e","status":"canceled"}"#.utf8))
+        }
+
+        try await makeClient().cancelAlarm(id: UUID(uuidString: "3B0E0C6E-9F1B-4C0A-9E7D-1F2A3B4C5D6E")!)
+    }
+
+    /// サーバーが知らないアラームの取り消しは、alarm_not_found として見分けられる
+    func testCancelAlarmNotFoundIsDistinguishable() async {
+        StubURLProtocol.handler = { _ in
+            (404, Data(#"{"error":{"code":"alarm_not_found","message":"Alarm not found"}}"#.utf8))
+        }
+
+        do {
+            try await makeClient().cancelAlarm(id: UUID())
+            XCTFail("Expected an error")
+        } catch {
+            XCTAssertTrue((error as? AlarmifyAPIError)?.isAlarmNotFound == true)
+        }
+    }
+
+    /// 今月の利用数を読み、上限に達したかを判定できる
+    func testMonthlyUsageDecodesTheCounts() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/usage")
+            return (200, Data(#"{"plan":"free","month":"2026-09","scheduled_alarm_count":50,"alarms_per_month":50}"#.utf8))
+        }
+
+        let usage = try await makeClient().monthlyUsage()
+        XCTAssertEqual(usage, MonthlyUsage(plan: "free", month: "2026-09", scheduledAlarmCount: 50, alarmsPerMonth: 50))
+        XCTAssertTrue(usage.limitReached)
+        XCTAssertFalse(MonthlyUsage(plan: "free", month: "2026-09", scheduledAlarmCount: 49, alarmsPerMonth: 50).limitReached)
+    }
+
+    /// 続きのページは前のページの next_cursor を cursor に付けて取得する
+    func testAlarmHistorySendsTheCursor() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "cursor" }?.value, "cursor-1")
+            return (200, Data(#"{"alarms":[],"next_cursor":"cursor-2"}"#.utf8))
+        }
+
+        let nextCursor = try await makeClient().alarmHistory(limit: 50, cursor: "cursor-1").nextCursor
+        XCTAssertEqual(nextCursor, "cursor-2")
     }
 
     func testRevokeEscapesTheTokenIdExactlyOnce() async throws {
@@ -210,12 +296,12 @@ final class AlarmifyAPIClientTests: XCTestCase {
             // 空白と `/` を含む id でも、1 度だけエスケープされた 1 セグメントとして届く
             XCTAssertEqual(
                 request.url?.absoluteString,
-                "http://127.0.0.1:5410/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok%20a%2Fb"
+                "http://127.0.0.1:5410/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok%20a%2Fb?cancel_alarms=false"
             )
             return (204, Data())
         }
 
-        try await makeClient().revokeAPIToken(id: "tok a/b")
+        try await makeClient().revokeAPIToken(id: "tok a/b", cancelsAlarms: false)
     }
 
     func testServerErrorMessageIsSurfacedAsIs() async {
@@ -242,7 +328,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
         }
 
         do {
-            _ = try await makeClient().issueAPIToken()
+            _ = try await makeClient().issueAPIToken(name: nil)
             XCTFail("Expected an error")
         } catch {
             XCTAssertEqual(
@@ -331,7 +417,9 @@ final class AlarmifyAPIClientTests: XCTestCase {
             return (200, Data(body.utf8))
         }
 
-        let history = try await makeClient().alarmHistory(limit: 20)
+        let page = try await makeClient().alarmHistory(limit: 20, cursor: nil)
+        XCTAssertNil(page.nextCursor)
+        let history = page.alarms
 
         XCTAssertEqual(history.map(\.id), ["3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e", "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a", "c4d5e6f7-0a1b-4c2d-8e3f-405162738495"])
         XCTAssertEqual(history[0].status, .scheduled)

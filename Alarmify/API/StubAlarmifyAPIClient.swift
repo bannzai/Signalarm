@@ -24,7 +24,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         tokens
     }
 
-    func issueAPIToken() async throws -> IssuedAPIToken {
+    func issueAPIToken(name: String?) async throws -> IssuedAPIToken {
         guard tokens.count < Self.freePlanAPITokenLimit else {
             // 本物のバックエンド (appApi の POST /v1/api-tokens) と同じ応答
             throw AlarmifyAPIError.server(
@@ -35,12 +35,20 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         }
         issuedCount += 1
         let suffix = String(format: "%04x", issuedCount)
-        let token = APIToken(id: "stub-\(suffix)", name: "default", prefix: "alm_\(suffix)", createdAt: .now, lastUsedAt: nil, quietHours: nil)
+        // 名前を省いた発行にサーバーが付ける名前 (firebase/functions/src/schema/request.ts の issueAPITokenRequestSchema) に揃える
+        let token = APIToken(id: "stub-\(suffix)", name: name ?? "default", prefix: "alm_\(suffix)", createdAt: .now, lastUsedAt: nil, quietHours: nil)
         tokens.append(token)
         return IssuedAPIToken(token: token, secret: "alm_\(suffix)_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))")
     }
 
-    func revokeAPIToken(id: String) async throws {
+    /// 失効の確認の 3 択 (削除・残す・キャンセル) を確かめられるよう、どのトークンにも鳴る前のアラームが 2 件あることにする
+    /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)
+    func pendingAlarmCount(tokenID: String) async throws -> Int {
+        2
+    }
+
+    /// スタブはアラームを持たないため、`cancelsAlarms` に関わらずトークンを消すだけにする
+    func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
         tokens.removeAll { $0.id == id }
     }
 
@@ -67,7 +75,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
 
     /// ホームの履歴の表示を確認するための見本。外部サービスからの登録 1 件・鳴らさない時間帯で抑止した登録 1 件・取り消し 1 件を返す
     /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] {
+    func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage {
         let entries = [
             AlarmHistoryEntry(
                 id: "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e",
@@ -111,7 +119,18 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 deliveredToDevices: true
             ),
         ]
-        return Array(entries.prefix(limit))
+        // 続きのページは無い (見本は 3 件だけ)
+        return AlarmHistoryPage(alarms: cursor == nil ? Array(entries.prefix(limit)) : [], nextCursor: nil)
+    }
+
+    /// スタブはサーバーのアラームを持たないため、本物のサーバーがテストアラームに返すのと同じ 404 を投げる
+    func cancelAlarm(id: UUID) async throws {
+        throw AlarmifyAPIError.server(statusCode: 404, code: AlarmifyAPIError.alarmNotFoundCode, message: "Alarm not found")
+    }
+
+    /// 設定の「今月の登録数」を確かめるための見本 (無料プランの 50 件中 12 件)。スタブを選んだ時だけ使う fixture
+    func monthlyUsage() async throws -> MonthlyUsage {
+        MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: 12, alarmsPerMonth: 50)
     }
 
     func reportAlarmApply(_ report: AlarmApplyReport) async throws {

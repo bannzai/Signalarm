@@ -64,6 +64,20 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(AlarmTitleStore(userDefaults: userDefaults, lock: noLock).title(id: id), "second")
     }
 
+    /// タイトルの無い登録は、アラーム画面には製品名を出しつつ、アプリの画面用のタイトルを記録しない。
+    /// 次に鳴るアラーム・登録済みの一覧は記録が無いと、履歴 (サーバーの title が null) と同じ「タイトルなし」を出す
+    func testSchedulingWithoutTitleRecordsNoTitleAndClearsThePreviousOne() async throws {
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), title: "first"), dependencies: dependencies)
+
+        try await AlarmKitScheduler.apply(
+            AlarmRequest(payload: ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(1200))])!,
+            dependencies: dependencies
+        )
+
+        XCTAssertEqual(store.alarms[id]?.title, AlarmKitScheduler.untitledAlertTitle)
+        XCTAssertNil(AlarmTitleStore(userDefaults: userDefaults, lock: noLock).title(id: id))
+    }
+
     func testCancelRemovesTheAlarmAndItsTitle() async throws {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
 

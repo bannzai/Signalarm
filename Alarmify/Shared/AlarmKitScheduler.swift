@@ -93,7 +93,7 @@ enum AlarmKitScheduler {
             switch request.action {
             case .schedule:
                 guard let fireDate = request.fireDate else { return }
-                try await schedule(id: request.id, fireDate: fireDate, title: request.title ?? "Signalarm", dependencies: dependencies)
+                try await schedule(id: request.id, fireDate: fireDate, title: request.title, dependencies: dependencies)
             case .cancel:
                 try cancel(id: request.id, dependencies: dependencies)
             }
@@ -115,7 +115,13 @@ enum AlarmKitScheduler {
     /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
     /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
     /// 未来のアラームを勝手に消して枠を作ることはしない
-    static func schedule(id: UUID, fireDate: Date, title: String, dependencies: AlarmSchedulerDependencies = .live) async throws {
+    /// タイトルの無いアラームを鳴らす時の、AlarmKit のアラーム画面のタイトル。
+    /// システムの画面はタイトルを必須にしていて空にできないため、どのアプリのアラームか分かる製品名にする。
+    /// アプリの画面 (次に鳴るアラーム・登録済みの一覧・履歴) はこの値を使わず、どれも「タイトルなし」と出す
+    static let untitledAlertTitle = "Signalarm"
+
+    /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
+    static func schedule(id: UUID, fireDate: Date, title: String?, dependencies: AlarmSchedulerDependencies = .live) async throws {
         let titles = AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         // 一覧の取得に失敗しても登録は進める (整理は次の登録で再試行できる)
         if let alarms = try? dependencies.registeredAlarms() {
@@ -125,8 +131,13 @@ enum AlarmKitScheduler {
             }
         }
         try? dependencies.cancel(id)
-        try await dependencies.schedule(id, fireDate, title)
-        titles.save(title: title, id: id)
+        try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle)
+        // タイトル無しで登録し直した時に、前の登録のタイトルを残さない
+        if let title {
+            titles.save(title: title, id: id)
+        } else {
+            titles.remove(id: id)
+        }
     }
 
     static func cancel(id: UUID, dependencies: AlarmSchedulerDependencies = .live) throws {

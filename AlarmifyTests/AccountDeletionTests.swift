@@ -86,7 +86,7 @@ final class AccountDeletionTests: XCTestCase {
 
     func testStubDeleteAccountRemovesIssuedTokens() async throws {
         let client = StubAlarmifyAPIClient()
-        _ = try await client.issueAPIToken()
+        _ = try await client.issueAPIToken(name: nil)
 
         try await client.deleteAccount()
 

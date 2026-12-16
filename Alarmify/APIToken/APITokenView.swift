@@ -5,8 +5,13 @@ import SwiftUI
 struct APITokenView: View {
     @State private var session = AccountSession.shared
     @State private var model = APITokenModel()
-    /// 失効の確認ダイアログを出しているトークン。nil の間はダイアログを出さない
-    @State private var revokingToken: APIToken?
+    /// 失効の確認を出しているトークンと、そのトークンで登録してまだ鳴っていないアラームの数。nil の間は確認を出さない
+    @State private var revoking: (token: APIToken, pendingAlarmCount: Int)?
+    /// 発行するトークンに付ける名前の入力。空なら名前を送らない
+    @State private var newTokenName = ""
+
+    /// 名前の入力の上限。サーバーが受け付ける長さ (firebase/functions/src/schema/request.ts の発行の `name` の max) に合わせる
+    private static let tokenNameMaxLength = 64
 
     /// トークンカードのチップから開く連携レシピ (design_handoff/screens/api-tokens.md「Recipes」)
     private static let featuredRecipes: [IntegrationRecipe] = [.githubActions, .homeAssistant, .shortcuts]
@@ -38,8 +43,27 @@ struct APITokenView: View {
                 }
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
 
+                // ja: 名前 (任意。例: GitHub Actions)
+                TextField(text: $newTokenName) { Text("Name (optional, e.g. GitHub Actions)") }
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .rowPadding()
+                    .card()
+                    .onChange(of: newTokenName) { _, name in
+                        if name.count > Self.tokenNameMaxLength {
+                            newTokenName = String(name.prefix(Self.tokenNameMaxLength))
+                        }
+                    }
+                    .accessibilityIdentifier("api_token_name")
+                    .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                    .padding(.top, 20)
                 Button {
-                    Task { await model.issue() }
+                    Task {
+                        await model.issue(name: newTokenName)
+                        if model.errorMessage == nil {
+                            newTokenName = ""
+                        }
+                    }
                 } label: {
                     // ja: トークンを発行
                     Text("Issue a token")
@@ -48,7 +72,7 @@ struct APITokenView: View {
                 .disabled(model.loading)
                 .accessibilityIdentifier("api_token_issue")
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
-                .padding(.top, 20)
+                .padding(.top, 12)
                 if !ProEntitlement.isPro {
                     // ja: 無料プランはトークン 1 つと月 50 回のアラームまで
                     Text("The free plan includes one token and 50 alarms a month")
@@ -82,18 +106,19 @@ struct APITokenView: View {
         .sheet(item: $model.paywallTrigger) { trigger in
             PaywallPage(trigger: trigger)
         }
+        // 鳴る前のアラームが無いトークンの確認。今までと同じ 2 択
         .confirmationDialog(
             // ja: このトークンを失効させますか?
             Text("Revoke this token?"),
             isPresented: Binding(
-                get: { revokingToken != nil },
-                set: { if !$0 { revokingToken = nil } }
+                get: { revoking?.pendingAlarmCount == 0 },
+                set: { if !$0 { revoking = nil } }
             ),
             titleVisibility: .visible,
-            presenting: revokingToken
+            presenting: revoking?.token
         ) { token in
             Button(role: .destructive) {
-                Task { await model.revoke(id: token.id) }
+                Task { await model.revoke(id: token.id, cancelsAlarms: false) }
             } label: {
                 // ja: 失効する
                 Text("Revoke")
@@ -107,6 +132,40 @@ struct APITokenView: View {
         } message: { _ in
             // ja: このトークンを使っているサービスからの登録は届かなくなります。取り消せません。
             Text("Requests from services using this token will stop arriving. This cannot be undone.")
+        }
+        // 鳴る前のアラームがあるトークンの確認。アラームを削除して失効・残して失効・失効しない、の 3 択。
+        // confirmationDialog は iOS 26 でキャンセルのボタンを出さないため、3 つとも出る alert にする
+        .alert(
+            // ja: このトークンを失効させますか?
+            Text("Revoke this token?"),
+            isPresented: Binding(
+                get: { (revoking?.pendingAlarmCount ?? 0) > 0 },
+                set: { if !$0 { revoking = nil } }
+            ),
+            presenting: revoking
+        ) { revoking in
+            Button(role: .destructive) {
+                Task { await model.revoke(id: revoking.token.id, cancelsAlarms: true) }
+            } label: {
+                // ja: 削除
+                Text("Delete")
+            }
+            .accessibilityIdentifier("api_token_revoke_delete_alarms")
+            Button {
+                Task { await model.revoke(id: revoking.token.id, cancelsAlarms: false) }
+            } label: {
+                // ja: 残す
+                Text("Keep")
+            }
+            .accessibilityIdentifier("api_token_revoke_keep_alarms")
+            Button(role: .cancel) {
+            } label: {
+                // ja: キャンセル
+                Text("Cancel")
+            }
+        } message: { revoking in
+            // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。
+            Text("There are \(revoking.pendingAlarmCount) alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone.")
         }
     }
 
@@ -126,13 +185,10 @@ struct APITokenView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("api_token_secret")
             HStack(spacing: 10) {
-                Button {
-                    UIPasteboard.general.string = issued.secret
-                } label: {
-                    // ja: トークンをコピー
-                    Label("Copy token", systemImage: "doc.on.doc")
+                // ja: トークンをコピー
+                CopyButton(title: Text("Copy token"), style: PrimaryButtonStyle(height: DesignMetrics.smallButtonHeight)) {
+                    issued.secret
                 }
-                .buttonStyle(PrimaryButtonStyle(height: DesignMetrics.smallButtonHeight))
                 .accessibilityIdentifier("api_token_copy")
                 Button {
                     model.dismissIssued()
@@ -155,19 +211,41 @@ struct APITokenView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: token.prefix)
-                        .font(.body.monospaced())
+                    // 名前は利用者が付けた値のため翻訳しない
+                    Text(verbatim: token.name)
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(Color.paper)
+                        .accessibilityIdentifier("api_token_name_\(token.id)")
+                    Text(verbatim: token.prefix)
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(Color.paperSecondary)
                         // 識別子はカードではなく prefix に付ける (コンテナに付けると中のボタンの識別子を上書きしてしまう)
                         .accessibilityIdentifier("api_token_\(token.id)")
                     // ja: %@に発行
                     Text("Created \(token.createdAt, format: .dateTime.month(.abbreviated).day())")
                         .font(.footnote)
                         .foregroundStyle(Color.paperTertiary)
+                    Group {
+                        if let lastUsedAt = token.lastUsedAt {
+                            // ja: 最後に使われた日時: %@
+                            Text("Last used \(lastUsedAt, format: .dateTime.month(.abbreviated).day().hour().minute())")
+                        } else {
+                            // ja: まだ使われていません
+                            Text("Not used yet")
+                        }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Color.paperTertiary)
+                    .accessibilityIdentifier("api_token_last_used_\(token.id)")
                 }
                 Spacer()
                 Button {
-                    revokingToken = token
+                    Task {
+                        // 数を取れなかった時は確認を出さない (エラーは画面に出る)。0 件と区別できないまま 2 択の確認を出さないため
+                        if let pendingAlarmCount = await model.pendingAlarmCount(tokenID: token.id) {
+                            revoking = (token, pendingAlarmCount)
+                        }
+                    }
                 } label: {
                     // 灰色の文字だけだとトークンの状態の表示に見えるため、破壊的な操作の色と枠でボタンだと分かるようにする
                     // ja: 失効する
@@ -200,13 +278,10 @@ struct APITokenView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
             if let secret {
-                Button {
-                    UIPasteboard.general.string = secret
-                } label: {
-                    // ja: トークンをコピー
-                    Label("Copy token", systemImage: "doc.on.doc")
+                // ja: トークンをコピー
+                CopyButton(title: Text("Copy token"), style: SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight)) {
+                    secret
                 }
-                .buttonStyle(SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight))
                 .accessibilityIdentifier("api_token_copy_\(token.id)")
             }
             CurlExampleWithFireTime(

@@ -41,7 +41,7 @@ final class APITokenTests: XCTestCase {
         let store = inMemorySecretStore()
         let model = APITokenModel(session: session, secretStoreOverride: store)
 
-        await model.issue()
+        await model.issue(name: "")
         let issued = try XCTUnwrap(model.issued)
         model.dismissIssued()
 
@@ -50,7 +50,7 @@ final class APITokenTests: XCTestCase {
         // 別の画面のモデル (オンボーディングで発行して API トークンの画面で見る時) からも同じ置き場で取り出せる
         XCTAssertEqual(APITokenModel(session: session, secretStoreOverride: store).secret(token: token), issued.secret)
 
-        await model.revoke(id: token.id)
+        await model.revoke(id: token.id, cancelsAlarms: false)
 
         XCTAssertNil(store.read(token.id))
     }
@@ -60,7 +60,7 @@ final class APITokenTests: XCTestCase {
     func testIssuedSecretIsNotReturnedForAnotherToken() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
 
-        await model.issue()
+        await model.issue(name: "")
         let issuedToken = try XCTUnwrap(model.issued).token
 
         XCTAssertNil(model.secret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
@@ -73,8 +73,8 @@ final class APITokenTests: XCTestCase {
         let saving = APITokenModel(session: session, secretStoreOverride: inMemorySecretStore())
         let notSaving = APITokenModel(session: session)
 
-        await saving.issue()
-        await notSaving.issue()
+        await saving.issue(name: "")
+        await notSaving.issue(name: "")
 
         XCTAssertTrue(saving.issuedSecretSaved)
         XCTAssertFalse(notSaving.issuedSecretSaved)
@@ -150,7 +150,7 @@ final class APITokenTests: XCTestCase {
     func testStubSessionDoesNotKeepSecretAfterDismiss() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
 
-        await model.issue()
+        await model.issue(name: "")
         model.dismissIssued()
 
         XCTAssertNil(model.secret(token: try XCTUnwrap(model.tokens.first)))
@@ -162,14 +162,14 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
 
         XCTAssertEqual(model.tokens.count, 1)
         XCTAssertNil(model.errorMessage)
         let issued = try? XCTUnwrap(model.issued)
         XCTAssertEqual(issued.map { model.curlExample(issued: $0).contains($0.secret) }, true)
 
-        await model.revoke(id: issued?.token.id ?? "")
+        await model.revoke(id: issued?.token.id ?? "", cancelsAlarms: false)
 
         XCTAssertTrue(model.tokens.isEmpty)
         // 失効させたトークンの平文は表示に残さない
@@ -181,7 +181,7 @@ final class APITokenTests: XCTestCase {
     @MainActor
     func testUpdateQuietHoursReplacesTheTokenInTheList() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
-        await model.issue()
+        await model.issue(name: "")
         let tokenID = try XCTUnwrap(model.tokens.first?.id)
         let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
 
@@ -222,7 +222,7 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
         XCTAssertNotNil(model.issued)
         await model.load()
         XCTAssertNotNil(model.issued)
@@ -241,10 +241,10 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
         XCTAssertNil(model.paywallTrigger)
 
-        await model.issue()
+        await model.issue(name: "")
 
         XCTAssertEqual(model.paywallTrigger, .freeQuotaExceeded)
         XCTAssertEqual(model.tokens.count, StubAlarmifyAPIClient.freePlanAPITokenLimit)
@@ -252,8 +252,8 @@ final class APITokenTests: XCTestCase {
 
         // 失効させて空きができれば、また発行できる
         model.paywallTrigger = nil
-        await model.revoke(id: model.tokens.first?.id ?? "")
-        await model.issue()
+        await model.revoke(id: model.tokens.first?.id ?? "", cancelsAlarms: false)
+        await model.issue(name: "")
 
         XCTAssertNil(model.paywallTrigger)
         XCTAssertEqual(model.tokens.count, 1)
@@ -363,7 +363,7 @@ final class APITokenTests: XCTestCase {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
         let issuedToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
 
-        let issue = Task { await model.issue() }
+        let issue = Task { await model.issue(name: "") }
         try await client.waitForPendingIssues(count: 1)
         let reload = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
@@ -410,7 +410,7 @@ final class APITokenTests: XCTestCase {
         let client = OrderedResponseAPIClient()
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
 
-        let revoke = Task { await model.revoke(id: "tok_1") }
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
         try await client.waitForPendingRevokes(count: 1)
         let reload = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
@@ -551,19 +551,25 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// このテストでは使わないため、呼ばれたら失敗させる
     func registerDevice(fcmRegistrationToken: String) async throws { throw UnexpectedCall() }
     /// 発行。`respondIssue` が返すまで待たせる
-    func issueAPIToken() async throws -> IssuedAPIToken {
+    func issueAPIToken(name: String?) async throws -> IssuedAPIToken {
         try await withCheckedThrowingContinuation { continuation in
             lock.withLock { pendingIssues.append(continuation) }
         }
     }
     /// 失効。`respondRevoke` が返すまで待たせる
-    func revokeAPIToken(id: String) async throws {
+    func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
         try await withCheckedThrowingContinuation { continuation in
             lock.withLock { pendingRevokes.append(continuation) }
         }
     }
     /// このテストでは使わないため、呼ばれたら失敗させる
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] { throw UnexpectedCall() }
+    func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func pendingAlarmCount(tokenID: String) async throws -> Int { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func cancelAlarm(id: UUID) async throws { throw UnexpectedCall() }
+    /// このテストでは使わないため、呼ばれたら失敗させる
+    func monthlyUsage() async throws -> MonthlyUsage { throw UnexpectedCall() }
     /// このテストでは使わないため、呼ばれたら失敗させる
     func reportAlarmApply(_ report: AlarmApplyReport) async throws { throw UnexpectedCall() }
     /// このテストでは使わないため、呼ばれたら失敗させる

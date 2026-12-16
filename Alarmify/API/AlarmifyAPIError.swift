@@ -15,6 +15,17 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
     /// プランの上限に達した応答のコード。無料プランのトークン数・月間のアラーム数の上限 (functions/src/lib/plan.ts) で返る
     static let planLimitExceededCode = "plan_limit_exceeded"
 
+    /// アラームがサーバーに無い応答のコード (アプリからの取り消し `POST /v1/alarms/{id}/cancel` と適用結果の報告が返す)
+    static let alarmNotFoundCode = "alarm_not_found"
+
+    /// アラームがサーバーに無い応答かどうか。テストアラームなどサーバーを通さずに登録したアラームを取り消した時に返る
+    var isAlarmNotFound: Bool {
+        if case .server(404, Self.alarmNotFoundCode?, _) = self {
+            return true
+        }
+        return false
+    }
+
     /// プランの上限に達した応答かどうか。ペイウォールへ誘導する判定に使う
     var isPlanLimitExceeded: Bool {
         if case .server(_, Self.planLimitExceededCode?, _) = self {
@@ -26,7 +37,7 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
     /// 適用結果の報告 (`POST /v1/alarms/{id}/device-reports`) をサーバーが受け付けない応答のコード。
     /// アラームがサーバーに無い (`alarm_not_found`)、この端末が登録されていない (`device_not_found`)、
     /// 再スケジュール後に届いた前の登録の報告 (`alarm_revision_mismatch`)、内容がスキーマに合わない (`invalid_argument`)
-    static let alarmApplyReportRejectedCodes: Set<String> = ["alarm_not_found", "device_not_found", "alarm_revision_mismatch", "invalid_argument"]
+    static let alarmApplyReportRejectedCodes: Set<String> = [alarmNotFoundCode, "device_not_found", "alarm_revision_mismatch", "invalid_argument"]
 
     /// 適用結果の報告を送り直しても受け付けられない応答かどうか。報告をキューから捨ててよい判定に使う (残すと後ろの報告まで止める)。
     /// 同じ 404 でも code が `not_found` の応答はエンドポイント自体が無い古いデプロイの appApi から来るため対象にせず、報告を残して後で送り直す
