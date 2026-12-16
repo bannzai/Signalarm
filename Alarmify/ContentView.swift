@@ -610,8 +610,9 @@ final class HomeHistoryModel {
     private(set) var history: [AlarmHistoryEntry] = []
     /// 履歴の取得に失敗したエラーの説明。成功したら nil
     private(set) var errorMessage: String?
-    /// 履歴を読み込み中かどうか。初回の空表示と「履歴なし」を区別する
-    private(set) var loading = false
+    /// 実行中の履歴の取得の数。
+    /// 取得ごとに数え、先に終わった取得が、まだ実行中の別の取得を終わったことにしないようにする
+    private var runningLoadCount = 0
 
     /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
     /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
@@ -619,6 +620,11 @@ final class HomeHistoryModel {
     init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil) {
         self.session = session ?? .shared
         self.clientOverride = clientOverride
+    }
+
+    /// 履歴を読み込み中かどうか。初回の空表示と「履歴なし」を区別する
+    var loading: Bool {
+        runningLoadCount > 0
     }
 
     /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
@@ -634,8 +640,8 @@ final class HomeHistoryModel {
         // 撮影結果がネットワークと keychain の状態に依存する (AlarmifyApp の方針) ため、履歴は読まず空のまま撮る
         if isSnapshotUITest { return }
         #endif
-        loading = true
-        defer { loading = false }
+        runningLoadCount += 1
+        defer { runningLoadCount -= 1 }
         do {
             let loaded = try await client.alarmHistory(limit: Self.historyLimit)
             guard !Task.isCancelled else { return }
