@@ -239,7 +239,7 @@ struct PaywallPage: View {
             return Text("You've reached the limit of the free plan. \(common)")
         case .alarmHistory:
             // 件数はサーバーの planLimits.free.alarmHistory (functions/src/lib/plan.ts) と揃える。
-            // ホームは Pro でも直近 20 件 (ContentView.historyLimit) までの表示のため、全期間・30 日分とは言わない
+            // Pro の履歴もサーバーが保持期間 (30 日) を過ぎると消すため、Pro の側を全期間とは言わない
             // ja: 無料プランで見られる履歴は直近 3 件です。%@
             return Text("The free plan shows the 3 most recent alarms. \(common)")
         }

@@ -35,7 +35,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         }
         issuedCount += 1
         let suffix = String(format: "%04x", issuedCount)
-        // 名前を省いた発行にサーバーが付ける名前 (firebase/functions/src/schema/request.ts の issueAPITokenRequestSchema) に揃える
+        // 名前を省いた発行にサーバーが付ける名前 (firebase/functions/src/schema/request.ts の createApiTokenRequestSchema) に揃える
         let token = APIToken(id: "stub-\(suffix)", name: name ?? "default", prefix: "alm_\(suffix)", createdAt: .now, lastUsedAt: nil, quietHours: nil)
         tokens.append(token)
         return IssuedAPIToken(token: token, secret: "alm_\(suffix)_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))")

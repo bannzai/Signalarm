@@ -111,15 +111,15 @@ enum AlarmKitScheduler {
         }
     }
 
-    /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
-    /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
-    /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
-    /// 未来のアラームを勝手に消して枠を作ることはしない
     /// タイトルの無いアラームを鳴らす時の、AlarmKit のアラーム画面のタイトル。
     /// システムの画面はタイトルを必須にしていて空にできないため、どのアプリのアラームか分かる製品名にする。
     /// アプリの画面 (次に鳴るアラーム・登録済みの一覧・履歴) はこの値を使わず、どれも「タイトルなし」と出す
     static let untitledAlertTitle = "Signalarm"
 
+    /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
+    /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
+    /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
+    /// 未来のアラームを勝手に消して枠を作ることはしない
     /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
     static func schedule(id: UUID, fireDate: Date, title: String?, dependencies: AlarmSchedulerDependencies = .live) async throws {
         let titles = AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)

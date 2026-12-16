@@ -134,7 +134,7 @@ struct APITokenView: View {
             Text("Requests from services using this token will stop arriving. This cannot be undone.")
         }
         // 鳴る前のアラームがあるトークンの確認。アラームを削除して失効・残して失効・失効しない、の 3 択。
-        // confirmationDialog は iOS 26 でキャンセルのボタンを出さないため、3 つとも出る alert にする
+        // 「失効しない」を、ほかの 2 つと並ぶボタンとして見せたいため alert にする
         .alert(
             // ja: このトークンを失効させますか?
             Text("Revoke this token?"),

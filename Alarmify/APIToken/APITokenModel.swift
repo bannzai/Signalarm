@@ -148,7 +148,9 @@ final class APITokenModel {
         }
     }
 
-    /// トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
+    /// トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す。
+    /// サーバーは 1 回の要求で取り消す件数に上限を設けているため、残りが 0 になるか減らなくなるまで失効の要求を送り直す。
+    /// 減らなくなって残った時は、取り消しきれなかった数を `errorMessage` に出す
     func revoke(id: String, cancelsAlarms: Bool) async {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
@@ -158,8 +160,18 @@ final class APITokenModel {
             if issued?.token.id == id { issued = nil }
             secretStore.delete(id)
             tokensMutationCount += 1
+            var remainingAlarmCount = cancelsAlarms ? try await client.pendingAlarmCount(tokenID: id) : 0
+            while remainingAlarmCount > 0 {
+                try await client.revokeAPIToken(id: id, cancelsAlarms: true)
+                let nextRemainingAlarmCount = try await client.pendingAlarmCount(tokenID: id)
+                guard nextRemainingAlarmCount < remainingAlarmCount else { break }
+                remainingAlarmCount = nextRemainingAlarmCount
+            }
             try await reloadTokens()
-            errorMessage = nil
+            // ja: トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。
+            errorMessage = remainingAlarmCount > 0
+                ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount) alarms. Please try again.")
+                : nil
         } catch {
             errorMessage = error.localizedDescription
         }

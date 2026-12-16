@@ -172,7 +172,7 @@ struct ContentView: View {
                         .font(.title3.weight(.semibold))
                         .lineLimit(2)
                     // 送信元のトークン。サーバーの履歴に同じ id があるものだけ分かる (アプリ内のテストアラームには無い)。
-                    // サービス名は `APIToken.name` がアプリからの発行では常にサーバーの既定値のため出さない (design_handoff/README.md「前提と未確定事項」)
+                    // 名前 (`APIToken.name`) は長さが決まらず 1 行の札に収まらないため、ここでは出さず API トークンの画面で出す
                     if let prefix = history.first(where: { $0.id == nextAlarm.id.uuidString.lowercased() }).flatMap({ tokens.prefix(tokenID: $0.tokenID) }) {
                         Chip(text: Text(verbatim: prefix))
                     }
@@ -518,14 +518,7 @@ struct ContentView: View {
             return
         }
         refresh()
-        do {
-            try await session.client.cancelAlarm(id: alarm.id)
-        } catch let error as AlarmifyAPIError where error.isAlarmNotFound {
-            // テストアラームなど、サーバーを通さずに登録したアラーム。記録する取り消しが無い
-        } catch {
-            // ja: この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@
-            errorMessage = String(localized: "Canceled on this iPhone, but couldn't record it on the server: \(error.localizedDescription)")
-        }
+        errorMessage = await recordAppCancel(alarmID: alarm.id, client: session.client)
         await loadHistory()
     }
 
@@ -755,46 +748,35 @@ struct AlarmHistoryListView: View {
     let tokens: [APIToken]
     /// 履歴の取得に使う API クライアントとプランの持ち主
     @State private var session = AccountSession.shared
-    /// 読み込んだ履歴 (新しい順)
-    @State private var entries: [AlarmHistoryEntry] = []
-    /// 次に読むページ。nil で最後のページまで読み終えた
-    @State private var nextCursor: String?
-    /// 1 ページ目を読み終えたか。読み終える前に「履歴なし」を出さない
-    @State private var loadedFirstPage = false
-    /// ページを読み込み中か。同じページを二重に取得しない
-    @State private var loading = false
-    /// 直前の取得に失敗したエラーの説明。成功したら nil
-    @State private var errorMessage: String?
-
-    /// 1 ページで取得する件数。サーバーの既定の件数 (firebase/functions/src/schema/request.ts の `alarmHistoryLimitSchema` の default) に合わせる
-    private static let pageSize = 50
+    /// 読み込んだページの状態
+    @State private var pages = AlarmHistoryPagesModel()
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(entries) { entry in
+                ForEach(pages.entries) { entry in
                     AlarmHistoryRow(entry: entry, tokens: tokens)
                     HairlineDivider()
                 }
-                if loadedFirstPage, entries.isEmpty {
+                if pages.loadedFirstPage, pages.entries.isEmpty {
                     // ja: 履歴はまだありません
                     Text("No alarms yet")
                         .font(.body)
                         .foregroundStyle(Color.paperTertiary)
                         .rowPadding()
                 }
-                if let errorMessage {
+                if let errorMessage = pages.errorMessage {
                     Text(errorMessage)
                         .font(.footnote)
                         .foregroundStyle(Color.destructive)
                         .rowPadding()
                         .accessibilityIdentifier("history_all_error")
-                } else if !loadedFirstPage || nextCursor != nil {
+                } else if pages.hasMore {
                     // 下端が見えたら続きを読む
                     ProgressView()
                         .rowPadding()
                         .frame(maxWidth: .infinity)
-                        .onAppear { Task { await loadNextPage() } }
+                        .onAppear { Task { await pages.loadNextPage(client: session.client) } }
                 }
             }
             .card()
@@ -805,33 +787,79 @@ struct AlarmHistoryListView: View {
         // ja: すべての履歴
         .navigationTitle(Text("All alarms"))
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await reload() }
+        .refreshable { await pages.reload(client: session.client) }
         .accessibilityIdentifier("history_all")
     }
+}
 
-    /// 1 ページ目から読み直す
-    private func reload() async {
+/// すべての履歴の画面が読んだページの状態。1 ページ目から順に読み、読んだ分を新しい順に並べて持つ。
+/// 読み直し (引っ張って更新) の前に送った取得の応答は、読み直した後の一覧に足さずに捨てる
+@MainActor
+@Observable
+final class AlarmHistoryPagesModel {
+    /// 読み込んだ履歴 (新しい順)
+    private(set) var entries: [AlarmHistoryEntry] = []
+    /// 次に読むページ。nil で最後のページまで読み終えた
+    private(set) var nextCursor: String?
+    /// 1 ページ目を読み終えたか。読み終える前に「履歴なし」を出さない
+    private(set) var loadedFirstPage = false
+    /// ページを読み込み中か。同じページを二重に取得しない
+    private(set) var loading = false
+    /// 直前の取得に失敗したエラーの説明。成功したら nil
+    private(set) var errorMessage: String?
+    /// 読み直した回数。取得の応答が届いた時にこの値が送った時と違えば、読み直す前の取得なので捨てる
+    private var generation = 0
+
+    /// 1 ページで取得する件数。サーバーの既定の件数 (firebase/functions/src/schema/request.ts の `alarmHistoryLimitSchema` の default) に合わせる
+    static let pageSize = 50
+
+    /// まだ読んでいないページがあるか
+    var hasMore: Bool {
+        !loadedFirstPage || nextCursor != nil
+    }
+
+    /// 読んだページを捨てて、1 ページ目から読み直す。読み込み中の取得の応答は捨てる
+    func reload(client: AlarmifyAPIClient) async {
+        generation += 1
         entries = []
         nextCursor = nil
         loadedFirstPage = false
+        loading = false
         errorMessage = nil
-        await loadNextPage()
+        await loadNextPage(client: client)
     }
 
     /// 続きのページを読み、`entries` の後ろに足す。読み終えている・読み込み中なら何もしない
-    private func loadNextPage() async {
-        guard !loading, !loadedFirstPage || nextCursor != nil else { return }
+    func loadNextPage(client: AlarmifyAPIClient) async {
+        guard !loading, hasMore else { return }
+        let requestGeneration = generation
         loading = true
-        defer { loading = false }
         do {
-            let page = try await session.client.alarmHistory(limit: Self.pageSize, cursor: loadedFirstPage ? nextCursor : nil)
+            let page = try await client.alarmHistory(limit: Self.pageSize, cursor: loadedFirstPage ? nextCursor : nil)
+            guard requestGeneration == generation else { return }
             entries += page.alarms
             nextCursor = page.nextCursor
             loadedFirstPage = true
             errorMessage = nil
         } catch {
+            guard requestGeneration == generation else { return }
             errorMessage = error.localizedDescription
         }
+        loading = false
+    }
+}
+
+/// アプリで取り消したアラームを、サーバーの取り消しとして記録する (サーバーはほかの配送先の端末へ取り消しを届ける)。
+/// - Returns: 画面に出すエラーの文。記録できた時と、サーバーが知らないアラーム (テストアラームなど、サーバーを通さずに登録したアラーム) では nil
+func recordAppCancel(alarmID: UUID, client: AlarmifyAPIClient) async -> String? {
+    do {
+        try await client.cancelAlarm(id: alarmID)
+        return nil
+    } catch let error as AlarmifyAPIError where error.isAlarmNotFound {
+        return nil
+    } catch {
+        // ja: この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@
+        return String(localized: "Canceled on this iPhone, but couldn't record it on the server: \(error.localizedDescription)")
     }
 }
 

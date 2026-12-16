@@ -243,8 +243,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.paper)
                 Spacer()
                 if let monthlyUsage {
-                    // ja: %1$lld / %2$lld 件
-                    Text("\(monthlyUsage.scheduledAlarmCount) / \(monthlyUsage.alarmsPerMonth)")
+                    Text(monthlyUsageText(usage: monthlyUsage))
                         .font(.body.monospacedDigit())
                         .foregroundStyle(monthlyUsage.limitReached ? Color.destructive : Color.paperTertiary)
                 } else if monthlyUsageError != nil {
@@ -583,6 +582,9 @@ struct SettingsView: View {
 
     /// 今月の利用数を取り直す。サインイン前は取得しない (取得できない状態をエラーと見せないため)
     private func loadMonthlyUsage() async {
+        // 前のアカウントの利用数を、別のアカウントの値として出さない
+        monthlyUsage = nil
+        monthlyUsageError = nil
         guard session.uid != nil else { return }
         do {
             monthlyUsage = try await session.client.monthlyUsage()
@@ -656,4 +658,10 @@ extension View {
             }
         }
     }
+}
+
+/// 設定の画面に出す、今月の登録数と月の上限の文 (例: 12 / 50)
+func monthlyUsageText(usage: MonthlyUsage) -> String {
+    // ja: %1$lld / %2$lld 件
+    String(localized: "\(usage.scheduledAlarmCount) / \(usage.alarmsPerMonth)")
 }

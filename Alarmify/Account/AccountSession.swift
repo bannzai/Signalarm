@@ -264,7 +264,7 @@ final class AccountSession {
     }
 
     /// 切り替えの確認を出し、利用者の答え (切り替えるなら true) を待つ。前の確認が残っていればキャンセルとして終わらせてから出す
-    private func confirmAccountSwitch(tokens: [APIToken]?) async -> Bool {
+    func confirmAccountSwitch(tokens: [APIToken]?) async -> Bool {
         answerAccountSwitchConfirmation(proceeds: false)
         return await withCheckedContinuation { continuation in
             accountSwitchContinuation = continuation

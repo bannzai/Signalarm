@@ -26684,6 +26684,16 @@
         }
       }
     },
+    "Revoked the token, but couldn't cancel %lld alarms. Please try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
     "Alarms aren't allowed, so alarms from your services won't ring" : {
       "localizations" : {
         "ja" : {
