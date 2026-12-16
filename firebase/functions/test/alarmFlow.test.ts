@@ -895,7 +895,7 @@ describe("プラン別の配送先端末", () => {
     return context.sentBatches[batchIndex].map((message) => (message as TokenMessage).token);
   }
 
-  it("無料プランは 2 台登録していても最初に登録した 1 台だけへ配送する", async () => {
+  it("無料プランは 2 台登録していても最後に登録した 1 台だけへ配送する (機種変更した新しい iPhone が鳴る)", async () => {
     await registerTwoDevices();
     const issued = await issueApiToken();
 
@@ -905,7 +905,7 @@ describe("プラン別の配送先端末", () => {
       .send({ fire_at: toIso8601Seconds(FIRE_AT), title: "Deploy finished" })
       .expect(201);
     expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(0)).toEqual(["fcm-token-first"]);
+    expect(sentTokens(0)).toEqual(["fcm-token-second"]);
 
     // 2 台目以降の端末登録自体は受け付けたまま (登録は拒否せず配送先だけを絞る)
     const devices = await request(appApi)
@@ -933,7 +933,7 @@ describe("プラン別の配送先端末", () => {
     expect(sentTokens(0)).toEqual(["fcm-token-first", "fcm-token-second"]);
   });
 
-  it("pro の失効日時を過ぎていれば、plan が pro のままでも最初の 1 台だけへ配送する", async () => {
+  it("pro の失効日時を過ぎていれば、plan が pro のままでも最後に登録した 1 台だけへ配送する", async () => {
     await registerTwoDevices();
     const issued = await issueApiToken();
     await userRef(context.deps.firestore, context.uid).update({
@@ -947,7 +947,7 @@ describe("プラン別の配送先端末", () => {
       .send({ fire_at: toIso8601Seconds(FIRE_AT) })
       .expect(201);
     expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(0)).toEqual(["fcm-token-first"]);
+    expect(sentTokens(0)).toEqual(["fcm-token-second"]);
   });
 
   it("2 台のうち 1 台だけ失敗した配送を、全台成功として報告しない", async () => {
@@ -988,7 +988,7 @@ describe("プラン別の配送先端末", () => {
       .set("authorization", `Bearer ${issued.token}`)
       .expect(200);
     expect(canceled.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
-    expect(sentTokens(1)).toEqual(["fcm-token-first"]);
+    expect(sentTokens(1)).toEqual(["fcm-token-second"]);
   });
 });
 
@@ -1654,7 +1654,7 @@ describe("匿名アカウントの統合", () => {
       .doc("device-anonymous")
       .get();
     expect(moved.get("fcmToken")).toBe("fcm-token-anonymous");
-    // 無料プランの配送先 (最初に登録した 1 台) を Apple 側の端末から奪わないよう、移した時刻で登録したことにする
+    // 移した端末は移した時刻で登録したことにする (無料プランでは最後に登録した 1 台が配送先になる)
     expect((moved.get("createdAt") as Timestamp).toMillis()).toBe(mergedAt.getTime());
     const tokens = await userRef(context.deps.firestore, context.uid).collection(collections.apiTokens).get();
     expect(tokens.docs.map((doc) => doc.id)).toEqual([issued.id]);
@@ -2189,5 +2189,291 @@ describe("鳴らさない時間帯", () => {
       history.body.alarms.find((alarm: { id: string }) => alarm.id === id).delivered_to_devices;
     expect(deliveredOf(quiet.body.id)).toBe(false);
     expect(deliveredOf(loud.body.id)).toBe(true);
+  });
+});
+
+describe("トークンの失効とアラームの取り消し", () => {
+  const LATER_FIRE_AT = new Date("2026-09-04T07:00:00Z");
+
+  /** 外部サービス向け API でアラームを登録し、そのアラームの id を返す (201 でなければテストを落とす) */
+  async function postAlarm(token: string, fireAt: Date): Promise<string> {
+    return (
+      await request(externalApi)
+        .post("/v1/alarms")
+        .set("authorization", `Bearer ${token}`)
+        .send({ fire_at: toIso8601Seconds(fireAt), title: "Deploy finished" })
+        .expect(201)
+    ).body.id;
+  }
+
+  /** トークンの鳴る前のアラームの数を返すアプリ向け API を呼ぶ。応答を確かめられるよう supertest の Test を返す */
+  function pendingCount(tokenID: string) {
+    return request(appApi)
+      .get(`/v1/api-tokens/${tokenID}/pending-alarm-count`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN);
+  }
+
+  /** トークンを失効させる。cancelAlarms が null なら cancel_alarms を付けない。supertest の Test を返す */
+  function revoke(tokenID: string, cancelAlarms: boolean | null) {
+    return request(appApi)
+      .delete(`/v1/api-tokens/${tokenID}${cancelAlarms === null ? "" : `?cancel_alarms=${cancelAlarms}`}`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN);
+  }
+
+  /** テストのユーザーのアラーム alarmID の保存済みの status */
+  async function alarmStatus(alarmID: string): Promise<string> {
+    return (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get(
+      "status",
+    );
+  }
+
+  /** pro にして 2 つのトークンを発行する (無料プランはトークンが 1 つまでのため) */
+  async function issueTwoTokens() {
+    const first = await issueApiToken("first");
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+    return { first, second: await issueApiToken("second") };
+  }
+
+  it("鳴る前の取り消し前のアラームだけを数え、取り消し済み・時刻を過ぎたもの・別のトークンのものは数えない", async () => {
+    await registerDevice();
+    const { first, second } = await issueTwoTokens();
+    await postAlarm(first.token, FIRE_AT);
+    const canceledID = await postAlarm(first.token, LATER_FIRE_AT);
+    await request(externalApi)
+      .delete(`/v1/alarms/${canceledID}`)
+      .set("authorization", `Bearer ${first.token}`)
+      .expect(200);
+    await postAlarm(first.token, new Date(TEST_NOW.getTime() + 2 * 60 * 1000));
+    await postAlarm(second.token, FIRE_AT);
+    // 2 分後のアラームは時刻を過ぎたものとして数えない
+    context.setNow(new Date(TEST_NOW.getTime() + 3 * 60 * 1000));
+
+    expect((await pendingCount(first.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+  });
+
+  it("別のユーザーのトークンや存在しないトークンの件数は 404", async () => {
+    expect((await pendingCount("missing-token").expect(404)).body.error.code).toBe("not_found");
+  });
+
+  it("cancel_alarms=true で失効すると、そのトークンの鳴る前のアラームを取り消して push を送り、別のトークンのアラームは残す", async () => {
+    await registerDevice();
+    const { first, second } = await issueTwoTokens();
+    const firstAlarm = await postAlarm(first.token, FIRE_AT);
+    const secondAlarm = await postAlarm(first.token, LATER_FIRE_AT);
+    const otherAlarm = await postAlarm(second.token, FIRE_AT);
+    const sentBeforeRevoke = context.sentBatches.length;
+
+    await revoke(first.id, true).expect(204);
+
+    expect(await alarmStatus(firstAlarm)).toBe("canceled");
+    expect(await alarmStatus(secondAlarm)).toBe("canceled");
+    expect(await alarmStatus(otherAlarm)).toBe("scheduled");
+    const cancelPushes = context.sentBatches
+      .slice(sentBeforeRevoke)
+      .map((messages) => messages[0].apns?.payload?.alarm as { id: string; action: string });
+    expect(cancelPushes.map((alarm) => alarm.action)).toEqual(["cancel", "cancel"]);
+    expect(cancelPushes.map((alarm) => alarm.id).sort()).toEqual([firstAlarm, secondAlarm].sort());
+    // 失効したトークンでは登録できない
+    await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${first.token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+      .expect(401);
+  });
+
+  it("cancel_alarms を付けない失効はアラームを残す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    const sentBeforeRevoke = context.sentBatches.length;
+
+    await revoke(issued.id, null).expect(204);
+    await revoke(issued.id, false).expect(204);
+
+    expect(await alarmStatus(alarmID)).toBe("scheduled");
+    expect(context.sentBatches.length).toBe(sentBeforeRevoke);
+  });
+
+  it("失効済みのトークンに残ったアラームも、再送の cancel_alarms=true で取り消す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await revoke(issued.id, false).expect(204);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+
+    await revoke(issued.id, true).expect(204);
+    await revoke(issued.id, true).expect(204);
+
+    expect(await alarmStatus(alarmID)).toBe("canceled");
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("cancel_alarms が true / false 以外なら 400", async () => {
+    const issued = await issueApiToken();
+    await request(appApi)
+      .delete(`/v1/api-tokens/${issued.id}?cancel_alarms=yes`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .expect(400);
+  });
+});
+
+describe("アプリからのアラームの取り消し", () => {
+  /** device-1・device-2 の順に 2 台を登録し、全台へ配送する pro にする */
+  async function registerTwoDevicesAsPro(): Promise<void> {
+    await registerDevice("device-1", "fcm-token-1");
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-2", "fcm-token-2");
+    context.setNow(TEST_NOW);
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+  }
+
+  /** アプリ向け API の取り消しを呼ぶ。応答を確かめられるよう supertest の Test を返す */
+  function cancelFromApp(alarmID: string, body: Record<string, unknown>) {
+    return request(appApi)
+      .post(`/v1/alarms/${alarmID}/cancel`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send(body);
+  }
+
+  it("取り消しを記録して取り消した端末以外へ push を送り、履歴では取り消し済みで、取り消した端末は反映済みになる", async () => {
+    await registerTwoDevicesAsPro();
+    const issued = await issueApiToken();
+    const created = await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT), title: "Deploy finished" })
+      .expect(201);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await cancelFromApp(created.body.id, { device_id: "device-1" }).expect(200);
+      expect(response.body.status).toBe("canceled");
+      expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
+    }
+    for (const messages of context.sentBatches.slice(1)) {
+      expect(messages.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-2"]);
+      expect(messages[0].apns?.payload?.alarm).toEqual({
+        id: created.body.id,
+        action: "cancel",
+        title: "Deploy finished",
+      });
+    }
+
+    const history = await request(appApi)
+      .get("/v1/alarms")
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .expect(200);
+    expect(history.body.alarms[0].status).toBe("canceled");
+    expect(history.body.alarms[0].device_reports["device-1"]).toMatchObject({ action: "cancel", result: "applied" });
+    expect(history.body.alarms[0].device_reports["device-2"]).toBeUndefined();
+  });
+
+  it("サーバーが知らないアラームは 404 で、未登録の device_id の報告は書かない", async () => {
+    expect(
+      (await cancelFromApp("3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e", { device_id: "device-1" }).expect(404)).body.error
+        .code,
+    ).toBe("alarm_not_found");
+
+    await registerDevice();
+    const issued = await issueApiToken();
+    const created = await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+      .expect(201);
+    await cancelFromApp(created.body.id, { device_id: "unknown-device" }).expect(200);
+    const stored = await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(created.body.id).get();
+    expect(stored.get("status")).toBe("canceled");
+    expect(stored.get("deviceReports") ?? {}).toEqual({});
+  });
+});
+
+describe("月の上限の通知と今月の利用数", () => {
+  /** 外部サービス向け API で FIRE_AT のアラームを登録する。応答を確かめられるよう supertest の Test を返す */
+  function postAlarm(token: string) {
+    return request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT) });
+  }
+
+  /** 今月の利用数を返すアプリ向け API を呼ぶ。supertest の Test を返す */
+  function usage() {
+    return request(appApi)
+      .get("/v1/usage")
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN);
+  }
+
+  it("上限で断った登録は配送先へ通知を 1 回送り、同じ月の 2 回目以降は送らず、翌月は再び送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
+    });
+
+    expect((await postAlarm(issued.token).expect(403)).body.error.code).toBe("plan_limit_exceeded");
+    expect(context.sentBatches).toHaveLength(1);
+    const notice = context.sentBatches[0][0];
+    expect((notice as TokenMessage).token).toBe("fcm-token-1");
+    expect(notice.apns?.payload?.aps.alert).toEqual({
+      title: "Signalarm",
+      locKey: "An alarm wasn't registered because this month's alarm limit was reached",
+    });
+    // alarm キーを持たない (Extension が AlarmKit に触れずに表示する)
+    expect(notice.apns?.payload?.alarm).toBeUndefined();
+
+    await postAlarm(issued.token).expect(403);
+    expect(context.sentBatches).toHaveLength(1);
+
+    // 翌月の上限超え (翌月にも 50 件使った状態) では、改めて 1 回知らせる
+    context.setNow(new Date("2026-10-02T00:00:00Z"));
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-10", scheduledAlarmCount: 50 },
+    });
+    await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ fire_at: toIso8601Seconds(new Date("2026-10-03T07:00:00Z")) })
+      .expect(403);
+    expect(context.sentBatches).toHaveLength(2);
+  });
+
+  it("通知の送信が失敗しても 403 を返し、同じ月に送り直さない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
+    });
+    context.throwNextPush();
+
+    await postAlarm(issued.token).expect(403);
+    await postAlarm(issued.token).expect(403);
+    expect(context.sentBatches).toHaveLength(1);
+  });
+
+  it("今月の登録数とプランの上限を返し、別の月の記録は 0 と数える", async () => {
+    await registerDevice();
+    await postAlarm((await issueApiToken()).token).expect(201);
+
+    expect((await usage().expect(200)).body).toEqual({
+      plan: "free",
+      month: "2026-09",
+      scheduled_alarm_count: 1,
+      alarms_per_month: 50,
+    });
+
+    context.setNow(new Date("2026-10-01T00:00:00Z"));
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+    expect((await usage().expect(200)).body).toEqual({
+      plan: "pro",
+      month: "2026-10",
+      scheduled_alarm_count: 0,
+      alarms_per_month: 1000,
+    });
   });
 });

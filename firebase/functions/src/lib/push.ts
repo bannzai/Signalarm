@@ -50,6 +50,7 @@ export interface PushResult {
 export const alarmPushBodyLocKeys = {
   scheduled: "Alarm registered",
   canceled: "Alarm canceled",
+  monthlyLimitReached: "An alarm wasn't registered because this month's alarm limit was reached",
 } as const satisfies Record<string, string>;
 
 export type PushSender = (messages: Message[]) => Promise<PushResult>;
@@ -98,6 +99,26 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
             }
           : { contentAvailable: true },
         alarm,
+      },
+    },
+  };
+}
+
+/**
+ * 月の上限で登録を断ったことを知らせる通知。alarm キーを持たないため、Notification Service Extension は
+ * AlarmKit に触れずに通知をそのまま表示する (AlarmifyNotificationService/NotificationService.swift)。
+ * 配送経路 (PushDeliveryMode) に関わらず、利用者に見せる通知として alert で送る
+ */
+export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
+  return {
+    token: fcmToken,
+    apns: {
+      headers: { "apns-push-type": "alert", "apns-priority": "10" },
+      payload: {
+        aps: {
+          alert: { title: "Signalarm", locKey: alarmPushBodyLocKeys.monthlyLimitReached },
+          sound: "default",
+        },
       },
     },
   };

@@ -8,7 +8,7 @@ export interface PlanLimits {
   alarmsPerMonth: number;
   /** GET /v1/alarms で返す履歴の件数の上限 */
   alarmHistory: number;
-  /** 1 回のアラームを配送する端末の数。登録済みの端末を登録順に数えて、この数までへ送る */
+  /** 1 回のアラームを配送する端末の数。登録済みの端末を新しく登録した順に数えて、この数までへ送る (deliveryTargets) */
   deliveryDevices: number;
 }
 

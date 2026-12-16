@@ -4,13 +4,19 @@ import { Timestamp } from "firebase-admin/firestore";
 import { hashApiToken, isApiTokenFormat, parseBearerToken } from "../lib/apiToken.js";
 import type { Deps } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
+import {
+  alarmResponse,
+  cancelAlarm,
+  currentAlarmState,
+  deliverCurrentState,
+  deliveryTargets,
+  recordDelivery,
+} from "../lib/alarmDelivery.js";
 import { effectivePlan, monthKey, planLimits } from "../lib/plan.js";
-import { alarmActionOf, buildAlarmMessage, type PushResult } from "../lib/push.js";
+import { buildMonthlyLimitNoticeMessage } from "../lib/push.js";
 import { isInQuietHours } from "../lib/quietHours.js";
 import { createRateLimiter, createRecentKeys, type RateLimit } from "../lib/rateLimit.js";
 import {
-  currentPlan,
-  expiresAfter,
   expiresAtOf,
   findUserByApiToken,
   listDevices,
@@ -24,8 +30,6 @@ import {
   createAlarmRequestSchema,
   userSchema,
   type Alarm,
-  type AlarmStatus,
-  type Plan,
 } from "../schema/index.js";
 
 /**
@@ -118,119 +122,6 @@ function authenticate(deps: Deps, options: Required<ExternalApiOptions>) {
   };
 }
 
-/**
- * そのプランで配送先にする端末。
- * listDevices は登録順 (createdAt の昇順) で返すため、無料プランでは最初に登録された 1 台だけが残る。
- * 配送先を選ぶ設定は設けず、登録の古い順で決める (Issue #90 の商品設計)
- */
-function deliveryTargets(devices: RegisteredDevice[], plan: Plan): RegisteredDevice[] {
-  return devices.slice(0, planLimits[plan].deliveryDevices);
-}
-
-/**
- * 登録済みの端末へ push を送る。
- * 配送の失敗で登録そのものを失敗させると、呼び出し側が id を受け取れないまま再試行して二重登録になるため、
- * 例外は結果として持ち帰る
- */
-async function deliver(
-  deps: Deps,
-  devices: RegisteredDevice[],
-  alarm: { id: string; action: "schedule" | "cancel"; fireAt: Date | null; title: string | null },
-): Promise<PushResult> {
-  const mode = deps.pushDeliveryMode();
-  const messages = devices.map((device) =>
-    buildAlarmMessage({
-      fcmToken: device.fcmToken,
-      id: alarm.id,
-      action: alarm.action,
-      fireAt: alarm.fireAt,
-      title: alarm.title,
-      mode,
-    }),
-  );
-  try {
-    return await deps.sendPush(messages);
-  } catch (error) {
-    console.error("push delivery failed", error);
-    return {
-      successCount: 0,
-      failureCount: devices.length,
-      errors: [error instanceof Error ? error.message : "unknown"],
-    };
-  }
-}
-
-/** 端末へ送る指示を決めるのに要る、アラームの状態 */
-interface AlarmState {
-  status: AlarmStatus;
-  fireAt: Date;
-  title: string | null;
-  /** 鳴らさない時間帯のため端末へ届けない登録か (alarms の suppressedByQuietHours) */
-  suppressedByQuietHours: boolean;
-  /** この id の登録を端末へ送ったことがあるか (alarms の deliveredToDevices)。抑止した登録に取り消しを送るかを決める */
-  deliveredToDevices: boolean;
-}
-
-/**
- * 配送直前の状態を読み直す。
- * 登録と配送の間に取り消しが確定していた場合に、取り消し済みのアラームへ schedule の push を送らないようにする
- */
-async function currentAlarmState(
-  deps: Deps,
-  uid: string,
-  alarmId: string,
-  fallback: AlarmState,
-): Promise<AlarmState> {
-  const snapshot = await userRef(deps.firestore, uid)
-    .collection(collections.alarms)
-    .doc(alarmId)
-    .get();
-  if (!snapshot.exists) {
-    return fallback;
-  }
-  return {
-    status: (snapshot.get("status") as AlarmStatus | undefined) ?? fallback.status,
-    fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
-    title: (snapshot.get("title") as string | null) ?? null,
-    suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
-    deliveredToDevices: snapshot.get("deliveredToDevices") === true,
-  };
-}
-
-/** 状態に対応する push の内容。取り消しの指示には発火時刻を載せない */
-function alarmPushOf(alarmID: string, state: AlarmState) {
-  const action = alarmActionOf(state.status, state.suppressedByQuietHours);
-  return {
-    id: alarmID,
-    action,
-    fireAt: action === "cancel" ? null : state.fireAt,
-    title: state.title,
-  };
-}
-
-/**
- * 最新の状態で push を送り、送っている間に状態が変わっていたら、変わった後の状態でもう一度送る。
- * 登録と取り消しが同時に走った時に、端末へ古い方の指示だけが残るのを防ぐ
- */
-async function deliverCurrentState(
-  deps: Deps,
-  uid: string,
-  alarmId: string,
-  devices: RegisteredDevice[],
-  state: AlarmState,
-): Promise<{ state: AlarmState; delivery: PushResult }> {
-  const delivery = await deliver(deps, devices, alarmPushOf(alarmId, state));
-  const latest = await currentAlarmState(deps, uid, alarmId, state);
-  if (
-    latest.status === state.status &&
-    latest.fireAt.getTime() === state.fireAt.getTime() &&
-    latest.title === state.title &&
-    latest.suppressedByQuietHours === state.suppressedByQuietHours
-  ) {
-    return { state, delivery };
-  }
-  return { state: latest, delivery: await deliver(deps, devices, alarmPushOf(alarmId, latest)) };
-}
 
 /**
  * fire_in (受信時刻からの秒数) を発火時刻にする。
@@ -242,34 +133,17 @@ function relativeFireAt(now: Date, fireInSeconds: number): Date {
   return new Date(Math.ceil((now.getTime() + delayMs) / 1000) * 1000);
 }
 
-function alarmResponse(id: string, state: AlarmState, delivery: PushResult): Record<string, unknown> {
-  return {
-    id,
-    status: state.status,
-    fire_at: state.fireAt.toISOString(),
-    title: state.title,
-    suppressed_by_quiet_hours: state.suppressedByQuietHours,
-    delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
-  };
-}
-
-async function recordDelivery(
-  deps: Deps,
-  uid: string,
-  alarmId: string,
-  delivery: PushResult,
-): Promise<void> {
-  await userRef(deps.firestore, uid)
-    .collection(collections.alarms)
-    .doc(alarmId)
-    .update({
-      delivery: {
-        sentAt: Timestamp.fromDate(deps.now()),
-        successCount: delivery.successCount,
-        failureCount: delivery.failureCount,
-        errors: delivery.errors,
-      },
-    });
+/**
+ * 月の上限で登録を断ったことを配送先の端末へ通知で知らせる。
+ * 外部サービスには 403 が返るだけで、iPhone の持ち主は鳴らない理由に気付けないため。
+ * 通知が届かなくても登録を断った結果は変わらないため、送信の失敗はログに残すだけにする
+ */
+async function notifyMonthlyLimit(deps: Deps, devices: RegisteredDevice[]): Promise<void> {
+  try {
+    await deps.sendPush(devices.map((device) => buildMonthlyLimitNoticeMessage(device.fcmToken)));
+  } catch (error) {
+    console.error("monthly limit notice delivery failed", error);
+  }
 }
 
 /** 外部サービス向け API。認証は Bearer の API トークンのみ (App Check の対象外。ADR 0001) */
@@ -328,7 +202,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録 (端末では鳴らさない) で、内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
-    const { created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
+    const { limitExceeded, created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const userSnapshot = await transaction.get(userDocRef);
       if (!userSnapshot.exists) {
         throw new ApiError(404, "not_found", "User not found");
@@ -354,7 +228,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         (((alarmSnapshot.get("title") as string | null) ?? null) === title) &&
         (alarmSnapshot.get("suppressedByQuietHours") === true) === suppressedByQuietHours;
       if (isSameRequest) {
-        return { created: false, plan, deliveredToDevices };
+        return { limitExceeded: null, created: false, plan, deliveredToDevices };
       }
 
       if (!suppressedByQuietHours) {
@@ -363,11 +237,13 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           user.monthlyUsage.month === currentMonth ? user.monthlyUsage.scheduledAlarmCount : 0;
         const limit = planLimits[plan].alarmsPerMonth;
         if (used >= limit) {
-          throw new ApiError(
-            403,
-            "plan_limit_exceeded",
-            `The ${plan} plan allows up to ${limit} alarms per month`,
-          );
+          // 断ったことを端末へ知らせるのは月ごとに最初の 1 回だけ。知らせた月を同じトランザクションで記録し、
+          // 403 はトランザクションを確定させた後に返す (ここで throw すると記録も巻き戻るため)
+          const notifiesDevices = user.monthlyLimitNotifiedMonth !== currentMonth;
+          if (notifiesDevices) {
+            transaction.update(userDocRef, { monthlyLimitNotifiedMonth: currentMonth });
+          }
+          return { limitExceeded: { limit, notifiesDevices }, created: false, plan, deliveredToDevices };
         }
         transaction.update(userDocRef, {
           monthlyUsage: { month: currentMonth, scheduledAlarmCount: used + 1 },
@@ -392,7 +268,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           suppressedByQuietHours,
           deliveredToDevices,
         });
-        return { created: false, plan, deliveredToDevices };
+        return { limitExceeded: null, created: false, plan, deliveredToDevices };
       }
       const alarm: Alarm = {
         title,
@@ -408,8 +284,18 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         deliveredToDevices,
       };
       transaction.set(alarmRef, alarm);
-      return { created: true, plan, deliveredToDevices };
+      return { limitExceeded: null, created: true, plan, deliveredToDevices };
     });
+    if (limitExceeded) {
+      if (limitExceeded.notifiesDevices) {
+        await notifyMonthlyLimit(deps, deliveryTargets(devices, plan));
+      }
+      throw new ApiError(
+        403,
+        "plan_limit_exceeded",
+        `The ${plan} plan allows up to ${limitExceeded.limit} alarms per month`,
+      );
+    }
 
     const state = await currentAlarmState(deps, uid, alarmId, {
       status: "scheduled",
@@ -446,44 +332,11 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     if (!parsedId.success) {
       throw badRequestFromZod(parsedId.error);
     }
-    const alarmId = parsedId.data;
-    const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmId);
-    const snapshot = await alarmRef.get();
-    if (!snapshot.exists) {
+    const canceled = await cancelAlarm(deps, uid, parsedId.data);
+    if (!canceled) {
       throw new ApiError(404, "not_found", "Alarm not found");
     }
-    const now = deps.now();
-    if (snapshot.get("status") !== "canceled") {
-      await alarmRef.update({
-        status: "canceled",
-        updatedAt: Timestamp.fromDate(now),
-        // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
-        expiresAt: expiresAfter(now),
-      });
-    }
-
-    const state = await currentAlarmState(deps, uid, alarmId, {
-      status: "canceled",
-      fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
-      title: (snapshot.get("title") as string | null) ?? null,
-      suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
-      deliveredToDevices: snapshot.get("deliveredToDevices") === true,
-    });
-    // 取り消しは取り消し時点の配送先へ届ける。登録時の配送先は記録しておらず、
-    // 登録から取り消しまでの間にプランが変わっていれば、変わった後のプランで決まる
-    const { state: deliveredState, delivery } = await deliverCurrentState(
-      deps,
-      uid,
-      alarmId,
-      deliveryTargets(
-        await listDevices(deps.firestore, uid),
-        await currentPlan(deps.firestore, uid, now),
-      ),
-      state,
-    );
-    await recordDelivery(deps, uid, alarmId, delivery);
-
-    res.status(200).json(alarmResponse(alarmId, deliveredState, delivery));
+    res.status(200).json(alarmResponse(parsedId.data, canceled.state, canceled.delivery));
   });
 
   app.use(notFoundHandler);
