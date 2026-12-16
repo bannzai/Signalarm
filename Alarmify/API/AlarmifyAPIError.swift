@@ -80,6 +80,9 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
         case "device_limit_exceeded":
             // ja: 登録できる端末の数の上限に達しました。
             return LocalizedStringResource("You've reached the maximum number of devices.")
+        case "no_device_registered":
+            // ja: この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。
+            return LocalizedStringResource("This iPhone isn't registered yet, so the alarm can't be delivered. Reopen the app and try again.")
         case "invalid_argument":
             // ja: リクエストに正しくない値が含まれています。
             return LocalizedStringResource("The request contains an invalid value.")

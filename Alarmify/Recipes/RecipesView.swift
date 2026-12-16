@@ -188,15 +188,15 @@ extension IntegrationRecipe {
             [
                 // ja: スクリプトの末尾や crontab に curl を置きます。`fire_in` は受信からの秒数なので日時の計算は不要です
                 Text("Put the curl call at the end of a script or in a crontab. 'fire_in' counts seconds from the request, so no date arithmetic is needed."),
-                // ja: トークンは環境変数 `ALARMIFY_TOKEN` に置き、コミットするファイルに書かないようにします
-                Text("Keep the token in the 'ALARMIFY_TOKEN' environment variable rather than in a file you commit."),
+                // ja: トークンは環境変数 `SIGNALARM_TOKEN` に置き、コミットするファイルに書かないようにします
+                Text("Keep the token in the 'SIGNALARM_TOKEN' environment variable rather than in a file you commit."),
                 // ja: 失敗時だけ鳴らす時は終了ステータスを変数に取り、アラーム送信後にその値で exit します (CI が失敗を検知できるように)
                 Text("To ring only when a command fails, keep its exit status in a variable and exit with it after sending the alarm, so CI still sees the failure."),
             ]
         case .githubActions:
             [
-                // ja: トークンをリポジトリの secret `ALARMIFY_TOKEN` に登録します。`gh secret set` はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません
-                Text("Store the token as the repository secret 'ALARMIFY_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history."),
+                // ja: トークンをリポジトリの secret `SIGNALARM_TOKEN` に登録します。`gh secret set` はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません
+                Text("Store the token as the repository secret 'SIGNALARM_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history."),
                 // ja: workflow の末尾にステップを追加します。`if: always()` で失敗時にも鳴り、`if: failure()` なら失敗時だけ鳴ります
                 Text("Add the step at the end of the job. 'if: always()' also rings after a failure; 'if: failure()' rings only when something broke."),
             ]
@@ -206,8 +206,8 @@ extension IntegrationRecipe {
                 Text("Put the Authorization header value in 'secrets.yaml'."),
                 // ja: `configuration.yaml` に rest_command を定義し、Home Assistant を再起動します
                 Text("Define the rest_command in 'configuration.yaml' and restart Home Assistant."),
-                // ja: オートメーションの actions から `rest_command.alarmify_alarm` を `fire_in` と `title` 付きで呼びます
-                Text("Call 'rest_command.alarmify_alarm' from an automation's actions with 'fire_in' and 'title'."),
+                // ja: オートメーションの actions から `rest_command.signalarm_alarm` を `fire_in` と `title` 付きで呼びます
+                Text("Call 'rest_command.signalarm_alarm' from an automation's actions with 'fire_in' and 'title'."),
             ]
         case .shortcuts:
             [

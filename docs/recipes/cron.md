@@ -43,9 +43,9 @@ curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
 Export the token once (for example in `~/.profile` or in your CI's secret store) and reference it.
 
 ```sh
-export ALARMIFY_TOKEN="<API_TOKEN>"
+export SIGNALARM_TOKEN="<API_TOKEN>"
 curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
-  -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+  -H "Authorization: Bearer $SIGNALARM_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"fire_in":0,"title":"Job failed"}'
 ```
@@ -58,7 +58,7 @@ Keep the command's exit status so that a CI job or a calling script still sees t
 if ./deploy.sh; then status=0; else status=$?; fi
 if [ "$status" -ne 0 ]; then
   curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
-    -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+    -H "Authorization: Bearer $SIGNALARM_TOKEN" \
     -H "Content-Type: application/json" \
     -d '{"fire_in":0,"title":"Deploy failed"}' || echo "alarm request failed" >&2
 fi
@@ -78,7 +78,7 @@ FIRE_AT=$(date -d "@$next" +%Y-%m-%dT%H:%M:%S%:z)
 
 # Schedule the alarm before the job starts; do not start the job if the alarm was not accepted
 response=$(curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
-  -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+  -H "Authorization: Bearer $SIGNALARM_TOKEN" \
   -H "Content-Type: application/json" \
   -d "$(jq -cn --arg fire_at "$FIRE_AT" '{fire_at: $fire_at, title: "Nightly job is still running"}')") \
   || { echo "alarm request failed: $response" >&2; exit 1; }
@@ -90,7 +90,7 @@ ID=$(printf '%s' "$response" | jq -r '.id // empty')
 # The job finished: cancel the alarm. --fail-with-body makes a rejected cancellation
 # (revoked token, server error) fail the script instead of leaving the alarm scheduled silently
 curl -sS --fail-with-body -X DELETE "https://api.signalarm.app/v1/alarms/$ID" \
-  -H "Authorization: Bearer $ALARMIFY_TOKEN"
+  -H "Authorization: Bearer $SIGNALARM_TOKEN"
 ```
 
 Reference: [API reference](../api)

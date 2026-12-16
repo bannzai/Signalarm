@@ -14,7 +14,7 @@
 1. ナビ: `< Recipes` / レシピ名 / 右に外部リンクのアイコン (`documentationURL` を Safari で開く)
 2. **Steps**: 番号 (等幅 13 `accentText`、幅 16) + 手順 (15/21 `fg2`)。手順中のキー名・フラグは等幅 13。既存の `steps` を使う
 3. スニペットごとのセクション (見出しは `snippet.label`): コードブロック (`bg2`、等幅 11/16、`white-space: pre`、横スクロール) + `Copy` の行。YAML は折り返さない (インデントが意味を持つ)
-4. 最下段に `gh secret set ALARMIFY_TOKEN` のような 1 行のコマンドも同じコードブロックで出す
+4. 最下段に `gh secret set SIGNALARM_TOKEN` のような 1 行のコマンドも同じコードブロックで出す
 
 ## 確定コピー
 

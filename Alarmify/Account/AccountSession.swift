@@ -246,6 +246,8 @@ final class AccountSession {
     /// プロジェクトの restore behavior (既定の Transfer to new App User ID) で Apple 側の uid へ移す
     /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する
     private func switchAccount(uid newUid: String) async {
+        // 切り替え前のアカウントで発行したトークンは統合で削除されるため、その平文を端末に残さない
+        APITokenSecretStore.keychain.deleteAll()
         uid = newUid
         appleIDLinked = true
         signInError = nil
@@ -442,6 +444,8 @@ final class AccountSession {
         }
         // スタブは実際には何も削除していないため、Firebase Auth の実アカウントを捨てない (画面のフローの確認だけに使う)
         guard !settings.stubAPIClient else { return }
+        // 削除したアカウントのトークンの平文を端末に残さない
+        APITokenSecretStore.keychain.deleteAll()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
         try Auth.auth().signOut()
         DeveloperMenu.authenticatedBackend = nil

@@ -510,8 +510,9 @@ struct ContentView: View {
             .accessibilityIdentifier("account_api_tokens")
             HairlineDivider()
             NavigationLink {
-                // 発行済みトークンの平文は発行直後の API トークン画面にしか無いため、ここからはプレースホルダ入りで表示する
-                RecipesView(apiToken: nil, backend: session.settings.backend)
+                // この端末で発行したトークンがあればその平文を埋める。無ければ (別の端末で発行した等) プレースホルダ入りで表示する。
+                // 通信をスタブに差し替えている間は keychain の実物を出さない
+                RecipesView(apiToken: session.settings.stubAPIClient ? nil : tokens.lazy.compactMap { APITokenSecretStore.keychain.read($0.id) }.first, backend: session.settings.backend)
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "powerplug")

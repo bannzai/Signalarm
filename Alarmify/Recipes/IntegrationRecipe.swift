@@ -64,11 +64,11 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
                   -d '{"fire_in":300,"title":"Backup finished"}'
                 """),
                 Snippet(label: "Ring only when a command fails", body: """
-                export ALARMIFY_TOKEN="\(Self.apiTokenMarker)"
+                export SIGNALARM_TOKEN="\(Self.apiTokenMarker)"
                 if ./deploy.sh; then status=0; else status=$?; fi
                 if [ "$status" -ne 0 ]; then
                   curl -sS --fail-with-body -X POST \(endpoint) \\
-                    -H "Authorization: Bearer $ALARMIFY_TOKEN" \\
+                    -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
                     -H "Content-Type: application/json" \\
                     -d '{"fire_in":0,"title":"Deploy failed"}' || echo "alarm request failed" >&2
                 fi
@@ -78,19 +78,19 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
         case .githubActions:
             return [
                 Snippet(label: "gh secret set", body: """
-                gh secret set ALARMIFY_TOKEN
+                gh secret set SIGNALARM_TOKEN
                 """),
                 Snippet(label: "API token (paste at the prompt)", body: Self.apiTokenMarker),
                 Snippet(label: ".github/workflows/deploy.yml", body: """
                       - name: Ring my iPhone
                         if: always()
                         env:
-                          ALARMIFY_TOKEN: ${{ secrets.ALARMIFY_TOKEN }}
+                          SIGNALARM_TOKEN: ${{ secrets.SIGNALARM_TOKEN }}
                           WORKFLOW: ${{ github.workflow }}
                           STATUS: ${{ job.status }}
                         run: |
                           curl -sS --fail-with-body -X POST \(endpoint) \\
-                            -H "Authorization: Bearer $ALARMIFY_TOKEN" \\
+                            -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
                             -H "Content-Type: application/json" \\
                             -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"
                 """),
@@ -98,20 +98,20 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
         case .homeAssistant:
             return [
                 Snippet(label: "secrets.yaml", body: """
-                alarmify_authorization: "Bearer \(Self.apiTokenMarker)"
+                signalarm_authorization: "Bearer \(Self.apiTokenMarker)"
                 """),
                 Snippet(label: "configuration.yaml", body: """
                 rest_command:
-                  alarmify_alarm:
+                  signalarm_alarm:
                     url: "\(endpoint)"
                     method: post
                     headers:
-                      authorization: !secret alarmify_authorization
+                      authorization: !secret signalarm_authorization
                     content_type: "application/json"
                     payload: '{"fire_in": {{ fire_in | default(0) }}, "title": {{ title | default("Home Assistant") | to_json }}}'
                 """),
                 Snippet(label: "automations.yaml", body: """
-                    - action: rest_command.alarmify_alarm
+                    - action: rest_command.signalarm_alarm
                       data:
                         fire_in: 0
                         title: "Front door opened"
