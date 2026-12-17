@@ -839,6 +839,36 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWhileKeeping)
     }
 
+    /// やり直しで前のトークンの応答を待つ間に、次のトークンがアラームを残すと選び直されて対象から外れたら、そのトークンの取り消しを送らない
+    @MainActor
+    func testRetrySkipsATokenRemovedByKeepingAlarmsWhileWaitingForThePreviousToken() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        for tokenID in ["tok_1", "tok_2"] {
+            let failed = Task { await model.revoke(id: tokenID, cancelsAlarms: true) }
+            try await client.waitForPendingRevokes(count: 1)
+            client.failRevoke()
+            await failed.value
+        }
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1", "tok_2"])
+
+        let retrying = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        let keeping = Task { await model.revoke(id: "tok_2", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 2)
+        let revokeRequestCountWithKeeping = client.revokeRequestCount
+        client.failRevoke()
+        await retrying.value
+
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWithKeeping)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await keeping.value
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWithKeeping)
+    }
+
     /// アラームも取り消す失効が失敗した後に、アラームを残すと選び直した要求も失敗した時は、やり直しの対象から外す
     /// (残す要求がサーバーで済んでいて応答だけが失われた場合に、やり直しで残すと選んだアラームを取り消さないため)
     @MainActor
@@ -1057,6 +1087,16 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// いちばん古い履歴の取得に `page` を返す
     func respondHistory(page: AlarmHistoryPage) {
         lock.withLock { pendingHistories.removeFirst() }.resume(returning: page)
+    }
+
+    /// いちばん新しい履歴の取得に `page` を返す (後から始めた取得の応答が先に届く順を作る)
+    func respondLatestHistory(page: AlarmHistoryPage) {
+        lock.withLock { pendingHistories.removeLast() }.resume(returning: page)
+    }
+
+    /// いちばん新しい履歴の取得を `error` で失敗させる
+    func failLatestHistory(error: Error) {
+        lock.withLock { pendingHistories.removeLast() }.resume(throwing: error)
     }
 
     /// 今月の利用数の取得の要求が `count` 件届くまで待つ

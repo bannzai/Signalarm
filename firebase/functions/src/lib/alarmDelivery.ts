@@ -247,7 +247,9 @@ export interface CanceledAlarm {
  * expectedTokenID は、トークンの失効から取り消す時のそのトークン。取り消しを確定するトランザクションの中で、アラームを今登録している
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
- * どの端末にも取り消しの push が届かなかった時は cancelPushPending を立て、トークンの失効の送り直し (cancelPendingAlarms) で送り直す。
+ * cancelPushPending は取り消しの確定と同時に立て、どれかの端末に取り消しの push が届いたら下ろす。届かなかった時と、配送結果を書く前に
+ * 処理が止まった時は立ったまま残り、トークンの失効の送り直し (cancelPendingAlarms) で送り直す。送っている途中のアラームも送り直しの対象と
+ * 失効の確認の件数に入り、取り消しの push が 2 回届くことがあるが、取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
  * 配送結果と cancelPushPending は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * アラームが無ければ null を返す
  */
@@ -351,7 +353,7 @@ export const PENDING_ALARM_PAGE_SIZE = 100;
 /**
  * トークン tokenID で登録して、まだ鳴る時刻を過ぎていないアラームのうち、端末から消えていない可能性があるものの問い合わせ 2 つ。
  * 1 つ目は取り消し前のアラーム。鳴らさない時間帯で端末へ届けていない登録も status は scheduled のため含む (時間帯が明けると鳴るため)。
- * 2 つ目は取り消したが、どの端末にも取り消しの push が届かなかったアラーム (cancelPushPending)。
+ * 2 つ目は取り消したが、どの端末にも取り消しの push が届いたと記録していないアラーム (cancelPushPending。送っている途中と、届かなかったもの)。
  * 複合インデックス (tokenId, status, fireAt) と (tokenId, cancelPushPending, fireAt) を firestore.indexes.json に置く
  */
 function pendingAlarmsQueries(deps: Deps, uid: string, tokenID: string, now: Date) {
@@ -362,7 +364,7 @@ function pendingAlarmsQueries(deps: Deps, uid: string, tokenID: string, now: Dat
   return [alarms.where("status", "==", "scheduled"), alarms.where("cancelPushPending", "==", true)];
 }
 
-/** トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消しが端末へ届いていないものの数 */
+/** トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消していないものと、取り消しが端末へ届いたと記録していないものの数 */
 export async function countPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
   return (
     await Promise.all(

@@ -958,9 +958,12 @@ final class HomeHistoryModel {
     /// 実行中の履歴の取得の数。
     /// 取得ごとに数え、先に終わった取得が、まだ実行中の別の取得を終わったことにしないようにする
     private var runningLoadCount = 0
-    /// 始めた履歴の取得の数。応答を反映するのは最後に始めた取得の時だけにし、
-    /// 先に始めた取得の古い応答 (取り消しの前に読んだ履歴等) が、後から始めた取得の結果を上書きしないようにする
+    /// 始めた履歴の取得の数。取得ごとの番号に使う
     private var startedLoadCount = 0
+    /// 反映した取得のうち最も後に始めた取得の番号。これより前に始めた取得の応答は反映せず、
+    /// 先に始めた取得の古い応答 (取り消しの前に読んだ履歴等) が、後から始めた取得の結果を上書きしないようにする。
+    /// 後から始めた取得が取り消されて反映されなかった時は、先に始めた取得の応答を反映する
+    private var appliedLoadNumber = 0
 
     /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
     /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
@@ -994,18 +997,21 @@ final class HomeHistoryModel {
         let loadNumber = startedLoadCount
         do {
             let page = try await client.alarmHistory(limit: Self.historyLimit, cursor: nil)
-            guard !Task.isCancelled, loadNumber == startedLoadCount else { return }
+            guard !Task.isCancelled, loadNumber > appliedLoadNumber else { return }
+            appliedLoadNumber = loadNumber
             history = page.alarms
             nextCursor = page.nextCursor
             errorMessage = nil
         } catch AlarmifyAPIError.notSignedIn {
-            guard loadNumber == startedLoadCount else { return }
+            guard loadNumber > appliedLoadNumber else { return }
+            appliedLoadNumber = loadNumber
             history = []
             nextCursor = nil
             errorMessage = nil
         } catch {
             // サインインの完了で `.task(id:)` が読み直す時、進行中の取得は取り消される。取り消しはエラーではなく、後続の取得結果に任せる
-            guard !Task.isCancelled, loadNumber == startedLoadCount else { return }
+            guard !Task.isCancelled, loadNumber > appliedLoadNumber else { return }
+            appliedLoadNumber = loadNumber
             history = []
             nextCursor = nil
             errorMessage = error.localizedDescription
