@@ -418,27 +418,44 @@ describe("devicePushesOf", () => {
   }
 
   it("取り消しは取り消した端末を除く全端末へ送る", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, "device-new"))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, "device-new", true))).toEqual([
       ["device-old", "cancel"],
     ]);
   });
 
   it("取り消した端末からの記録でも、登録し直した状態の登録は全端末から選んだ配送先へ送り、外れた端末には取り消しを送る", () => {
     // 取り消した端末 (最後に登録した端末) を除いてから配送先を選ぶと、古い端末へ登録が送られてしまう
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, "device-new"))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, "device-new", true))).toEqual([
       ["device-old", "cancel"],
       ["device-new", "schedule"],
     ]);
   });
 
-  it("取り消した端末が無い時は、登録を配送先へ、取り消しを外れた端末へ送る", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null))).toEqual([
+  it("同じ id の登録し直しでは、登録を配送先へ、取り消しを外れた端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, true))).toEqual([
       ["device-old", "cancel"],
       ["device-new", "schedule"],
     ]);
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, true))).toEqual([
       ["device-old", "schedule"],
       ["device-new", "schedule"],
+    ]);
+  });
+
+  it("初めての登録では、外れた端末へは何も送らない (取り消しの通知を出さない)", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, false))).toEqual([
+      ["device-new", "schedule"],
+    ]);
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, false))).toEqual([
+      ["device-old", "schedule"],
+      ["device-new", "schedule"],
+    ]);
+  });
+
+  it("初めての登録の文書が無くても、取り消しは全端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, null, false))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "cancel"],
     ]);
   });
 });

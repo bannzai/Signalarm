@@ -28,10 +28,13 @@ export interface DevicePush {
 
 /**
  * 登録済みの端末それぞれへ送る指示を決める。純粋関数。
- * 登録の指示は、そのプランの配送先 (deliveryTargets) にだけ送り、配送先から外れた端末には同じ id の取り消しを送る。
+ * 登録の指示は、そのプランの配送先 (deliveryTargets) にだけ送る。
+ * alarmExistedBefore が true (同じ id の文書が既にあった登録し直し) の時だけ、配送先から外れた端末へ同じ id の取り消しを送る。
+ * 登録した時の配送先は記録していないため、前の登録の後に新しい端末を登録して配送先が入れ替わっても、
+ * 前の配送先の端末に古い登録が残って前の時刻に鳴らないようにするため。
+ * 初めての登録はどの端末にも届いていないため、外れた端末へは何も送らない
+ * (取り消しの push は通知として表示されるため、無料プランで登録のたびに古い端末へ取り消しの通知が出るのを避ける)。
  * 取り消しの指示は、すべての端末へ送る。
- * 登録した時の配送先は記録していないため、登録の後に新しい端末を登録して配送先が入れ替わっても、
- * 前の配送先の端末に古い登録が鳴らずに残るよう、外れた端末へも取り消しを届ける。持っていない id の取り消しは端末で何もしない。
  * reportingDeviceID は、端末で取り消してサーバーに記録した時のその端末 (それ以外は null)。その端末は自分で取り消し済みのため、
  * 取り消しの指示だけを送らない。配送先は全端末から選ぶ (取り消した端末を除いてから選ぶと、取り消しの直後に同じ id が登録し直された時に、
  * 配送先から外れた古い端末へ登録を送ってしまうため)
@@ -41,13 +44,16 @@ export function devicePushesOf(
   plan: Plan,
   push: AlarmPush,
   reportingDeviceID: string | null,
+  alarmExistedBefore: boolean,
 ): DevicePush[] {
   const targets = new Set(deliveryTargets(devices, plan));
   return devices
-    .map((device) => ({
-      device,
-      alarm: push.action === "cancel" || targets.has(device) ? push : { ...push, action: "cancel" as const, fireAt: null },
-    }))
+    .flatMap((device): DevicePush[] => {
+      if (push.action === "cancel" || targets.has(device)) {
+        return [{ device, alarm: push }];
+      }
+      return alarmExistedBefore ? [{ device, alarm: { ...push, action: "cancel", fireAt: null } }] : [];
+    })
     .filter(({ device, alarm }) => !(alarm.action === "cancel" && device.deviceId === reportingDeviceID));
 }
 
@@ -146,7 +152,9 @@ export function alarmPushOf(alarmID: string, state: AlarmState): AlarmPush {
 /**
  * 最新の状態で push を送り、送っている間に状態が変わっていたら、変わった後の状態でもう一度送る。
  * 登録と取り消しが同時に走った時に、端末へ古い方の指示だけが残るのを防ぐ。
- * devices は登録済みの全端末、reportingDeviceID は端末で取り消した時のその端末 (devicePushesOf)
+ * devices は登録済みの全端末、reportingDeviceID は端末で取り消した時のその端末、alarmExistedBefore は
+ * 最初の送信の前に同じ id の文書が既にあったか (devicePushesOf)。送り直しは、間に別の要求が同じ文書を書き換えた後の送信のため、
+ * alarmExistedBefore を true として送る
  */
 export async function deliverCurrentState(
   deps: Deps,
@@ -156,8 +164,12 @@ export async function deliverCurrentState(
   plan: Plan,
   state: AlarmState,
   reportingDeviceID: string | null,
+  alarmExistedBefore: boolean,
 ): Promise<{ state: AlarmState; delivery: PushResult }> {
-  const delivery = await deliver(deps, devicePushesOf(devices, plan, alarmPushOf(alarmID, state), reportingDeviceID));
+  const delivery = await deliver(
+    deps,
+    devicePushesOf(devices, plan, alarmPushOf(alarmID, state), reportingDeviceID, alarmExistedBefore),
+  );
   const latest = await currentAlarmState(deps, uid, alarmID, state);
   if (
     latest.status === state.status &&
@@ -169,7 +181,7 @@ export async function deliverCurrentState(
   }
   return {
     state: latest,
-    delivery: await deliver(deps, devicePushesOf(devices, plan, alarmPushOf(alarmID, latest), reportingDeviceID)),
+    delivery: await deliver(deps, devicePushesOf(devices, plan, alarmPushOf(alarmID, latest), reportingDeviceID, true)),
   };
 }
 
@@ -305,6 +317,8 @@ export async function cancelAlarm(
     await currentPlan(deps.firestore, uid, now),
     state,
     reportingDeviceID,
+    // 取り消す文書は既にある
+    true,
   );
   // 送っている間に同じ id で登録し直された (や、その後にまた取り消された) 時は、文書はもう別の世代のため、
   // この取り消しの配送結果で後の世代の delivery と cancelPushPending を上書きしない

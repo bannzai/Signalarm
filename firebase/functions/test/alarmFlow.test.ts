@@ -904,7 +904,7 @@ describe("プラン別の配送先端末", () => {
     ]);
   }
 
-  it("無料プランは 2 台登録していても最後に登録した 1 台だけへ登録を送り、ほかの端末には取り消しを送る (機種変更した新しい iPhone が鳴る)", async () => {
+  it("無料プランは 2 台登録していても最後に登録した 1 台だけへ登録を送り、初めての登録ではほかの端末へ何も送らない (機種変更した新しい iPhone が鳴る)", async () => {
     await registerTwoDevices();
     const issued = await issueApiToken();
 
@@ -913,11 +913,8 @@ describe("プラン別の配送先端末", () => {
       .set("authorization", `Bearer ${issued.token}`)
       .send({ fire_at: toIso8601Seconds(FIRE_AT), title: "Deploy finished" })
       .expect(201);
-    expect(response.body.delivery).toEqual({ success_count: 2, failure_count: 0 });
-    expect(sentActions(0)).toEqual([
-      ["fcm-token-first", "cancel"],
-      ["fcm-token-second", "schedule"],
-    ]);
+    expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
+    expect(sentActions(0)).toEqual([["fcm-token-second", "schedule"]]);
 
     // 2 台目以降の端末登録自体は受け付けたまま (登録は拒否せず配送先だけを絞る)
     const devices = await request(appApi)
@@ -958,10 +955,34 @@ describe("プラン別の配送先端末", () => {
       .set("authorization", `Bearer ${issued.token}`)
       .send({ fire_at: toIso8601Seconds(FIRE_AT) })
       .expect(201);
-    expect(response.body.delivery).toEqual({ success_count: 2, failure_count: 0 });
-    expect(sentActions(0)).toEqual([
-      ["fcm-token-first", "cancel"],
-      ["fcm-token-second", "schedule"],
+    expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
+    expect(sentActions(0)).toEqual([["fcm-token-second", "schedule"]]);
+  });
+
+  it("無料プランで登録の後に新しい端末を登録してから同じ id で登録し直すと、前の端末へ取り消しを送る (前の時刻に鳴らさない)", async () => {
+    await registerDevice("device-1", "fcm-token-1");
+    const issued = await issueApiToken();
+    const created = await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+      .expect(201);
+    expect(sentActions(0)).toEqual([["fcm-token-1", "schedule"]]);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-2", "fcm-token-2");
+
+    expect(
+      (
+        await request(externalApi)
+          .post("/v1/alarms")
+          .set("authorization", `Bearer ${issued.token}`)
+          .send({ id: created.body.id, fire_at: toIso8601Seconds(new Date(FIRE_AT.getTime() + 60_000)) })
+          .expect(200)
+      ).body.delivery,
+    ).toEqual({ success_count: 2, failure_count: 0 });
+    expect(sentActions(context.sentBatches.length - 1)).toEqual([
+      ["fcm-token-1", "cancel"],
+      ["fcm-token-2", "schedule"],
     ]);
   });
 
