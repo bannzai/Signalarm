@@ -208,6 +208,8 @@ extension IntegrationRecipe {
                 Text("Define the rest_command in 'configuration.yaml' and restart Home Assistant."),
                 // ja: オートメーションの actions から `rest_command.signalarm_alarm` を `fire_in` と `title` 付きで呼びます
                 Text("Call 'rest_command.signalarm_alarm' from an automation's actions with 'fire_in' and 'title'."),
+                // ja: 以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します
+                Text("If an earlier version of this recipe is already set up, add 'signalarm_authorization' to 'secrets.yaml' and 'signalarm_alarm' under the existing 'rest_command:' key instead of adding a second one. Keep the 'alarmify_' entries until every automation that calls them is updated."),
             ]
         case .shortcuts:
             [

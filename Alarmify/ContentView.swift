@@ -12,8 +12,11 @@ struct ContentView: View {
     /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すこと、連携の行の件数、
     /// 連携レシピに埋める平文を keychain から引くのに使う
     @State private var tokens: [APIToken] = []
-    /// トークン一覧の取得を始めた回数。後から始めた取得の結果を、先に始めて遅れて返った取得の結果で上書きしないために比べる
+    /// トークン一覧の取得を始めた回数。取得ごとの番号に使う
     @State private var tokensLoadGeneration = 0
+    /// `tokens` に結果を書いた取得の番号。これより前に始めて遅れて返った取得の結果で上書きしないために比べる
+    /// (最後に始めた取得と比べると、その取得が取り消された時に、先に始めた取得の結果まで捨てて読み直しが抜ける)
+    @State private var tokensAppliedGeneration = 0
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
 
@@ -550,10 +553,12 @@ struct ContentView: View {
         let generation = tokensLoadGeneration
         do {
             let loaded = try await session.client.apiTokens()
-            guard !Task.isCancelled, generation == tokensLoadGeneration else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = loaded
         } catch {
-            guard !Task.isCancelled, generation == tokensLoadGeneration else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = []
         }
     }

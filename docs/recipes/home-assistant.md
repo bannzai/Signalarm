@@ -27,7 +27,7 @@ rest_command:
 
 `to_json` JSON-encodes the title (including the surrounding quotes), so a title containing a quote or a backslash still produces a valid request body. Restart Home Assistant (or reload the REST command integration) after editing.
 
-If you set up an earlier version of this recipe, `alarmify_alarm` is already defined. Add `signalarm_alarm` under your existing `rest_command:` key instead of pasting a second `rest_command:` key, and keep `alarmify_alarm` until every automation that calls `rest_command.alarmify_alarm` has been updated.
+If you set up an earlier version of this recipe, `alarmify_authorization`, `alarmify_alarm` and `alarmify_alarm_at` are already defined. Add `signalarm_authorization` to `secrets.yaml`, and add `signalarm_alarm` (and `signalarm_alarm_at` from the section below) under your existing `rest_command:` key instead of pasting a second `rest_command:` key. Keep the `alarmify_` entries until every automation that calls `rest_command.alarmify_alarm` or `rest_command.alarmify_alarm_at` has been updated.
 
 ## 3. Call it from an automation
 
