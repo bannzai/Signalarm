@@ -705,6 +705,30 @@ final class APITokenTests: XCTestCase {
 
         XCTAssertEqual(client.revokeRequestCount, 2)
         XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// やり直しで先のトークンが取り消しきれず後のトークンが取り消しきれた時は、エラーを残し、取り消しきれなかった方だけを対象に残す
+    @MainActor
+    func testRetryKeepsTheErrorWhenAnEarlierTokenFailsAndALaterOneSucceeds() async throws {
+        let client = OrderedResponseAPIClient()
+        let failure = AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")
+        client.scriptPendingAlarmCounts(results: [.failure(failure), .failure(failure), .failure(failure), .success(0)])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        for tokenID in ["tok_1", "tok_2"] {
+            let revoke = Task { await model.revoke(id: tokenID, cancelsAlarms: true) }
+            try await client.waitForPendingRevokes(count: 1)
+            client.respondRevoke()
+            try await client.waitForPendingAPITokens(count: 1)
+            client.respondAPITokens([])
+            await revoke.value
+        }
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1", "tok_2"])
+
+        await model.retryCancellingAlarms()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
     }
 
     /// アラームを残す失効は、残りを数えず 1 回だけ要求する
