@@ -535,6 +535,50 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(client.revokeRequestCount, 2)
     }
 
+    /// サインイン中のアカウントが変わったら、取り消しきれなかったトークンを忘れ、同じアカウントのままなら残す
+    /// (切り替え前のアカウントのトークンは統合で消え、やり直しても見つからないため)
+    @MainActor
+    func testForgetUnfinishedAlarmCancelsOnlyWhenTheAccountChanges() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
+        ])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_b")
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+    }
+
+    /// 開発者メニューの通信のスタブでも、失効でアラームを取り消せば残りが 0 件になり、取り消せなかったエラーを出さない
+    @MainActor
+    func testRevokeWithTheStubClientCancelsItsAlarms() async throws {
+        let client = StubAlarmifyAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        await model.issue(name: "")
+        let tokenID = try XCTUnwrap(model.tokens.first?.id)
+        let pendingAlarmCountBeforeRevoke = await model.pendingAlarmCount(tokenID: tokenID)
+        XCTAssertEqual(pendingAlarmCountBeforeRevoke, 2)
+
+        await model.revoke(id: tokenID, cancelsAlarms: true)
+
+        XCTAssertNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        let pendingAlarmCountAfterRevoke = try await client.pendingAlarmCount(tokenID: tokenID)
+        XCTAssertEqual(pendingAlarmCountAfterRevoke, 0)
+    }
+
     /// 別のトークンの失効で取り消しきれても、先に取り消しきれなかったトークンはやり直しの対象に残す
     @MainActor
     func testUnfinishedTokenSurvivesAnotherTokensCompletedRevoke() async throws {

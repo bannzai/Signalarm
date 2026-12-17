@@ -25,6 +25,9 @@ final class APITokenModel {
     /// 失効したトークンは一覧に出なくなるため、取り消しをやり直す操作 (`retryCancellingAlarms`) の対象としてここに持つ。
     /// アプリを終了すると失われる (ホームのアラームの一覧から 1 件ずつ取り消せるため、端末に保存しない)
     private(set) var unfinishedAlarmCancelTokenIDs: Set<String> = []
+    /// 画面が最後に知らせたサインイン中のアカウントの uid (`forgetUnfinishedAlarmCancels(accountUID:)`)。
+    /// `unfinishedAlarmCancelTokenIDs` がどのアカウントのトークンかを照らすために持つ
+    private var unfinishedAlarmCancelAccountUID: String?
     /// 発行直後のトークン。新しいトークンのカードを、画面から明示的に閉じるまで出すために保持する
     private(set) var issued: IssuedAPIToken?
     /// 表示中のペイウォールの文脈。発行が無料プランの上限 (`plan_limit_exceeded`) で拒否された時に立て、画面が sheet で開く。
@@ -84,6 +87,15 @@ final class APITokenModel {
         let (data, response) = try await URLSession.shared.data(for: APITokenUsageExample.request(secret: issued.secret, backend: session.settings.backend))
         // HTTP でない応答は成功として扱わない (ステータス 0 は 2xx に入らない)
         return try APITokenUsageExample.fireDate(responseData: data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// サインイン中のアカウントが accountUID に変わっていたら、取り消しきれなかったトークン (`unfinishedAlarmCancelTokenIDs`) を忘れる。
+    /// 切り替え前のアカウントのトークンは統合で消え、取り消しをやり直しても見つからないため。同じアカウントのままなら何もしない
+    /// (別の画面から戻って一覧を読み直す時に、やり直しの対象を消さないため)
+    func forgetUnfinishedAlarmCancels(accountUID: String?) {
+        guard accountUID != unfinishedAlarmCancelAccountUID else { return }
+        unfinishedAlarmCancelAccountUID = accountUID
+        unfinishedAlarmCancelTokenIDs = []
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ

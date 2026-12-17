@@ -8,7 +8,7 @@ import {
   hashEquals,
   parseBearerToken,
 } from "../src/lib/apiToken.js";
-import { devicePushesOf } from "../src/lib/alarmDelivery.js";
+import { cancelPushFailed, devicePushesOf } from "../src/lib/alarmDelivery.js";
 import { parseAppCheckEnforcementMode } from "../src/lib/appCheck.js";
 import { crashlyticsNewFatalIssueToSlack } from "../src/lib/crashlyticsAlert.js";
 import { effectivePlan, monthKey } from "../src/lib/plan.js";
@@ -403,6 +403,20 @@ describe("鳴らさない時間帯", () => {
     expect(quietHoursSchema.safeParse({ ...overnight, timeZone: "Asia/Nowhere" }).success).toBe(false);
     // 範囲の両端 (0 と 1439) は受け付ける
     expect(quietHoursSchema.safeParse({ ...overnight, startMinute: 1439, endMinute: 0 }).success).toBe(true);
+  });
+});
+
+describe("cancelPushFailed", () => {
+  it("送った端末のすべてで失敗した時だけ未完了にする", () => {
+    expect(cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"] })).toBe(true);
+  });
+
+  it("一部の端末にだけ届かなかった時は完了とみなす", () => {
+    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"] })).toBe(false);
+  });
+
+  it("送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす", () => {
+    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [] })).toBe(false);
   });
 });
 

@@ -13,6 +13,8 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     private var issuedCount = 0
     /// 受け取った適用結果の報告 (アラーム id と操作ごとに最新の 1 件)。本物のサーバーと同じく上書きで持つ
     private(set) var reports: [AlarmApplyReport] = []
+    /// 失効でアラームを取り消したトークンの id
+    private var alarmsCanceledTokenIDs: Set<String> = []
     /// 受け取ったお問い合わせ (送信順)
     private(set) var contactInquiries: [ContactInquiry] = []
 
@@ -41,15 +43,18 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
         return IssuedAPIToken(token: token, secret: "alm_\(suffix)_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))")
     }
 
-    /// 失効の確認の 3 択 (削除・残す・キャンセル) を確かめられるよう、どのトークンにも鳴る前のアラームが 2 件あることにする
-    /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)
+    /// 失効の確認の 3 択 (削除・残す・キャンセル) を確かめられるよう、アラームを取り消していないトークンには鳴る前のアラームが 2 件あることにする
+    /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)。取り消したトークンは本物と同じく 0 件にする
     func pendingAlarmCount(tokenID: String) async throws -> Int {
-        2
+        alarmsCanceledTokenIDs.contains(tokenID) ? 0 : 2
     }
 
-    /// スタブはアラームを持たないため、`cancelsAlarms` に関わらずトークンを消すだけにする
+    /// トークンを消す。`cancelsAlarms` が true なら、そのトークンの鳴る前のアラーム (`pendingAlarmCount`) を取り消したことにする
     func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
         tokens.removeAll { $0.id == id }
+        if cancelsAlarms {
+            alarmsCanceledTokenIDs.insert(id)
+        }
     }
 
     /// メモリ上のトークンの時間帯を差し替え、更新後のトークンを返す。無いトークンは本物と同じ 404 を投げる

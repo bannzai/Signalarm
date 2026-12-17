@@ -225,7 +225,7 @@ export async function recordDelivery(
  * 一部の端末にだけ届かなかった時は含めない。無効になった FCM トークンのように送り直しても届かない端末が 1 台あるだけで、
  * 取り消しをいつまでも未完了として数え続けないため。送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす
  */
-function cancelPushFailed(delivery: PushResult): boolean {
+export function cancelPushFailed(delivery: PushResult): boolean {
   return delivery.successCount === 0 && delivery.failureCount > 0;
 }
 
@@ -377,11 +377,12 @@ export async function countPendingAlarms(deps: Deps, uid: string, tokenID: strin
 export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
   const [scheduledQuery, cancelPushPendingQuery] = pendingAlarmsQueries(deps, uid, tokenID, deps.now());
   const scheduled = await scheduledQuery.orderBy("fireAt", "asc").limit(PENDING_ALARM_PAGE_SIZE).get();
-  const cancelPushPending =
-    scheduled.size < PENDING_ALARM_PAGE_SIZE
+  const docs = [
+    ...scheduled.docs,
+    ...(scheduled.size < PENDING_ALARM_PAGE_SIZE
       ? (await cancelPushPendingQuery.orderBy("fireAt", "asc").limit(PENDING_ALARM_PAGE_SIZE - scheduled.size).get()).docs
-      : [];
-  const docs = [...scheduled.docs, ...cancelPushPending];
+      : []),
+  ];
   await Promise.all(docs.map((doc) => cancelAlarm(deps, uid, doc.id, null, tokenID)));
   return docs.length;
 }

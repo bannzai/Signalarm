@@ -264,7 +264,7 @@ struct ContentView: View {
                             .accessibilityIdentifier("scheduled_alarm_\(alarm.id.uuidString)")
                             Spacer(minLength: 8)
                             Button {
-                                Task { await cancel(alarm) }
+                                Task { await cancel(alarm: alarm) }
                             } label: {
                                 // ja: アラームを取り消す
                                 Text("Cancel alarm")
@@ -508,7 +508,7 @@ struct ContentView: View {
     /// 登録済みアラームを取り消す。この端末の AlarmKit から消した後、サーバーの取り消しとして記録し、ほかの配送先の端末にも取り消しを届ける
     /// (履歴に取り消し済みと出し、ほかの iPhone でも鳴らないようにする)。
     /// 取り消し失敗のエラーは `scheduledAlarmsList` と ホームの両方に出す
-    private func cancel(_ alarm: Alarm) async {
+    private func cancel(alarm: Alarm) async {
         do {
             try AlarmKitScheduler.cancel(id: alarm.id)
             errorMessage = nil
