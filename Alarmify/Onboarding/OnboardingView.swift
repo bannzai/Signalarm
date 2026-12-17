@@ -23,7 +23,9 @@ enum UsageExamplePrerequisite: Equatable {
     case openSettingsForNotifications
 
     /// 権限の状態から、送る前に要る操作を決める。AlarmKit の権限を先に確かめる (アラームの登録に必ず要るため)。
-    /// 通知は visible push で届ける経路 (Notification Service Extension) に要る。仮の許可 (provisional / ephemeral) は届くため送ってよいとする
+    /// 通知は visible push で届ける経路に要る。Notification Service Extension はアラートを表示するよう設定された通知でだけ動く
+    /// ( https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications )。
+    /// 仮の許可 (provisional / ephemeral) は通知センターへ届くため送ってよいとする
     /// - Parameters:
     ///   - alarm: AlarmKit の権限の状態 (`AlarmKitScheduler.authorizationState`)
     ///   - notification: 通知の権限の状態 (`UNNotificationSettings.authorizationStatus`)
