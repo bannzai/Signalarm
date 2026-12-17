@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import Alarmify
 
@@ -81,6 +82,20 @@ final class APITokenTests: XCTestCase {
         XCTAssertFalse(notSaving.issuedSecretSaved)
     }
 
+    /// この構成で keychain を扱えるか。検証対象の置き場とは別の service の項目を足して消し、足した結果のステータスだけを見る
+    private func keychainIsAvailable() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.bannzai.Alarmify.tests.keychainProbe",
+            kSecAttrAccount as String: UUID().uuidString,
+        ]
+        var attributes = query
+        attributes[kSecValueData as String] = Data("probe".utf8)
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess
+    }
+
     /// keychain の置き場は、id ごとに保存・上書き・削除でき、全件の削除でほかの id も消える
     func testKeychainSecretStoreSavesOverwritesAndDeletesPerToken() throws {
         let store = APITokenSecretStore.keychain
@@ -90,10 +105,12 @@ final class APITokenTests: XCTestCase {
             store.delete(firstTokenID)
             store.delete(secondTokenID)
         }
-        store.save("secret-1", firstTokenID)
-        // 署名なしのテストのビルドは keychain を扱えず、保存が何もしない (DeviceIdentifier の退避と同じ事情)
-        try XCTSkipIf(store.read(firstTokenID) == nil, "この構成では keychain を扱えない")
+        // 署名なしのテストのビルドは keychain を扱えず、保存が何もしない (DeviceIdentifier の退避と同じ事情)。
+        // 扱えるかは検証対象の置き場ではなく、別の項目を足した結果で決め、置き場の保存・読み出しの失敗はスキップにせず落とす
+        try XCTSkipUnless(keychainIsAvailable(), "この構成では keychain を扱えない")
 
+        store.save("secret-1", firstTokenID)
+        XCTAssertEqual(store.read(firstTokenID), "secret-1")
         store.save("secret-2", secondTokenID)
         store.save("secret-1b", firstTokenID)
         XCTAssertEqual(store.read(firstTokenID), "secret-1b")
