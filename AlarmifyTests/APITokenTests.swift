@@ -522,7 +522,7 @@ final class APITokenTests: XCTestCase {
         try await client.waitForPendingAPITokens(count: 1)
         client.respondAPITokens([])
         await revoke.value
-        XCTAssertEqual(model.unfinishedAlarmCancelTokenID, "tok_1")
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
         XCTAssertNotNil(model.errorMessage)
 
         let retry = Task { await model.retryCancellingAlarms() }
@@ -530,9 +530,36 @@ final class APITokenTests: XCTestCase {
         client.respondRevoke()
         await retry.value
 
-        XCTAssertNil(model.unfinishedAlarmCancelTokenID)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(client.revokeRequestCount, 2)
+    }
+
+    /// 別のトークンの失効で取り消しきれても、先に取り消しきれなかったトークンはやり直しの対象に残す
+    @MainActor
+    func testUnfinishedTokenSurvivesAnotherTokensCompletedRevoke() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
+            .success(0),
+        ])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let first = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await first.value
+
+        let second = Task { await model.revoke(id: "tok_2", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await second.value
+
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
     }
 
     /// アラームを取り消さない失効では、やり直しの対象を残さない
@@ -548,7 +575,7 @@ final class APITokenTests: XCTestCase {
         client.respondAPITokens([])
         await revoke.value
 
-        XCTAssertNil(model.unfinishedAlarmCancelTokenID)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
     }
 
     /// 最初の失効の要求が失敗した時は、エラーを出し、一覧を読み直さずに終える (失効していないため、送り直しもしない)

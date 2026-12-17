@@ -2377,6 +2377,35 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
   });
 
+  it("取り消しの push を送っている間に登録し直されたら、古い取り消しの配送結果で新しい世代の記録を上書きしない", async () => {
+    await registerDevice();
+    const alarmID = await postAlarm((await issueApiToken()).token, FIRE_AT);
+    const alarmRef = userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID);
+    let interleaved = false;
+
+    await cancelAlarm(
+      {
+        ...context.deps,
+        // 取り消しの push を送る間に、同じ id の登録し直しとその取り消し (どの端末にも届かなかった) が済んだ状態を作る
+        sendPush: async (messages) => {
+          if (!interleaved) {
+            interleaved = true;
+            await alarmRef.update({
+              status: "canceled",
+              updatedAt: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 60 * 1000)),
+              cancelPushPending: true,
+            });
+          }
+          return context.deps.sendPush(messages);
+        },
+      },
+      context.uid,
+      alarmID,
+    );
+
+    expect((await alarmRef.get()).get("cancelPushPending")).toBe(true);
+  });
+
   it("トークンの失効からの取り消しは、別のトークンが同じ id で登録し直したアラームを取り消さない", async () => {
     await registerDevice();
     const { first, second } = await issueTwoTokens();

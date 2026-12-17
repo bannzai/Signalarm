@@ -90,7 +90,7 @@ struct APITokenView: View {
                         .accessibilityIdentifier("api_token_error")
                 }
 
-                if model.unfinishedAlarmCancelTokenID != nil {
+                if !model.unfinishedAlarmCancelTokenIDs.isEmpty {
                     Button {
                         Task { await model.retryCancellingAlarms() }
                     } label: {

@@ -21,10 +21,10 @@ final class APITokenModel {
     private var tokensMutationCount = 0
     /// 直前の操作で発生したエラーの説明。成功したら nil に戻す
     private(set) var errorMessage: String?
-    /// 失効は済んだが、アラームを取り消しきれなかったトークンの id。取り消しきれていなければ nil。
+    /// 失効は済んだが、アラームを取り消しきれなかったトークンの id。取り消しきれたトークンは除く。
     /// 失効したトークンは一覧に出なくなるため、取り消しをやり直す操作 (`retryCancellingAlarms`) の対象としてここに持つ。
     /// アプリを終了すると失われる (ホームのアラームの一覧から 1 件ずつ取り消せるため、端末に保存しない)
-    private(set) var unfinishedAlarmCancelTokenID: String?
+    private(set) var unfinishedAlarmCancelTokenIDs: Set<String> = []
     /// 発行直後のトークン。新しいトークンのカードを、画面から明示的に閉じるまで出すために保持する
     private(set) var issued: IssuedAPIToken?
     /// 表示中のペイウォールの文脈。発行が無料プランの上限 (`plan_limit_exceeded`) で拒否された時に立て、画面が sheet で開く。
@@ -178,17 +178,21 @@ final class APITokenModel {
         }
     }
 
-    /// 失効の後に取り消しきれなかった `unfinishedAlarmCancelTokenID` のアラームを、もう一度取り消す。
-    /// 取り消しきれたら `errorMessage` を消し、まだ残れば取り消せなかったことを出す。対象が無ければ何もしない
+    /// 失効の後に取り消しきれなかった `unfinishedAlarmCancelTokenIDs` のトークンのアラームを、トークンごとにもう一度取り消す。
+    /// すべて取り消しきれたら `errorMessage` を消し、まだ残るトークンがあれば取り消せなかったことを出す。対象が無ければ何もしない
     func retryCancellingAlarms() async {
-        guard let tokenID = unfinishedAlarmCancelTokenID else { return }
+        guard !unfinishedAlarmCancelTokenIDs.isEmpty else { return }
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
-        errorMessage = await cancelRemainingAlarms(tokenID: tokenID)
+        var cancelErrorMessage: String?
+        for tokenID in unfinishedAlarmCancelTokenIDs.sorted() {
+            cancelErrorMessage = await cancelRemainingAlarms(tokenID: tokenID) ?? cancelErrorMessage
+        }
+        errorMessage = cancelErrorMessage
     }
 
     /// 失効済みのトークン tokenID の、取り消しが端末へ届いていないアラームの数を確かめ、0 になるか減らなくなるまで失効の要求を送り直して取り消す。
-    /// 取り消しきれなければ `unfinishedAlarmCancelTokenID` に tokenID を残して説明を返し、取り消しきれたら nil にして nil を返す
+    /// 取り消しきれなければ `unfinishedAlarmCancelTokenIDs` に tokenID を残して説明を返し、取り消しきれたら tokenID を除いて nil を返す
     private func cancelRemainingAlarms(tokenID: String) async -> String? {
         do {
             var remainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
@@ -198,13 +202,17 @@ final class APITokenModel {
                 guard nextRemainingAlarmCount < remainingAlarmCount else { break }
                 remainingAlarmCount = nextRemainingAlarmCount
             }
-            unfinishedAlarmCancelTokenID = remainingAlarmCount > 0 ? tokenID : nil
+            if remainingAlarmCount > 0 {
+                unfinishedAlarmCancelTokenIDs.insert(tokenID)
+            } else {
+                unfinishedAlarmCancelTokenIDs.remove(tokenID)
+            }
             // ja: トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。
             return remainingAlarmCount > 0
                 ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount) alarms. Please try again.")
                 : nil
         } catch {
-            unfinishedAlarmCancelTokenID = tokenID
+            unfinishedAlarmCancelTokenIDs.insert(tokenID)
             // ja: トークンを失効させましたが、アラームを取り消せませんでした: %@
             return String(localized: "Revoked the token, but couldn't cancel its alarms: \(error.localizedDescription)")
         }

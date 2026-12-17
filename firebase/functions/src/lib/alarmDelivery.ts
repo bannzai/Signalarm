@@ -236,6 +236,7 @@ export interface CanceledAlarm {
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
  * どの端末にも取り消しの push が届かなかった時は cancelPushPending を立て、トークンの失効の送り直し (cancelPendingAlarms) で送り直す。
+ * 配送結果と cancelPushPending は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * アラームが無ければ null を返す
  */
 export async function cancelAlarm(
@@ -247,7 +248,7 @@ export async function cancelAlarm(
 ): Promise<CanceledAlarm | null> {
   const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
   const now = deps.now();
-  const snapshot = await deps.firestore.runTransaction(async (transaction) => {
+  const canceled = await deps.firestore.runTransaction(async (transaction) => {
     const alarmSnapshot = await transaction.get(alarmRef);
     if (!alarmSnapshot.exists) {
       return null;
@@ -278,11 +279,17 @@ export async function cancelAlarm(
         reportedAt: Timestamp.fromDate(now),
       } satisfies DeviceReport);
     }
-    return alarmSnapshot;
+    return {
+      snapshot: alarmSnapshot,
+      // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
+      generation:
+        alarmSnapshot.get("status") !== "canceled" ? Timestamp.fromDate(now) : (alarmSnapshot.get("updatedAt") as Timestamp),
+    };
   });
-  if (!snapshot) {
+  if (!canceled) {
     return null;
   }
+  const { snapshot, generation } = canceled;
   const state = await currentAlarmState(deps, uid, alarmID, {
     status: "canceled",
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
@@ -299,10 +306,17 @@ export async function cancelAlarm(
     state,
     reportingDeviceID,
   );
-  await alarmRef.update({
-    delivery: deliveryRecordOf(deps, delivered.delivery),
-    // 送っている間に同じ id で登録し直された時 (状態が scheduled) は、送り直す取り消しは無い
-    cancelPushPending: delivered.state.status === "canceled" && cancelPushFailed(delivered.delivery),
+  // 送っている間に同じ id で登録し直された (や、その後にまた取り消された) 時は、文書はもう別の世代のため、
+  // この取り消しの配送結果で後の世代の delivery と cancelPushPending を上書きしない
+  await deps.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(alarmRef);
+    if (!current.exists || !(current.get("updatedAt") as Timestamp).isEqual(generation)) {
+      return;
+    }
+    transaction.update(alarmRef, {
+      delivery: deliveryRecordOf(deps, delivered.delivery),
+      cancelPushPending: cancelPushFailed(delivered.delivery),
+    });
   });
   return delivered;
 }
