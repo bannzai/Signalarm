@@ -687,7 +687,9 @@ final class APITokenUsageExampleSendingTests: XCTestCase {
             return (201, Data("{\"id\":\"a\",\"status\":\"scheduled\",\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":1,\"failure_count\":0}}".utf8))
         }
 
-        XCTAssertEqual(try await makeModel().sendUsageExample(issued: issued), Date(timeIntervalSince1970: 1_788_418_800))
+        let fireDate = try await makeModel().sendUsageExample(issued: issued)
+
+        XCTAssertEqual(fireDate, Date(timeIntervalSince1970: 1_788_418_800))
     }
 
     /// 2xx でない応答は、サーバーの error.code と message を持つエラーにする
