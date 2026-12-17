@@ -195,20 +195,29 @@ final class APITokenModel {
     }
 
     /// トークン id を失効させ、`cancelsAlarms` が true ならアラームも取り消して、一覧を読み直す。画面に出す説明を返し、すべて済んだら nil を返す。
-    /// 失効の要求が失敗した時は一覧を読み直さずに説明を返し、`cancelsAlarms` が true なら id を失効が済んだか分からないトークンとしてやり直しの対象に残す
+    /// 失効の要求が失敗した時は一覧を読み直さずに説明を返し、`cancelsAlarms` が true なら id を失効が済んだか分からないトークンとしてやり直しの対象に残す。
+    /// サーバーが失効させずに断った時 (`AlarmifyAPIError.rejectsAPITokenRevoke`) と、アラームを残す失効が済んだ時は、id をやり直しの対象から外す
     private func revokeAndCancelAlarms(id: String, cancelsAlarms: Bool) async -> String? {
         do {
             try await client.revokeAPIToken(id: id, cancelsAlarms: cancelsAlarms)
         } catch {
-            // 応答の前に通信が切れた・時間切れになった時も、サーバーは失効を確定させた後に取り消している途中の場合がある。
-            // 失効したトークンは一覧から消え、この画面から取り消しをやり直せなくなるため、やり直しの対象に残す
-            if cancelsAlarms {
+            if (error as? AlarmifyAPIError)?.rejectsAPITokenRevoke == true {
+                // サーバーは失効させずに断っており、送り直しても同じ応答になるため、やり直しの対象から外す
+                unfinishedAlarmCancelTokenIDs.remove(id)
+                unconfirmedRevokeTokenIDs.remove(id)
+            } else if cancelsAlarms {
+                // 応答の前に通信が切れた・時間切れになった時も、サーバーは失効を確定させた後に取り消している途中の場合がある。
+                // 失効したトークンは一覧から消え、この画面から取り消しをやり直せなくなるため、やり直しの対象に残す
                 unfinishedAlarmCancelTokenIDs.insert(id)
                 unconfirmedRevokeTokenIDs.insert(id)
             }
             return error.localizedDescription
         }
         unconfirmedRevokeTokenIDs.remove(id)
+        // アラームを残すと選び直して失効できた時は、前に選んだ取り消しをやり直さない
+        if !cancelsAlarms {
+            unfinishedAlarmCancelTokenIDs.remove(id)
+        }
         // ここから先はサーバーで失効が済んでいる。続きの取り消しに失敗しても、一覧は失効した状態に読み直す
         // 失効させたトークンの平文を表示にも端末にも残さない
         if issued?.token.id == id { issued = nil }

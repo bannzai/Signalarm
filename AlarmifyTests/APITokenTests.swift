@@ -683,6 +683,51 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read("tok_1"))
     }
 
+    /// サーバーが失効させずに断った時 (トークンが無い) は、アラームも取り消す失効でもやり直しの対象に残さない。
+    /// 通信の失敗のように失効が済んだか分からない時は残す (送り直すと同じ応答になる断りと分ける)
+    @MainActor
+    func testRevokeRejectedByTheServerLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let rejected = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: .server(statusCode: 404, code: "not_found", message: "API token not found"))
+        await rejected.value
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+
+        let failed = Task { await model.revoke(id: "tok_2", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: .server(statusCode: 500, code: "internal", message: "boom"))
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_2"])
+    }
+
+    /// アラームも取り消す失効が失敗した後に、アラームを残すと選び直して失効できた時は、やり直しの対象から外す
+    /// (やり直しで、残すと選んだアラームを取り消さないため)
+    @MainActor
+    func testRevokeKeepingAlarmsAfterAFailedRevokeLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let failed = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        let keeping = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await keeping.value
+
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNil(model.errorMessage)
+    }
+
     /// アラームを残す失効の要求が失敗した時は、取り消しのやり直しの対象に残さない (取り消すアラームが無いため)
     @MainActor
     func testFailedRevokeKeepingAlarmsLeavesNothingToRetry() async throws {
@@ -926,9 +971,9 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
         lock.withLock { pendingRevokes.removeFirst() }.resume()
     }
 
-    /// いちばん古い失効を失敗させる
-    func failRevoke() {
-        lock.withLock { pendingRevokes.removeFirst() }.resume(throwing: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+    /// いちばん古い失効を error で失敗させる。既定の 500 は、サーバーが失効させたか分からない失敗 (やり直しの対象に残る側) を表すため
+    func failRevoke(error: AlarmifyAPIError = .server(statusCode: 500, code: "internal", message: "boom")) {
+        lock.withLock { pendingRevokes.removeFirst() }.resume(throwing: error)
     }
 
     /// 応答を待っている一覧の取得の数
