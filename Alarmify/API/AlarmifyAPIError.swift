@@ -49,8 +49,8 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
     }
 
     /// トークンの失効 (`DELETE /v1/api-tokens/{id}`) を、サーバーが失効させる前に断る応答のコード。
-    /// トークンが無い (`not_found`)、問い合わせの値がスキーマに合わない (`invalid_argument`)、アカウントが削除処理中 (`account_deleted`)
-    static let apiTokenRevokeRejectedCodes: Set<String> = ["not_found", "invalid_argument", "account_deleted"]
+    /// トークンが無い (`not_found`)、問い合わせの値がスキーマに合わない (`invalid_argument`)
+    static let apiTokenRevokeRejectedCodes: Set<String> = ["not_found", "invalid_argument"]
 
     /// トークンの失効を、サーバーが失効させずに断った応答かどうか。送り直しても同じ応答になるため、取り消しのやり直しの対象から外す判定に使う
     var rejectsAPITokenRevoke: Bool {
