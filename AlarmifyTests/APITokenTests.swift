@@ -828,7 +828,13 @@ final class APITokenTests: XCTestCase {
         let keeping = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
         try await client.waitForPendingRevokes(count: 1)
         let revokeRequestCountWhileKeeping = client.revokeRequestCount
-        await model.retryCancellingAlarms()
+        // 取り消しの要求を送るとその応答を待って戻らないため、戻ることを上限つきで待ち、戻らなければ落とす
+        let retried = expectation(description: "retry returned without sending a request")
+        Task {
+            await model.retryCancellingAlarms()
+            retried.fulfill()
+        }
+        await fulfillment(of: [retried], timeout: 5)
 
         XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWhileKeeping)
         XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
