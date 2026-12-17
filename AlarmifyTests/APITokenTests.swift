@@ -649,6 +649,23 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(model.issued?.token.id, "tok_2")
         XCTAssertEqual(store.read("tok_2"), "alm_2b3c_secret")
         XCTAssertEqual(model.tokens.map(\.id), ["tok_2"])
+        // アラームも取り消す失効の要求は、サーバーで失効だけが済んでいる場合があるため、取り消しのやり直しの対象に残す
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_2"])
+    }
+
+    /// アラームを残す失効の要求が失敗した時は、取り消しのやり直しの対象に残さない (取り消すアラームが無いため)
+    @MainActor
+    func testFailedRevokeKeepingAlarmsLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
     }
 
     /// 失効の後の一覧の読み直しに失敗した時も、エラーを出して終える (取り消しに失敗していなければ読み直しのエラーを出す)
