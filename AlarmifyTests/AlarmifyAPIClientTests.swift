@@ -693,6 +693,7 @@ final class AlarmifyAPIErrorDescriptionTests: XCTestCase {
         "device_limit_exceeded": "登録できる端末の数の上限に達しました。",
         "rate_limited": "リクエストが多すぎます。しばらく待ってからもう一度お試しください。",
         "account_deleted": "このアカウントは削除されています。",
+        "no_device_registered": "この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。",
     ]
 
     /// アプリに同梱した表示言語 (`en` / `ja`) の .lproj から、code に対応する文を引く

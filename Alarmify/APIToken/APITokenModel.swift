@@ -39,7 +39,7 @@ final class APITokenModel {
 
     /// 平文の置き場。通信をスタブに差し替えている間は保存しない (開発者メニューで切り替わるため、保持せず毎回選ぶ)
     private var secretStore: APITokenSecretStore {
-        secretStoreOverride ?? (session.settings.stubAPIClient ? .disabled : .keychain)
+        secretStoreOverride ?? .selected(stubAPIClient: session.settings.stubAPIClient)
     }
 
     /// トークンの平文。発行直後のものか、この端末で発行して保存してあるもの。どちらも無ければ nil (別の端末で発行したトークン等)

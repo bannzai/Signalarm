@@ -3940,12 +3940,32 @@
         }
       }
     },
+    "Allow alarms in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定でアラームを許可"
+          }
+        }
+      }
+    },
     "Allow notifications" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知を許可"
+          }
+        }
+      }
+    },
+    "Allow notifications in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で通知を許可"
           }
         }
       }

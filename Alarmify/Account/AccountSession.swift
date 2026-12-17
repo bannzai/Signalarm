@@ -244,7 +244,8 @@ final class AccountSession {
     /// Apple のアカウントへ切り替えた後に、統合・端末登録・購入の結び付けをやり直す。
     /// 購入は RevenueCat の logIn だけでは元の App User ID (匿名アカウントの uid) に残るため、StoreKit の購入を送り直して
     /// プロジェクトの restore behavior (既定の Transfer to new App User ID) で Apple 側の uid へ移す
-    /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する
+    /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する。
+    /// この端末の keychain に保存した API トークンの平文はすべて消す (切り替え先のアカウントのものも消え、レシピ等はプレースホルダになる)
     private func switchAccount(uid newUid: String) async {
         // 切り替え前のアカウントで発行したトークンは統合で削除されるため、その平文を端末に残さない
         APITokenSecretStore.keychain.deleteAll()
@@ -422,7 +423,8 @@ final class AccountSession {
     /// 端末内の AlarmKit のアラームには触れない (公開している削除手順の記載と揃える)。
     /// サーバーの削除に失敗した場合はサインイン状態を変えずにエラーを投げる (削除できていないアカウントを画面から消さない)。
     /// Apple の認証情報がリンクされていれば、先に Apple のトークンを失効させる。失効できなければ削除に進まずエラーを投げる
-    /// (失効させないまま Firebase のユーザーを消すと、失効させる手段が残らない)。ユーザーが Apple のシートを閉じた時も同じく中断する
+    /// (失効させないまま Firebase のユーザーを消すと、失効させる手段が残らない)。ユーザーが Apple のシートを閉じた時も同じく中断する。
+    /// サーバーの削除に成功したら、この端末の keychain に保存した API トークンの平文をすべて消す (通信をスタブにしている間は消さない)
     func deleteAccount() async throws {
         // Sign in with Apple の途中で削除すると、確認した時とは別のアカウントを消し得る
         guard !appleSignInInProgress, !accountDeletionInProgress else { throw AppleSignInError.accountOperationInProgress }

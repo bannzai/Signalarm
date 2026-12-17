@@ -214,4 +214,16 @@ struct APITokenSecretStore: Sendable {
 
     /// 何も保存しない置き場。通信をスタブに差し替えている間 (開発者メニュー) に使い、偽のトークンを keychain に残さない
     static let disabled = APITokenSecretStore(save: { _, _ in }, read: { _ in nil }, delete: { _ in }, deleteAll: {})
+
+    /// 画面が使う置き場。通信をスタブに差し替えている間は `disabled`、それ以外は `keychain`
+    /// - Parameter stubAPIClient: 開発者メニューの「通信をスタブに差し替える」の値。切り替わるため、呼ぶ側は保持せず毎回渡す
+    static func selected(stubAPIClient: Bool) -> APITokenSecretStore {
+        stubAPIClient ? .disabled : .keychain
+    }
+
+    /// 一覧の順で最初に平文が保存されているトークンの平文。1 件も無ければ nil (別の端末で発行したトークンだけの時等)
+    /// - Parameter tokens: サインイン中のアカウントのトークン一覧。連携レシピに埋める 1 件を選ぶのに使う
+    func firstSecret(tokens: [APIToken]) -> String? {
+        tokens.lazy.compactMap { read($0.id) }.first
+    }
 }

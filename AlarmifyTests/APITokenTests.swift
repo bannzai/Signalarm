@@ -3,6 +3,7 @@ import XCTest
 
 /// API トークン画面の表示ロジック (curl の例・スタブ経由の一覧と失効) のテスト
 final class APITokenTests: XCTestCase {
+    /// curl の例は 1 行で、発行したトークンの平文と「送ってから 60 秒後」(fire_in) を含む
     func testCurlExampleIsASingleLineWithTheSecretAndFireIn() {
         XCTAssertEqual(
             APITokenUsageExample.curl(secret: "alm_1a2b_secret", backend: .production),
@@ -83,27 +84,27 @@ final class APITokenTests: XCTestCase {
     /// keychain の置き場は、id ごとに保存・上書き・削除でき、全件の削除でほかの id も消える
     func testKeychainSecretStoreSavesOverwritesAndDeletesPerToken() throws {
         let store = APITokenSecretStore.keychain
-        let first = "test-\(UUID().uuidString)"
-        let second = "test-\(UUID().uuidString)"
+        let firstTokenID = "test-\(UUID().uuidString)"
+        let secondTokenID = "test-\(UUID().uuidString)"
         defer {
-            store.delete(first)
-            store.delete(second)
+            store.delete(firstTokenID)
+            store.delete(secondTokenID)
         }
-        store.save("secret-1", first)
+        store.save("secret-1", firstTokenID)
         // 署名なしのテストのビルドは keychain を扱えず、保存が何もしない (DeviceIdentifier の退避と同じ事情)
-        try XCTSkipIf(store.read(first) == nil, "この構成では keychain を扱えない")
+        try XCTSkipIf(store.read(firstTokenID) == nil, "この構成では keychain を扱えない")
 
-        store.save("secret-2", second)
-        store.save("secret-1b", first)
-        XCTAssertEqual(store.read(first), "secret-1b")
-        XCTAssertEqual(store.read(second), "secret-2")
+        store.save("secret-2", secondTokenID)
+        store.save("secret-1b", firstTokenID)
+        XCTAssertEqual(store.read(firstTokenID), "secret-1b")
+        XCTAssertEqual(store.read(secondTokenID), "secret-2")
 
-        store.delete(first)
-        XCTAssertNil(store.read(first))
-        XCTAssertEqual(store.read(second), "secret-2")
+        store.delete(firstTokenID)
+        XCTAssertNil(store.read(firstTokenID))
+        XCTAssertEqual(store.read(secondTokenID), "secret-2")
 
         store.deleteAll()
-        XCTAssertNil(store.read(second))
+        XCTAssertNil(store.read(secondTokenID))
     }
 
     /// アプリから送るリクエストは、curl の例と同じ宛先・ヘッダー・本文になる
@@ -123,6 +124,7 @@ final class APITokenTests: XCTestCase {
 
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 201), Date(timeIntervalSince1970: 1_788_418_800))
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 200), Date(timeIntervalSince1970: 1_788_418_800))
+        XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 299), Date(timeIntervalSince1970: 1_788_418_800))
     }
 
     /// 成功でない応答は、サーバーの error.code と message を持つエラーにする (画面に JSON をそのまま出さない)
@@ -143,6 +145,33 @@ final class APITokenTests: XCTestCase {
         XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("not json".utf8), statusCode: 201)) { error in
             XCTAssertEqual(error as? AlarmifyAPIError, .invalidResponse(detail: "not json"))
         }
+    }
+
+    /// 通信をスタブに差し替えている間は保存しない置き場、それ以外は keychain を選ぶ
+    func testSelectedSecretStoreIsDisabledWhileStubbing() {
+        let tokenID = "test-\(UUID().uuidString)"
+        let stubbing = APITokenSecretStore.selected(stubAPIClient: true)
+        defer { APITokenSecretStore.keychain.delete(tokenID) }
+
+        stubbing.save("secret", tokenID)
+
+        XCTAssertNil(stubbing.read(tokenID))
+        XCTAssertNil(APITokenSecretStore.keychain.read(tokenID))
+    }
+
+    /// 連携レシピに埋める平文は、一覧の順で最初に平文が保存されているトークンのもの。1 件も無ければ nil
+    @MainActor
+    func testFirstSecretPicksTheFirstTokenWithAStoredSecret() {
+        let store = inMemorySecretStore()
+        let tokens = ["a", "b", "c"].map { APIToken(id: $0, name: "Signalarm", prefix: "alm_\($0)", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil) }
+
+        XCTAssertNil(store.firstSecret(tokens: []))
+        XCTAssertNil(store.firstSecret(tokens: tokens))
+
+        store.save("secret-c", "c")
+        store.save("secret-b", "b")
+        XCTAssertEqual(store.firstSecret(tokens: tokens), "secret-b")
+        XCTAssertNil(APITokenSecretStore.disabled.firstSecret(tokens: tokens))
     }
 
     /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない

@@ -8,6 +8,45 @@ extension String {
     static let onboardingCompleted = "onboardingCompleted"
 }
 
+/// オンボーディングのトークンの画面で、この iPhone から例のリクエストを送る前に要る操作。
+/// 権限の画面は「あとで」で飛ばせるため、権限が揃っていないまま送ると、送信は成功するのにアラームが鳴らない
+enum UsageExamplePrerequisite: Equatable {
+    /// 送ってよい
+    case ready
+    /// AlarmKit の権限をまだ求めていない。求めるダイアログを出す
+    case requestAlarms
+    /// AlarmKit の権限を拒否済み。ダイアログは出ないため設定アプリへ誘導する
+    case openSettingsForAlarms
+    /// 通知の権限をまだ求めていない。求めるダイアログを出す
+    case requestNotifications
+    /// 通知の権限を拒否済み。ダイアログは出ないため設定アプリへ誘導する
+    case openSettingsForNotifications
+
+    /// 権限の状態から、送る前に要る操作を決める。AlarmKit の権限を先に確かめる (アラームの登録に必ず要るため)。
+    /// 通知は visible push で届ける経路 (Notification Service Extension) に要る。仮の許可 (provisional / ephemeral) は届くため送ってよいとする
+    /// - Parameters:
+    ///   - alarm: AlarmKit の権限の状態 (`AlarmKitScheduler.authorizationState`)
+    ///   - notification: 通知の権限の状態 (`UNNotificationSettings.authorizationStatus`)
+    static func evaluate(alarm: AlarmManager.AuthorizationState, notification: UNAuthorizationStatus) -> UsageExamplePrerequisite {
+        switch alarm {
+        case .authorized:
+            break
+        case .denied:
+            return .openSettingsForAlarms
+        default:
+            return .requestAlarms
+        }
+        switch notification {
+        case .denied:
+            return .openSettingsForNotifications
+        case .notDetermined:
+            return .requestNotifications
+        default:
+            return .ready
+        }
+    }
+}
+
 /// 初回起動のオンボーディング (4 画面)。設計の根拠と確定コピーは design_handoff/onboarding-rationale.md、
 /// 画面ごとの構成は design_handoff/screens/onboarding.md。
 /// 権限の要求・トークンの発行は通常利用と同じ関数を呼び、専用の経路を作らない。
@@ -23,8 +62,14 @@ struct OnboardingView: View {
     }
 
     @AppStorage(.onboardingCompleted) private var onboardingCompleted = false
+    /// 権限を拒否済みの時に、OS の設定アプリを開くのに使う
+    @Environment(\.openURL) private var openURL
     @State private var step: Step = .concept
     @State private var tokenModel = APITokenModel()
+    /// AlarmKit の権限の状態。トークンの画面で、例のリクエストを送る前に確かめる
+    @State private var alarmAuthorization = AlarmKitScheduler.authorizationState
+    /// 通知の権限の状態。`notificationSettings()` が非同期のため、初期値は未確認として扱い、トークンの画面に入った時に読み直す
+    @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
     /// この iPhone から送った例のリクエストでアラームが鳴る日時。送った後はカウントダウンのカードを出す
     @State private var usageExampleFireDate: Date?
     /// 例のリクエストの送信が進行中かどうか (連打による重複登録を防ぐ)
@@ -71,6 +116,13 @@ struct OnboardingView: View {
         }
         .screenBackground()
         .animation(.easeInOut(duration: 0.2), value: step)
+        .task(id: step) {
+            await refreshAuthorization()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            // OS の設定アプリで権限を変えて戻ってきた時に、トークンの画面のボタンを切り替える
+            Task { await refreshAuthorization() }
+        }
     }
 
     // MARK: - 見出し
@@ -375,7 +427,7 @@ struct OnboardingView: View {
                 notNowButton(next: .push)
             case .push:
                 Button {
-                    Task { await requestNotificationAuthorization() }
+                    Task { await requestNotificationAuthorization(then: .token) }
                 } label: {
                     // ja: 通知を許可
                     Text("Allow notifications")
@@ -385,15 +437,7 @@ struct OnboardingView: View {
                 notNowButton(next: .token)
             case .token:
                 if let issued = tokenModel.issued, usageExampleFireDate == nil {
-                    Button {
-                        Task { await sendUsageExample(issued: issued) }
-                    } label: {
-                        // ja: この iPhone から同じリクエストを送る
-                        Label("Send the same request from this iPhone", systemImage: "bell.and.waves.left.and.right")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(usageExampleSending)
-                    .accessibilityIdentifier("onboarding_send_usage_example")
+                    usageExampleButton(issued: issued)
                     Button {
                         complete()
                     } label: {
@@ -423,6 +467,59 @@ struct OnboardingView: View {
         }
     }
 
+    /// トークンの画面の主ボタン。権限が揃っていれば例のリクエストを送り、揃っていなければ先に権限を求めるか設定アプリへ誘導する
+    @ViewBuilder
+    private func usageExampleButton(issued: IssuedAPIToken) -> some View {
+        switch UsageExamplePrerequisite.evaluate(alarm: alarmAuthorization, notification: notificationAuthorization) {
+        case .ready:
+            Button {
+                Task { await sendUsageExample(issued: issued) }
+            } label: {
+                // ja: この iPhone から同じリクエストを送る
+                Label("Send the same request from this iPhone", systemImage: "bell.and.waves.left.and.right")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(usageExampleSending)
+            .accessibilityIdentifier("onboarding_send_usage_example")
+        case .requestAlarms:
+            Button {
+                Task { await requestAlarmAuthorization(then: nil) }
+            } label: {
+                // ja: アラームを許可
+                Text("Allow alarms")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_allow_alarms")
+        case .openSettingsForAlarms:
+            Button {
+                openSystemSettings()
+            } label: {
+                // ja: 設定でアラームを許可
+                Text("Allow alarms in Settings")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_open_settings")
+        case .requestNotifications:
+            Button {
+                Task { await requestNotificationAuthorization(then: nil) }
+            } label: {
+                // ja: 通知を許可
+                Text("Allow notifications")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_allow_notifications")
+        case .openSettingsForNotifications:
+            Button {
+                openSystemSettings()
+            } label: {
+                // ja: 設定で通知を許可
+                Text("Allow notifications in Settings")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_open_notification_settings")
+        }
+    }
+
     /// 権限の画面の「あとで」ボタン。権限を求めずに `next` の画面へ進む (権限は後から設定 > Permissions で許可できる)
     private func notNowButton(next: Step) -> some View {
         Button {
@@ -449,20 +546,38 @@ struct OnboardingView: View {
         onboardingCompleted = true
     }
 
-    /// AlarmKit の権限を要求する。結果にかかわらず `next` へ進む (拒否時の再要求は設定 > Permissions から)
-    private func requestAlarmAuthorization(then next: Step) async {
+    /// AlarmKit と通知の権限の状態を読み直す (トークンの画面に入った時と、設定アプリから戻ってきた時)
+    private func refreshAuthorization() async {
+        alarmAuthorization = AlarmKitScheduler.authorizationState
+        notificationAuthorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// OS の設定アプリのこのアプリの画面を開く。拒否済みの権限は requestAuthorization がダイアログを出さないため、ここから許可してもらう
+    private func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(url)
+    }
+
+    /// AlarmKit の権限を要求する。結果にかかわらず `next` へ進む (拒否時の再要求は設定 > Permissions から)。
+    /// `next` が nil (トークンの画面からの要求) なら同じ画面に留まり、権限の状態を読み直して主ボタンを切り替える
+    private func requestAlarmAuthorization(then next: Step?) async {
         do {
             _ = try await AlarmKitScheduler.requestAuthorization()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
-        advance(to: next)
+        if let next {
+            advance(to: next)
+        } else {
+            await refreshAuthorization()
+        }
     }
 
-    /// 通知の権限を要求し、結果にかかわらず APNs へ登録して次へ進む
-    /// (許可の有無に関わらずデバイストークンは取得できる。AppDelegate は起動時に登録だけを行い、権限の要求はここと設定に任せる)
-    private func requestNotificationAuthorization() async {
+    /// 通知の権限を要求し、結果にかかわらず APNs へ登録して `next` へ進む
+    /// (許可の有無に関わらずデバイストークンは取得できる。AppDelegate は起動時に登録だけを行い、権限の要求はここと設定に任せる)。
+    /// `next` が nil (トークンの画面からの要求) なら同じ画面に留まり、権限の状態を読み直して主ボタンを切り替える
+    private func requestNotificationAuthorization(then next: Step?) async {
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             errorMessage = nil
@@ -470,7 +585,11 @@ struct OnboardingView: View {
             errorMessage = error.localizedDescription
         }
         UIApplication.shared.registerForRemoteNotifications()
-        advance(to: .token)
+        if let next {
+            advance(to: next)
+        } else {
+            await refreshAuthorization()
+        }
     }
 
     /// 最初のトークンを発行する。既にトークンがある (再オンボーディング) 場合は発行せず、この画面を飛ばす。

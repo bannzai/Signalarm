@@ -9,7 +9,8 @@ struct ContentView: View {
     @State private var errorMessage: String?
     /// 直近の履歴の取得と、その結果
     @State private var historyModel = HomeHistoryModel()
-    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すことと、連携の行の件数に使う
+    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すこと、連携の行の件数、
+    /// 連携レシピに埋める平文を keychain から引くのに使う
     @State private var tokens: [APIToken] = []
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
@@ -505,7 +506,7 @@ struct ContentView: View {
             NavigationLink {
                 // この端末で発行したトークンがあればその平文を埋める。無ければ (別の端末で発行した等) プレースホルダ入りで表示する。
                 // 通信をスタブに差し替えている間は keychain の実物を出さない
-                RecipesView(apiToken: session.settings.stubAPIClient ? nil : tokens.lazy.compactMap { APITokenSecretStore.keychain.read($0.id) }.first, backend: session.settings.backend)
+                RecipesView(apiToken: APITokenSecretStore.selected(stubAPIClient: session.settings.stubAPIClient).firstSecret(tokens: tokens), backend: session.settings.backend)
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "powerplug")
@@ -535,7 +536,8 @@ struct ContentView: View {
         await loadTokens()
     }
 
-    /// トークン一覧を読み直す。送信元の表示と件数のためだけに使うので、失敗しても履歴の表示は妨げず、前回の内容を残さない
+    /// トークン一覧を読み直す。送信元の表示・件数・連携レシピに埋める平文の選択に使う。
+    /// 失敗しても履歴の表示は妨げず、前回の内容を残さない (その間の連携レシピはプレースホルダ入りになる)
     private func loadTokens() async {
         #if DEBUG
         if isSnapshotUITest { return }
