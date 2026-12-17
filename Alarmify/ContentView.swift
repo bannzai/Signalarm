@@ -482,6 +482,8 @@ struct ContentView: View {
         VStack(spacing: 0) {
             NavigationLink {
                 APITokenView()
+                    // 発行・失効した結果を、件数と連携レシピに埋める平文の選択へ戻った時に反映する
+                    .onDisappear { Task { await loadTokens() } }
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "key.horizontal")

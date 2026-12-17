@@ -11171,7 +11171,7 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A tokent az 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
+            "value" : "A tokent a 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
           }
         },
         "id" : {

@@ -625,6 +625,14 @@ struct OnboardingView: View {
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+            // 端末の登録が無い・届けられなかった時は、案内のとおり待って押し直せば通るよう、ここで端末の登録をやり直す
+            // (オンボーディングの間は、ホームの前面復帰による登録のやり直しが走らないため)
+            switch error {
+            case AlarmifyAPIError.server(_, "no_device_registered"?, _), AlarmifyAPIError.notDelivered:
+                await AccountSession.shared.retryDeviceRegistration()
+            default:
+                break
+            }
         }
     }
 }
