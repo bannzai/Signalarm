@@ -936,7 +936,7 @@ func nextAlarmDay(fireDate: Date, now: Date, calendar: Calendar = .current) -> N
     return .later
 }
 
-/// ホームの直近の履歴。バックエンドの履歴の取得と、その結果 (履歴・エラー・読み込み中) を持つ
+/// ホームの直近の履歴。バックエンドの履歴の取得と、その結果 (履歴・続きのページの cursor・エラー・読み込み中) を持つ
 @MainActor
 @Observable
 final class HomeHistoryModel {

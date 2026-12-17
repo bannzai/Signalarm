@@ -152,7 +152,7 @@ final class AllHistoryLinkTests: XCTestCase {
     }
 }
 
-/// ホームの直近の履歴 (HomeHistoryModel) の読み込み中の表示のテスト。
+/// ホームの直近の履歴 (HomeHistoryModel) の読み込み中の表示と、続きのページの cursor のテスト。
 /// 引き下げ更新・アラームの変化・報告の送信後の取得は重なり得るため、先に終わった取得が、まだ実行中の取得の読み込み中を消さないことを確かめる
 final class HomeHistoryModelTests: XCTestCase {
     /// 2 件の取得が重なった時、先の取得が空の履歴で終わっても、後の取得が終わるまで読み込み中のまま
@@ -221,5 +221,25 @@ final class HomeHistoryModelTests: XCTestCase {
         await failed.value
         XCTAssertNil(model.nextCursor)
         XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// 未サインインで終わった取得も続きの cursor を消し、エラーは出さない (サインアウトの後に前のアカウントの続きへの導線を残さない)
+    @MainActor
+    func testClearsTheNextCursorWhenNotSignedIn() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let loaded = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "cursor-1"))
+        await loaded.value
+        XCTAssertEqual(model.nextCursor, "cursor-1")
+
+        let signedOut = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.failHistory(error: AlarmifyAPIError.notSignedIn)
+        await signedOut.value
+        XCTAssertNil(model.nextCursor)
+        XCTAssertNil(model.errorMessage)
     }
 }
