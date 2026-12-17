@@ -645,3 +645,63 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// このテストでは使わないため、呼ばれたら失敗させる
     func submitContactInquiry(inquiry: ContactInquiry) async throws { throw UnexpectedCall() }
 }
+
+/// 試しの送信 (`APITokenModel.sendUsageExample`) が、通信をスタブにしていない時に外部サービス向け API へ送り、応答を読むことを検証する
+final class APITokenUsageExampleSendingTests: XCTestCase {
+    /// 応答を `StubURLProtocol` で差し替える URLSession。setUp で作り、tearDown で捨てる
+    private var urlSession: URLSession!
+
+    override func setUp() {
+        super.setUp()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        urlSession = URLSession(configuration: configuration)
+    }
+
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        urlSession = nil
+        super.tearDown()
+    }
+
+    /// 発行直後のトークン。平文がリクエストの Authorization に入ることを確かめるため、ほかと区別できる値にする
+    private let issued = IssuedAPIToken(
+        token: APIToken(id: "tok_send", name: "default", prefix: "alm_send", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+        secret: "alm_send_secret"
+    )
+
+    /// 通信をスタブにしていない設定で、応答を差し替えた URLSession を使うモデル
+    @MainActor
+    private func makeModel() -> APITokenModel {
+        APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: false)), secretStoreOverride: .disabled, urlSession: urlSession)
+    }
+
+    /// 発行直後の平文を Bearer にして POST /v1/alarms へ送り、成功の応答の fire_at を発火日時として返す
+    @MainActor
+    func testSendUsageExamplePostsWithTheIssuedSecretAndReturnsFireAt() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path.hasSuffix("/v1/alarms"), true, request.url?.absoluteString ?? "")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer alm_send_secret")
+            XCTAssertEqual(String(decoding: StubURLProtocol.body(of: request), as: UTF8.self), APITokenUsageExample.body)
+            return (201, Data("{\"id\":\"a\",\"status\":\"scheduled\",\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":1,\"failure_count\":0}}".utf8))
+        }
+
+        XCTAssertEqual(try await makeModel().sendUsageExample(issued: issued), Date(timeIntervalSince1970: 1_788_418_800))
+    }
+
+    /// 2xx でない応答は、サーバーの error.code と message を持つエラーにする
+    @MainActor
+    func testSendUsageExampleThrowsServerErrorForAFailedResponse() async {
+        StubURLProtocol.handler = { _ in
+            (409, Data("{\"error\":{\"code\":\"no_device_registered\",\"message\":\"No device is registered to receive alarms\"}}".utf8))
+        }
+
+        do {
+            _ = try await makeModel().sendUsageExample(issued: issued)
+            XCTFail("2xx でない応答で発火日時を返した")
+        } catch {
+            XCTAssertEqual(error as? AlarmifyAPIError, .server(statusCode: 409, code: "no_device_registered", message: "No device is registered to receive alarms"))
+        }
+    }
+}
