@@ -359,8 +359,8 @@ struct CurlExampleWithFireTime: View {
         VStack(spacing: 8) {
             CodeBlock(code: curl, copyIdentifier: copyIdentifier)
             if !hasSecret {
-                // ja: %@ はこのトークンの値に置き換えてください。値は発行した iPhone にだけ保存されていて、この iPhone にはありません。
-                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with this token's value. It's saved only on the iPhone that issued it, not on this one.")
+                // ja: %@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません。
+                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with this token's value. It isn't saved on this iPhone.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -396,19 +396,24 @@ struct CurlExampleFireTimeNote: View {
             .accessibilityIdentifier("curl_example_fire_time")
     }
 
+    /// 送ってから鳴るまでの長さ (`APITokenUsageExample.fireDelay`) を端末の表示言語で書いたもの (例: 1 minute・1 分)
+    private var fireDelayText: String {
+        Duration.seconds(APITokenUsageExample.fireDelay).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
+    }
+
     /// 時間帯に入るか (`QuietHours.contains(date:)`) で文言を選んだ注記
     private var noteText: Text {
         switch quietHours?.contains(date: fireDate) {
         case true?:
-            // ja: このコマンドは 1 分後にアラームを鳴らす依頼ですが、今送ると %@ はこのトークンの鳴らさない時間帯に入るため鳴りません。
-            Text("This command asks for an alarm 1 minute after you send it, but sent now, \(fireDate, format: Self.fireDateFormat) falls in this token's quiet hours, so it won't ring.")
+            // ja: このコマンドは %1$@後にアラームを鳴らす依頼ですが、今送ると %2$@ はこのトークンの鳴らさない時間帯に入るため鳴りません。
+            Text("This command asks for an alarm \(fireDelayText) after you send it, but sent now, \(fireDate, format: Self.fireDateFormat) falls in this token's quiet hours, so it won't ring.")
         case nil where quietHours != nil:
             // 時間帯のタイムゾーンをこの端末が知らず判定できない時は、鳴ると言い切らない
-            // ja: このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。
-            Text("Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's \(fireDate, format: Self.fireDateFormat), unless it falls in this token's quiet hours.")
+            // ja: このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。
+            Text("Send this command and this iPhone's alarm rings \(fireDelayText) later. Sent now, that's \(fireDate, format: Self.fireDateFormat), unless it falls in this token's quiet hours.")
         default:
-            // ja: このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ に鳴ります。
-            Text("Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at \(fireDate, format: Self.fireDateFormat).")
+            // ja: このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ に鳴ります。
+            Text("Send this command and this iPhone's alarm rings \(fireDelayText) later. Sent now, it rings at \(fireDate, format: Self.fireDateFormat).")
         }
     }
 }

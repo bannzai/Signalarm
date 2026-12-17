@@ -137,7 +137,9 @@ enum APITokenUsageExample {
     }
 
     /// 登録の応答からアラームの発火日時 (`fire_at`) を読む。成功 (2xx) でない応答は、アプリ向け API と同じくサーバーのエラー (`error.code` ごとの文) にし、
-    /// 成功なのに `fire_at` を読めない応答は本文を添えたエラーにする
+    /// 成功なのに `fire_at` を読めない応答は本文を添えたエラーにする。
+    /// 成功でも `delivery.success_count` が 0 の応答 (push をどの端末にも渡せなかった) は、鳴らないので `notDelivered` にする
+    /// (サーバーは配送に失敗しても 2xx を返す。docs/api.md の Response)。`delivery` の無い応答は届いたかが分からないため発火日時を返す
     /// - Parameters:
     ///   - data: 応答の本文。成功の時は `fire_at` (小数秒つきの UTC。docs/api.md の Response) を含む JSON
     ///   - statusCode: 応答の HTTP ステータス
@@ -146,10 +148,14 @@ enum APITokenUsageExample {
             let error = URLSessionAlarmifyAPIClient.errorBody(from: data)
             throw AlarmifyAPIError.server(statusCode: statusCode, code: error.code, message: error.message)
         }
-        guard let fireDate = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["fire_at"] as? String)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let fireDate = (json?["fire_at"] as? String)
                   .flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) })
         else {
             throw AlarmifyAPIError.invalidResponse(detail: String(decoding: data, as: UTF8.self))
+        }
+        if let successCount = (json?["delivery"] as? [String: Any])?["success_count"] as? Int, successCount == 0 {
+            throw AlarmifyAPIError.notDelivered
         }
         return fireDate
     }
@@ -173,10 +179,11 @@ struct APITokenSecretStore: Sendable {
     private static let keychainService = "com.bannzai.Alarmify.apiTokenSecret"
 
     /// この置き場の項目を指す keychain の検索条件。`tokenID` が nil なら全件
-    private static func keychainQuery(tokenID: String?) -> [String: Any] {
+    /// - Parameter service: 項目を絞る service 名。アプリは `keychainService`、テストはアプリの保存を消さないよう別の名前を渡す
+    private static func keychainQuery(service: String, tokenID: String?) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
+            kSecAttrService as String: service,
         ]
         if let tokenID {
             query[kSecAttrAccount as String] = tokenID
@@ -187,17 +194,22 @@ struct APITokenSecretStore: Sendable {
     /// この端末の keychain に保存する置き場。項目は service が `keychainService`、account がトークンの id、値が平文 (UTF-8)。
     /// 画面を開いている間 (ロック解除中) にしか読まないため WhenUnlocked、発行した端末でだけ使えればよく iCloud やバックアップの復元で
     /// 別の端末へ移す必要が無いため ThisDeviceOnly にする (同期もしない)
-    static let keychain = APITokenSecretStore(
+    static let keychain = keychainStore(service: keychainService)
+
+    /// 指定した service 名の項目を使う keychain の置き場。アプリは `keychain` を使い、テストは別の service 名で作る
+    /// - Parameter service: 項目を絞る service 名
+    static func keychainStore(service: String) -> APITokenSecretStore {
+        APITokenSecretStore(
         save: { secret, tokenID in
-            var attributes = keychainQuery(tokenID: tokenID)
+            var attributes = keychainQuery(service: service, tokenID: tokenID)
             attributes[kSecValueData as String] = Data(secret.utf8)
             attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             if SecItemAdd(attributes as CFDictionary, nil) == errSecDuplicateItem {
-                _ = SecItemUpdate(keychainQuery(tokenID: tokenID) as CFDictionary, [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
+                _ = SecItemUpdate(keychainQuery(service: service, tokenID: tokenID) as CFDictionary, [kSecValueData as String: Data(secret.utf8)] as CFDictionary)
             }
         },
         read: { tokenID in
-            var query = keychainQuery(tokenID: tokenID)
+            var query = keychainQuery(service: service, tokenID: tokenID)
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
@@ -205,13 +217,28 @@ struct APITokenSecretStore: Sendable {
             return String(decoding: data, as: UTF8.self)
         },
         delete: { tokenID in
-            _ = SecItemDelete(keychainQuery(tokenID: tokenID) as CFDictionary)
+            _ = SecItemDelete(keychainQuery(service: service, tokenID: tokenID) as CFDictionary)
         },
         deleteAll: {
-            _ = SecItemDelete(keychainQuery(tokenID: nil) as CFDictionary)
+            _ = SecItemDelete(keychainQuery(service: service, tokenID: nil) as CFDictionary)
         }
-    )
+        )
+    }
 
     /// 何も保存しない置き場。通信をスタブに差し替えている間 (開発者メニュー) に使い、偽のトークンを keychain に残さない
     static let disabled = APITokenSecretStore(save: { _, _ in }, read: { _ in nil }, delete: { _ in }, deleteAll: {})
+
+    /// 画面が使う置き場。通信をスタブに差し替えている間は `disabled`、それ以外は `persistent`
+    /// - Parameters:
+    ///   - stubAPIClient: 開発者メニューの「通信をスタブに差し替える」の値。切り替わるため、呼ぶ側は保持せず毎回渡す
+    ///   - persistent: スタブでない時に使う置き場。アプリは既定の `keychain` を使い、テストは keychain を扱えない構成でも確かめられるよう差し替える
+    static func selected(stubAPIClient: Bool, persistent: APITokenSecretStore = .keychain) -> APITokenSecretStore {
+        stubAPIClient ? .disabled : persistent
+    }
+
+    /// 一覧の順で最初に平文が保存されているトークンの平文。1 件も無ければ nil (別の端末で発行したトークンだけの時等)
+    /// - Parameter tokens: サインイン中のアカウントのトークン一覧。連携レシピに埋める 1 件を選ぶのに使う
+    func firstSecret(tokens: [APIToken]) -> String? {
+        tokens.lazy.compactMap { read($0.id) }.first
+    }
 }

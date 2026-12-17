@@ -8,18 +8,18 @@ struct ContentView: View {
     @State private var session = AccountSession.shared
     @State private var alarms: [Alarm] = []
     @State private var errorMessage: String?
-    /// バックエンドの履歴 (新しい順)。件数の上限はサーバーがプランで決める
-    @State private var history: [AlarmHistoryEntry] = []
-    /// 履歴の取得に失敗したエラーの説明。成功したら nil
-    @State private var historyError: String?
-    /// 履歴を読み込み中かどうか。初回の空表示と「履歴なし」を区別する
-    @State private var historyLoading = false
-    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すことと、連携の行の件数に使う
+    /// 直近の履歴の取得と、その結果
+    @State private var historyModel = HomeHistoryModel()
+    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すこと、連携の行の件数、
+    /// 連携レシピに埋める平文を keychain から引くのに使う
     @State private var tokens: [APIToken] = []
+    /// トークン一覧の取得を始めた回数。取得ごとの番号に使う
+    @State private var tokensLoadGeneration = 0
+    /// `tokens` に結果を書いた取得の番号。これより前に始めて遅れて返った取得の結果で上書きしないために比べる
+    /// (最後に始めた取得と比べると、その取得が取り消された時に、先に始めた取得の結果まで捨てて読み直しが抜ける)
+    @State private var tokensAppliedGeneration = 0
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
-    /// ホームに出した履歴の続きのページ。Pro で続きがある時だけ値があり、すべての履歴の画面への導線を出す
-    @State private var historyNextCursor: String?
     /// アラームの権限。ホームの先頭の、鳴らない理由の表示に使う
     @State private var alarmAuthorization = AlarmKitScheduler.authorizationState
     /// 通知の権限。取得前は nil (取得前に「許可が無い」と出さない)
@@ -28,9 +28,6 @@ struct ContentView: View {
     @State private var permissionError: String?
     /// 設定アプリを開く (権限が拒否された時の直す操作)
     @Environment(\.openURL) private var openURL
-
-    /// 履歴の取得件数。無料プランはサーバー側で直近数件に切り詰められ、Pro はこの件数まで返る (ホームに収まる量)
-    private static let historyLimit = 20
 
     var body: some View {
         NavigationStack {
@@ -110,17 +107,17 @@ struct ContentView: View {
                 for await alarms in AlarmKitScheduler.alarmUpdates {
                     self.alarms = alarms
                     await session.flushAlarmApplyReports()
-                    await loadHistory()
+                    await historyModel.load()
                 }
             }
             .onChange(of: session.alarmApplyReportsFlushedAt) {
                 // この端末の反映結果がサーバーに届いたので、履歴の状態表示を読み直す
-                Task { await loadHistory() }
+                Task { await historyModel.load() }
             }
             .sheet(item: $paywallTrigger, onDismiss: {
                 // Pro を購入・復元して閉じた時に、無料プランの 3 件のままの履歴を読み直す (サーバーのプランは RevenueCat の webhook で変わるため、
                 // 反映が遅れていればこの読み直しではまだ 3 件で、次の再読み込みで増える)
-                Task { await loadHistory() }
+                Task { await historyModel.load() }
             }) { trigger in
                 PaywallPage(trigger: trigger)
             }
@@ -173,7 +170,7 @@ struct ContentView: View {
                         .lineLimit(2)
                     // 送信元のトークン。サーバーの履歴に同じ id があるものだけ分かる (アプリ内のテストアラームには無い)。
                     // 名前 (`APIToken.name`) は長さが決まらず 1 行の札に収まらないため、ここでは出さず API トークンの画面で出す
-                    if let prefix = history.first(where: { $0.id == nextAlarm.id.uuidString.lowercased() }).flatMap({ tokens.prefix(tokenID: $0.tokenID) }) {
+                    if let prefix = historyModel.history.first(where: { $0.id == nextAlarm.id.uuidString.lowercased() }).flatMap({ tokens.prefix(tokenID: $0.tokenID) }) {
                         Chip(text: Text(verbatim: prefix))
                     }
                 }
@@ -323,11 +320,11 @@ struct ContentView: View {
 
     private var historyCard: some View {
         VStack(spacing: 0) {
-            if historyLoading && history.isEmpty {
+            if historyModel.loading && historyModel.history.isEmpty {
                 ProgressView()
                     .rowPadding()
                     .frame(maxWidth: .infinity, alignment: .center)
-            } else if let historyError {
+            } else if let historyError = historyModel.errorMessage {
                 Text(historyError)
                     .font(.footnote)
                     .foregroundStyle(Color.destructive)
@@ -347,7 +344,7 @@ struct ContentView: View {
                     .font(.body)
                     .foregroundStyle(Color.paperTertiary)
                     .rowPadding()
-            } else if history.isEmpty {
+            } else if historyModel.history.isEmpty {
                 // ja: 履歴はまだありません
                 Text("No alarms yet")
                     .font(.body)
@@ -355,11 +352,11 @@ struct ContentView: View {
                     .rowPadding()
                     .accessibilityIdentifier("home_history_empty")
             }
-            ForEach(history) { entry in
+            ForEach(historyModel.history) { entry in
                 AlarmHistoryRow(entry: entry, tokens: tokens)
                 HairlineDivider()
             }
-            if showsAllHistoryLink(isPro: ProEntitlement.isPro, nextCursor: historyNextCursor) {
+            if showsAllHistoryLink(isPro: ProEntitlement.isPro, nextCursor: historyModel.nextCursor) {
                 NavigationLink {
                     AlarmHistoryListView(tokens: tokens)
                 } label: {
@@ -403,6 +400,8 @@ struct ContentView: View {
         VStack(spacing: 0) {
             NavigationLink {
                 APITokenView()
+                    // 発行・失効した結果を、件数と連携レシピに埋める平文の選択へ戻った時に反映する
+                    .onDisappear { Task { await loadTokens() } }
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "key.horizontal")
@@ -427,7 +426,7 @@ struct ContentView: View {
             NavigationLink {
                 // この端末で発行したトークンがあればその平文を埋める。無ければ (別の端末で発行した等) プレースホルダ入りで表示する。
                 // 通信をスタブに差し替えている間は keychain の実物を出さない
-                RecipesView(apiToken: session.settings.stubAPIClient ? nil : tokens.lazy.compactMap { APITokenSecretStore.keychain.read($0.id) }.first, backend: session.settings.backend)
+                RecipesView(apiToken: APITokenSecretStore.selected(stubAPIClient: session.settings.stubAPIClient).firstSecret(tokens: tokens), backend: session.settings.backend)
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "powerplug")
@@ -453,50 +452,26 @@ struct ContentView: View {
 
     /// バックエンドの履歴とトークン一覧を読み直す
     private func loadRemote() async {
-        await loadHistory()
+        await historyModel.load()
         await loadTokens()
     }
 
-    /// バックエンドの履歴を読み直す。失敗はエラーとして表示し、前回の内容は残さない (古い履歴を最新として見せない)。
-    /// 未サインインは起動直後に通る正常な経路のためエラーにせず、サインイン後の読み直しに任せる
-    private func loadHistory() async {
-        #if DEBUG
-        // 多言語スクリーンショット撮影はサインインしないが、keychain に残った匿名アカウントで本番の履歴を読んでしまうと
-        // 撮影結果がネットワークと keychain の状態に依存する (AlarmifyApp の方針) ため、履歴は読まず空のまま撮る
-        if isSnapshotUITest { return }
-        #endif
-        historyLoading = true
-        defer { historyLoading = false }
-        do {
-            let page = try await session.client.alarmHistory(limit: Self.historyLimit, cursor: nil)
-            guard !Task.isCancelled else { return }
-            history = page.alarms
-            historyNextCursor = page.nextCursor
-            historyError = nil
-        } catch AlarmifyAPIError.notSignedIn {
-            history = []
-            historyNextCursor = nil
-            historyError = nil
-        } catch {
-            // サインインの完了で `.task(id:)` が読み直す時、進行中の取得は取り消される。取り消しはエラーではなく、後続の取得結果に任せる
-            guard !Task.isCancelled else { return }
-            history = []
-            historyNextCursor = nil
-            historyError = error.localizedDescription
-        }
-    }
-
-    /// トークン一覧を読み直す。送信元の表示と件数のためだけに使うので、失敗しても履歴の表示は妨げず、前回の内容を残さない
+    /// トークン一覧を読み直す。送信元の表示・件数・連携レシピに埋める平文の選択に使う。
+    /// 失敗しても履歴の表示は妨げず、前回の内容を残さない (その間の連携レシピはプレースホルダ入りになる)
     private func loadTokens() async {
         #if DEBUG
         if isSnapshotUITest { return }
         #endif
+        tokensLoadGeneration += 1
+        let generation = tokensLoadGeneration
         do {
             let loaded = try await session.client.apiTokens()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = loaded
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = []
         }
     }
@@ -519,7 +494,7 @@ struct ContentView: View {
         }
         refresh()
         errorMessage = await recordAppCancel(alarmID: alarm.id, client: session.client)
-        await loadHistory()
+        await historyModel.load()
     }
 
     /// 鳴らない理由 1 件のカード。理由と、直す操作 (許可を求める・設定を開く・登録し直す) を出す
@@ -959,6 +934,77 @@ func nextAlarmDay(fireDate: Date, now: Date, calendar: Calendar = .current) -> N
         return .tomorrow
     }
     return .later
+}
+
+/// ホームの直近の履歴。バックエンドの履歴の取得と、その結果 (履歴・エラー・読み込み中) を持つ
+@MainActor
+@Observable
+final class HomeHistoryModel {
+    /// 履歴の取得件数。無料プランはサーバー側で直近数件に切り詰められ、Pro はこの件数まで返る (ホームに収まる量)
+    private static let historyLimit = 20
+
+    /// サインイン中のアカウントの状態。履歴の取得に使う呼び出し口 (`client`) を持つ
+    private let session: AccountSession
+    /// 履歴の取得に使う呼び出し口の差し替え。nil の間は `session.client` を使う
+    /// (開発者メニューで差し替わるため、保持せず毎回読む)。テストは応答の順序を制御できる実装を渡す
+    private let clientOverride: AlarmifyAPIClient?
+
+    /// バックエンドの履歴 (新しい順)。件数の上限はサーバーがプランで決める
+    private(set) var history: [AlarmHistoryEntry] = []
+    /// ホームに出した履歴の続きのページ。Pro で続きがある時だけ値があり、すべての履歴の画面への導線を出す
+    private(set) var nextCursor: String?
+    /// 履歴の取得に失敗したエラーの説明。成功したら nil
+    private(set) var errorMessage: String?
+    /// 実行中の履歴の取得の数。
+    /// 取得ごとに数え、先に終わった取得が、まだ実行中の別の取得を終わったことにしないようにする
+    private var runningLoadCount = 0
+
+    /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
+    /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
+    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値
+    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil) {
+        self.session = session ?? .shared
+        self.clientOverride = clientOverride
+    }
+
+    /// 履歴を読み込み中かどうか。初回の空表示と「履歴なし」を区別する
+    var loading: Bool {
+        runningLoadCount > 0
+    }
+
+    /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
+    private var client: AlarmifyAPIClient {
+        clientOverride ?? session.client
+    }
+
+    /// バックエンドの履歴を読み直す。失敗はエラーとして表示し、前回の内容は残さない (古い履歴を最新として見せない)。
+    /// 未サインインは起動直後に通る正常な経路のためエラーにせず、サインイン後の読み直しに任せる
+    func load() async {
+        #if DEBUG
+        // 多言語スクリーンショット撮影はサインインしないが、keychain に残った匿名アカウントで本番の履歴を読んでしまうと
+        // 撮影結果がネットワークと keychain の状態に依存する (AlarmifyApp の方針) ため、履歴は読まず空のまま撮る
+        if isSnapshotUITest { return }
+        #endif
+        runningLoadCount += 1
+        defer { runningLoadCount -= 1 }
+        do {
+            let page = try await client.alarmHistory(limit: Self.historyLimit, cursor: nil)
+            guard !Task.isCancelled else { return }
+            history = page.alarms
+            nextCursor = page.nextCursor
+            errorMessage = nil
+        } catch AlarmifyAPIError.notSignedIn {
+            history = []
+            nextCursor = nil
+            errorMessage = nil
+        } catch {
+            // サインインの完了で `.task(id:)` が読み直す時、進行中の取得は取り消される。取り消しはエラーではなく、後続の取得結果に任せる
+            guard !Task.isCancelled else { return }
+            history = []
+            nextCursor = nil
+            errorMessage = error.localizedDescription
+        }
+    }
 }
 
 extension [APIToken] {

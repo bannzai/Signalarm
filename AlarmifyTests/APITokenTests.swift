@@ -1,8 +1,10 @@
+import Security
 import XCTest
 @testable import Alarmify
 
 /// API トークン画面の表示ロジック (curl の例・スタブ経由の一覧と失効) のテスト
 final class APITokenTests: XCTestCase {
+    /// curl の例は 1 行で、発行したトークンの平文と「送ってから 60 秒後」(fire_in) を含む
     func testCurlExampleIsASingleLineWithTheSecretAndFireIn() {
         XCTAssertEqual(
             APITokenUsageExample.curl(secret: "alm_1a2b_secret", backend: .production),
@@ -80,30 +82,47 @@ final class APITokenTests: XCTestCase {
         XCTAssertFalse(notSaving.issuedSecretSaved)
     }
 
+    /// この構成で keychain を扱えるか。検証対象の置き場とは別の service の項目を足して消し、足した結果のステータスだけを見る
+    private func keychainIsAvailable() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.bannzai.Alarmify.tests.keychainProbe",
+            kSecAttrAccount as String: UUID().uuidString,
+        ]
+        var attributes = query
+        attributes[kSecValueData as String] = Data("probe".utf8)
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess
+    }
+
     /// keychain の置き場は、id ごとに保存・上書き・削除でき、全件の削除でほかの id も消える
     func testKeychainSecretStoreSavesOverwritesAndDeletesPerToken() throws {
-        let store = APITokenSecretStore.keychain
-        let first = "test-\(UUID().uuidString)"
-        let second = "test-\(UUID().uuidString)"
+        // アプリが保存した平文を全件の削除で消さないよう、アプリと別の service 名の置き場で確かめる
+        let store = APITokenSecretStore.keychainStore(service: "com.bannzai.Alarmify.tests.apiTokenSecret")
+        let firstTokenID = "test-\(UUID().uuidString)"
+        let secondTokenID = "test-\(UUID().uuidString)"
         defer {
-            store.delete(first)
-            store.delete(second)
+            store.delete(firstTokenID)
+            store.delete(secondTokenID)
         }
-        store.save("secret-1", first)
-        // 署名なしのテストのビルドは keychain を扱えず、保存が何もしない (DeviceIdentifier の退避と同じ事情)
-        try XCTSkipIf(store.read(first) == nil, "この構成では keychain を扱えない")
+        // 署名なしのテストのビルドは keychain を扱えず、保存が何もしない (DeviceIdentifier の退避と同じ事情)。
+        // 扱えるかは検証対象の置き場ではなく、別の項目を足した結果で決め、置き場の保存・読み出しの失敗はスキップにせず落とす
+        try XCTSkipUnless(keychainIsAvailable(), "この構成では keychain を扱えない")
 
-        store.save("secret-2", second)
-        store.save("secret-1b", first)
-        XCTAssertEqual(store.read(first), "secret-1b")
-        XCTAssertEqual(store.read(second), "secret-2")
+        store.save("secret-1", firstTokenID)
+        XCTAssertEqual(store.read(firstTokenID), "secret-1")
+        store.save("secret-2", secondTokenID)
+        store.save("secret-1b", firstTokenID)
+        XCTAssertEqual(store.read(firstTokenID), "secret-1b")
+        XCTAssertEqual(store.read(secondTokenID), "secret-2")
 
-        store.delete(first)
-        XCTAssertNil(store.read(first))
-        XCTAssertEqual(store.read(second), "secret-2")
+        store.delete(firstTokenID)
+        XCTAssertNil(store.read(firstTokenID))
+        XCTAssertEqual(store.read(secondTokenID), "secret-2")
 
         store.deleteAll()
-        XCTAssertNil(store.read(second))
+        XCTAssertNil(store.read(secondTokenID))
     }
 
     /// アプリから送るリクエストは、curl の例と同じ宛先・ヘッダー・本文になる
@@ -123,6 +142,16 @@ final class APITokenTests: XCTestCase {
 
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 201), Date(timeIntervalSince1970: 1_788_418_800))
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 200), Date(timeIntervalSince1970: 1_788_418_800))
+        XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 299), Date(timeIntervalSince1970: 1_788_418_800))
+    }
+
+    /// 成功でも delivery.success_count が 0 の応答 (どの端末にも届けられなかった) は、鳴らないので notDelivered にする。
+    /// 1 台以上に届いた応答は発火日時を返す
+    func testUsageExampleFireDateThrowsNotDeliveredWhenNoDeviceReceivedIt() throws {
+        XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("{\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":0,\"failure_count\":1}}".utf8), statusCode: 201)) { error in
+            XCTAssertEqual(error as? AlarmifyAPIError, .notDelivered)
+        }
+        XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: Data("{\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":1,\"failure_count\":0}}".utf8), statusCode: 201), Date(timeIntervalSince1970: 1_788_418_800))
     }
 
     /// 成功でない応答は、サーバーの error.code と message を持つエラーにする (画面に JSON をそのまま出さない)
@@ -143,6 +172,33 @@ final class APITokenTests: XCTestCase {
         XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("not json".utf8), statusCode: 201)) { error in
             XCTAssertEqual(error as? AlarmifyAPIError, .invalidResponse(detail: "not json"))
         }
+    }
+
+    /// 通信をスタブに差し替えている間は保存しない置き場、それ以外は端末に残す置き場 (アプリでは keychain) を選ぶ
+    @MainActor
+    func testSelectedSecretStoreIsDisabledOnlyWhileStubbing() {
+        let persistent = inMemorySecretStore()
+
+        APITokenSecretStore.selected(stubAPIClient: true, persistent: persistent).save("stubbed", "a")
+        XCTAssertNil(persistent.read("a"))
+
+        APITokenSecretStore.selected(stubAPIClient: false, persistent: persistent).save("kept", "b")
+        XCTAssertEqual(persistent.read("b"), "kept")
+    }
+
+    /// 連携レシピに埋める平文は、一覧の順で最初に平文が保存されているトークンのもの。1 件も無ければ nil
+    @MainActor
+    func testFirstSecretPicksTheFirstTokenWithAStoredSecret() {
+        let store = inMemorySecretStore()
+        let tokens = ["a", "b", "c"].map { APIToken(id: $0, name: "Signalarm", prefix: "alm_\($0)", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil) }
+
+        XCTAssertNil(store.firstSecret(tokens: []))
+        XCTAssertNil(store.firstSecret(tokens: tokens))
+
+        store.save("secret-c", "c")
+        store.save("secret-b", "b")
+        XCTAssertEqual(store.firstSecret(tokens: tokens), "secret-b")
+        XCTAssertNil(APITokenSecretStore.disabled.firstSecret(tokens: tokens))
     }
 
     /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない
@@ -897,7 +953,7 @@ final class APITokenTests: XCTestCase {
     }
 }
 
-/// 一覧の取得・時間帯の保存・発行・失効の応答を、テストが決めた順で返す呼び出し口。
+/// 一覧の取得・時間帯の保存・発行・失効・履歴の取得の応答を、テストが決めた順で返す呼び出し口。
 /// 呼ばれた要求は応答を返すまで待たせ、`respond...` で古い要求から順に返す。ほかの API は使わないため呼ばれたら失敗させる
 final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 返していない要求の待ち合わせ。`lock` の中でだけ触る
@@ -1439,5 +1495,67 @@ final class AccountSwitchConfirmationMessageTests: XCTestCase {
                 APIToken(id: "tok_1", name: "GitHub Actions", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
             ])
         )
+    }
+}
+
+/// 試しの送信 (`APITokenModel.sendUsageExample`) が、通信をスタブにしていない時に外部サービス向け API へ送り、応答を読むことを検証する
+final class APITokenUsageExampleSendingTests: XCTestCase {
+    /// 応答を `StubURLProtocol` で差し替える URLSession。setUp で作り、tearDown で捨てる
+    private var urlSession: URLSession!
+
+    override func setUp() {
+        super.setUp()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        urlSession = URLSession(configuration: configuration)
+    }
+
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        urlSession = nil
+        super.tearDown()
+    }
+
+    /// 発行直後のトークン。平文がリクエストの Authorization に入ることを確かめるため、ほかと区別できる値にする
+    private let issued = IssuedAPIToken(
+        token: APIToken(id: "tok_send", name: "default", prefix: "alm_send", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+        secret: "alm_send_secret"
+    )
+
+    /// 通信をスタブにしていない設定で、応答を差し替えた URLSession を使うモデル
+    @MainActor
+    private func makeModel() -> APITokenModel {
+        APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: false)), secretStoreOverride: .disabled, urlSession: urlSession)
+    }
+
+    /// 発行直後の平文を Bearer にして POST /v1/alarms へ送り、成功の応答の fire_at を発火日時として返す
+    @MainActor
+    func testSendUsageExamplePostsWithTheIssuedSecretAndReturnsFireAt() async throws {
+        StubURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path.hasSuffix("/v1/alarms"), true, request.url?.absoluteString ?? "")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer alm_send_secret")
+            XCTAssertEqual(String(decoding: StubURLProtocol.body(of: request), as: UTF8.self), APITokenUsageExample.body)
+            return (201, Data("{\"id\":\"a\",\"status\":\"scheduled\",\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":1,\"failure_count\":0}}".utf8))
+        }
+
+        let fireDate = try await makeModel().sendUsageExample(issued: issued)
+
+        XCTAssertEqual(fireDate, Date(timeIntervalSince1970: 1_788_418_800))
+    }
+
+    /// 2xx でない応答は、サーバーの error.code と message を持つエラーにする
+    @MainActor
+    func testSendUsageExampleThrowsServerErrorForAFailedResponse() async {
+        StubURLProtocol.handler = { _ in
+            (409, Data("{\"error\":{\"code\":\"no_device_registered\",\"message\":\"No device is registered to receive alarms\"}}".utf8))
+        }
+
+        do {
+            _ = try await makeModel().sendUsageExample(issued: issued)
+            XCTFail("2xx でない応答で発火日時を返した")
+        } catch {
+            XCTAssertEqual(error as? AlarmifyAPIError, .server(statusCode: 409, code: "no_device_registered", message: "No device is registered to receive alarms"))
+        }
     }
 }

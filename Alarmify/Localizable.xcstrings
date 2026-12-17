@@ -11151,7 +11151,7 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A tokent az 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
+            "value" : "A tokent a 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
           }
         },
         "id" : {
@@ -18018,16 +18018,6 @@
         }
       }
     },
-    "Replace %@ with this token's value. It's saved only on the iPhone that issued it, not on this one." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ はこのトークンの値に置き換えてください。値は発行した iPhone にだけ保存されていて、この iPhone にはありません。"
-          }
-        }
-      }
-    },
     "Revoke" : {
       "localizations" : {
         "ar" : {
@@ -23417,52 +23407,12 @@
         }
       }
     },
-    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at %@." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ に鳴ります。"
-          }
-        }
-      }
-    },
-    "This command asks for an alarm 1 minute after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコマンドは 1 分後にアラームを鳴らす依頼ですが、今送ると %@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
-          }
-        }
-      }
-    },
-    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
-          }
-        }
-      }
-    },
     "This iPhone rings" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "この iPhone が鳴る"
-          }
-        }
-      }
-    },
-    "This iPhone isn't registered yet, so the alarm can't be delivered. Reopen the app and try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。"
           }
         }
       }
@@ -26940,6 +26890,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。"
+          }
+        }
+      }
+    },
+    "Allow alarms in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定でアラームを許可"
+          }
+        }
+      }
+    },
+    "Allow notifications in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で通知を許可"
+          }
+        }
+      }
+    },
+    "Replace %@ with this token's value. It isn't saved on this iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません。"
+          }
+        }
+      }
+    },
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, it rings at %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ に鳴ります。"
+          }
+        }
+      }
+    },
+    "The request was accepted, but it couldn't reach this iPhone. Wait a moment and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストは受け付けられましたが、この iPhone に届けられませんでした。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "This command asks for an alarm %@ after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドは %1$@後にアラームを鳴らす依頼ですが、今送ると %2$@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
+          }
+        }
+      }
+    },
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
+          }
+        }
+      }
+    },
+    "This iPhone isn't registered yet, so the alarm can't be delivered. Wait a moment and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "If an earlier version of this recipe is already set up, add 'signalarm_authorization' to 'secrets.yaml' and 'signalarm_alarm' under the existing 'rest_command:' key instead of adding a second one. Keep the 'alarmify_' entries until every automation that calls them is updated." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します。"
           }
         }
       }
