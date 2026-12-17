@@ -164,16 +164,16 @@ final class APITokenTests: XCTestCase {
         }
     }
 
-    /// 通信をスタブに差し替えている間は保存しない置き場、それ以外は keychain を選ぶ
-    func testSelectedSecretStoreIsDisabledWhileStubbing() {
-        let tokenID = "test-\(UUID().uuidString)"
-        let stubbing = APITokenSecretStore.selected(stubAPIClient: true)
-        defer { APITokenSecretStore.keychain.delete(tokenID) }
+    /// 通信をスタブに差し替えている間は保存しない置き場、それ以外は端末に残す置き場 (アプリでは keychain) を選ぶ
+    @MainActor
+    func testSelectedSecretStoreIsDisabledOnlyWhileStubbing() {
+        let persistent = inMemorySecretStore()
 
-        stubbing.save("secret", tokenID)
+        APITokenSecretStore.selected(stubAPIClient: true, persistent: persistent).save("stubbed", "a")
+        XCTAssertNil(persistent.read("a"))
 
-        XCTAssertNil(stubbing.read(tokenID))
-        XCTAssertNil(APITokenSecretStore.keychain.read(tokenID))
+        APITokenSecretStore.selected(stubAPIClient: false, persistent: persistent).save("kept", "b")
+        XCTAssertEqual(persistent.read("b"), "kept")
     }
 
     /// 連携レシピに埋める平文は、一覧の順で最初に平文が保存されているトークンのもの。1 件も無ければ nil

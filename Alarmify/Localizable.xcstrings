@@ -23457,32 +23457,32 @@
         }
       }
     },
-    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at %@." : {
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, it rings at %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ に鳴ります。"
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ に鳴ります。"
           }
         }
       }
     },
-    "This command asks for an alarm 1 minute after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
+    "This command asks for an alarm %@ after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコマンドは 1 分後にアラームを鳴らす依頼ですが、今送ると %@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
+            "value" : "このコマンドは %1$@後にアラームを鳴らす依頼ですが、今送ると %2$@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
           }
         }
       }
     },
-    "Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると %@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
           }
         }
       }
