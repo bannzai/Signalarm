@@ -98,7 +98,8 @@ final class APITokenTests: XCTestCase {
 
     /// keychain の置き場は、id ごとに保存・上書き・削除でき、全件の削除でほかの id も消える
     func testKeychainSecretStoreSavesOverwritesAndDeletesPerToken() throws {
-        let store = APITokenSecretStore.keychain
+        // アプリが保存した平文を全件の削除で消さないよう、アプリと別の service 名の置き場で確かめる
+        let store = APITokenSecretStore.keychainStore(service: "com.bannzai.Alarmify.tests.apiTokenSecret")
         let firstTokenID = "test-\(UUID().uuidString)"
         let secondTokenID = "test-\(UUID().uuidString)"
         defer {
@@ -142,6 +143,15 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 201), Date(timeIntervalSince1970: 1_788_418_800))
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 200), Date(timeIntervalSince1970: 1_788_418_800))
         XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: data, statusCode: 299), Date(timeIntervalSince1970: 1_788_418_800))
+    }
+
+    /// 成功でも delivery.success_count が 0 の応答 (どの端末にも届けられなかった) は、鳴らないので notDelivered にする。
+    /// 1 台以上に届いた応答は発火日時を返す
+    func testUsageExampleFireDateThrowsNotDeliveredWhenNoDeviceReceivedIt() throws {
+        XCTAssertThrowsError(try APITokenUsageExample.fireDate(responseData: Data("{\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":0,\"failure_count\":1}}".utf8), statusCode: 201)) { error in
+            XCTAssertEqual(error as? AlarmifyAPIError, .notDelivered)
+        }
+        XCTAssertEqual(try APITokenUsageExample.fireDate(responseData: Data("{\"fire_at\":\"2026-09-03T07:00:00.000Z\",\"delivery\":{\"success_count\":1,\"failure_count\":0}}".utf8), statusCode: 201), Date(timeIntervalSince1970: 1_788_418_800))
     }
 
     /// 成功でない応答は、サーバーの error.code と message を持つエラーにする (画面に JSON をそのまま出さない)

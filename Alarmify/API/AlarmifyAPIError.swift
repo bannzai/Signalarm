@@ -11,6 +11,8 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
     case server(statusCode: Int, code: String?, message: String)
     /// 応答が期待した JSON ではない
     case invalidResponse(detail: String)
+    /// 外部サービス向け API (`POST /v1/alarms`) は受け付けたが、どの端末にも届けられなかった (応答の `delivery.success_count` が 0)
+    case notDelivered
 
     /// プランの上限に達した応答のコード。無料プランのトークン数・月間のアラーム数の上限 (functions/src/lib/plan.ts) で返る
     static let planLimitExceededCode = "plan_limit_exceeded"
@@ -62,6 +64,9 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
             return String(localized: resource)
         case .invalidResponse(let detail):
             return detail
+        case .notDelivered:
+            // ja: リクエストは受け付けられましたが、この iPhone に届けられませんでした。アプリを開き直してからもう一度お試しください。
+            return String(localized: "The request was accepted, but it couldn't reach this iPhone. Reopen the app and try again.")
         }
     }
 

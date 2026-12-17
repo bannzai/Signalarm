@@ -18048,12 +18048,12 @@
         }
       }
     },
-    "Replace %@ with this token's value. It's saved only on the iPhone that issued it, not on this one." : {
+    "Replace %@ with this token's value. It isn't saved on this iPhone (it was issued on another device, or before saving was added)." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ はこのトークンの値に置き換えてください。値は発行した iPhone にだけ保存されていて、この iPhone にはありません。"
+            "value" : "%@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません (別の端末で発行したか、保存を始める前に発行したトークンです)。"
           }
         }
       }
@@ -23463,6 +23463,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ に鳴ります。"
+          }
+        }
+      }
+    },
+    "The request was accepted, but it couldn't reach this iPhone. Reopen the app and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストは受け付けられましたが、この iPhone に届けられませんでした。アプリを開き直してからもう一度お試しください。"
           }
         }
       }
