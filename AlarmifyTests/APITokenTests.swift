@@ -653,6 +653,36 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_2"])
     }
 
+    /// アラームも取り消す失効の要求が失敗した時のやり直しは、残りのアラームが 0 でも失効の要求から送り直し、
+    /// 失効できたら端末に保存した平文を消して一覧を読み直す (失効が済んでいないまま、やり直しの対象から外さないため)
+    @MainActor
+    func testRetryAfterTheFailedRevokeSendsTheRevokeAgain() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.success(0)])
+        let store = inMemorySecretStore()
+        store.save("alm_1a2b_secret", "tok_1")
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: store)
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        XCTAssertEqual(store.read("tok_1"), "alm_1a2b_secret")
+
+        let retry = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await retry.value
+
+        XCTAssertEqual(client.revokeRequestCount, 2)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNil(store.read("tok_1"))
+    }
+
     /// アラームを残す失効の要求が失敗した時は、取り消しのやり直しの対象に残さない (取り消すアラームが無いため)
     @MainActor
     func testFailedRevokeKeepingAlarmsLeavesNothingToRetry() async throws {

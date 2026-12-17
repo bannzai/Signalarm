@@ -25,6 +25,9 @@ final class APITokenModel {
     /// 失効したトークンは一覧に出なくなるため、取り消しをやり直す操作 (`retryCancellingAlarms`) の対象としてここに持つ。
     /// アプリを終了すると失われる (ホームのアラームの一覧から 1 件ずつ取り消せるため、端末に保存しない)
     private(set) var unfinishedAlarmCancelTokenIDs: Set<String> = []
+    /// `unfinishedAlarmCancelTokenIDs` のうち、アラームも取り消す失効の要求が失敗して、失効が済んだか分からないトークンの id。
+    /// やり直しでは、残りのアラームを数える前に失効の要求から送り直す (失効が済んでいなければ、残りが 0 でもトークンが有効なまま残るため)
+    private var unconfirmedRevokeTokenIDs: Set<String> = []
     /// 画面が最後に知らせたサインイン中のアカウントの uid (`forgetUnfinishedAlarmCancels(accountUID:)`)。
     /// `unfinishedAlarmCancelTokenIDs` がどのアカウントのトークンかを照らすために持つ
     private var unfinishedAlarmCancelAccountUID: String?
@@ -96,6 +99,7 @@ final class APITokenModel {
         guard accountUID != unfinishedAlarmCancelAccountUID else { return }
         unfinishedAlarmCancelAccountUID = accountUID
         unfinishedAlarmCancelTokenIDs = []
+        unconfirmedRevokeTokenIDs = []
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
@@ -171,17 +175,40 @@ final class APITokenModel {
     func revoke(id: String, cancelsAlarms: Bool) async {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
+        errorMessage = await revokeAndCancelAlarms(id: id, cancelsAlarms: cancelsAlarms)
+    }
+
+    /// 失効の後に取り消しきれなかった `unfinishedAlarmCancelTokenIDs` のトークンのアラームを、トークンごとにもう一度取り消す。
+    /// 失効が済んだか分からないトークン (`unconfirmedRevokeTokenIDs`) は、失効の要求から送り直す。
+    /// すべて取り消しきれたら `errorMessage` を消し、まだ残るトークンがあれば取り消せなかったことを出す。対象が無ければ何もしない
+    func retryCancellingAlarms() async {
+        guard !unfinishedAlarmCancelTokenIDs.isEmpty else { return }
+        runningOperationCount += 1
+        defer { runningOperationCount -= 1 }
+        var cancelErrorMessage: String?
+        for tokenID in unfinishedAlarmCancelTokenIDs.sorted() {
+            cancelErrorMessage = await (unconfirmedRevokeTokenIDs.contains(tokenID)
+                ? revokeAndCancelAlarms(id: tokenID, cancelsAlarms: true)
+                : cancelRemainingAlarms(tokenID: tokenID)) ?? cancelErrorMessage
+        }
+        errorMessage = cancelErrorMessage
+    }
+
+    /// トークン id を失効させ、`cancelsAlarms` が true ならアラームも取り消して、一覧を読み直す。画面に出す説明を返し、すべて済んだら nil を返す。
+    /// 失効の要求が失敗した時は一覧を読み直さずに説明を返し、`cancelsAlarms` が true なら id を失効が済んだか分からないトークンとしてやり直しの対象に残す
+    private func revokeAndCancelAlarms(id: String, cancelsAlarms: Bool) async -> String? {
         do {
             try await client.revokeAPIToken(id: id, cancelsAlarms: cancelsAlarms)
         } catch {
-            errorMessage = error.localizedDescription
             // 応答の前に通信が切れた・時間切れになった時も、サーバーは失効を確定させた後に取り消している途中の場合がある。
             // 失効したトークンは一覧から消え、この画面から取り消しをやり直せなくなるため、やり直しの対象に残す
             if cancelsAlarms {
                 unfinishedAlarmCancelTokenIDs.insert(id)
+                unconfirmedRevokeTokenIDs.insert(id)
             }
-            return
+            return error.localizedDescription
         }
+        unconfirmedRevokeTokenIDs.remove(id)
         // ここから先はサーバーで失効が済んでいる。続きの取り消しに失敗しても、一覧は失効した状態に読み直す
         // 失効させたトークンの平文を表示にも端末にも残さない
         if issued?.token.id == id { issued = nil }
@@ -190,23 +217,10 @@ final class APITokenModel {
         let cancelErrorMessage = cancelsAlarms ? await cancelRemainingAlarms(tokenID: id) : nil
         do {
             try await reloadTokens()
-            errorMessage = cancelErrorMessage
+            return cancelErrorMessage
         } catch {
-            errorMessage = cancelErrorMessage ?? error.localizedDescription
+            return cancelErrorMessage ?? error.localizedDescription
         }
-    }
-
-    /// 失効の後に取り消しきれなかった `unfinishedAlarmCancelTokenIDs` のトークンのアラームを、トークンごとにもう一度取り消す。
-    /// すべて取り消しきれたら `errorMessage` を消し、まだ残るトークンがあれば取り消せなかったことを出す。対象が無ければ何もしない
-    func retryCancellingAlarms() async {
-        guard !unfinishedAlarmCancelTokenIDs.isEmpty else { return }
-        runningOperationCount += 1
-        defer { runningOperationCount -= 1 }
-        var cancelErrorMessage: String?
-        for tokenID in unfinishedAlarmCancelTokenIDs.sorted() {
-            cancelErrorMessage = await cancelRemainingAlarms(tokenID: tokenID) ?? cancelErrorMessage
-        }
-        errorMessage = cancelErrorMessage
     }
 
     /// 失効済みのトークン tokenID の、取り消しが端末へ届いていないアラームの数を確かめ、0 になるか減らなくなるまで失効の要求を送り直して取り消す。
