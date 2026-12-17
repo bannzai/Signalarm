@@ -13,14 +13,14 @@ protocol AlarmifyAPIClient: Sendable {
     /// そのトークンで登録して、まだ鳴っていない取り消し前のアラームの数を返す (失効の確認で示す)
     func pendingAlarmCount(tokenID: String) async throws -> Int
     /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
-    /// (サーバーが配送先の端末へ取り消しの push を送る)
+    /// (サーバーが登録済みの全端末へ取り消しの push を送る)
     func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws
     /// API トークンの鳴らさない時間帯を設定する。nil で外す (いつでも鳴らす)。更新後のトークンを返す
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken
     /// アラーム履歴を新しい順に 1 ページ取得する。返る件数の上限はサーバーがプランで決める (無料は直近数件で続きは無い、Pro は `limit` まで)。
     /// `cursor` は前のページの `AlarmHistoryPage.nextCursor`。nil なら先頭のページ
     func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage
-    /// アプリで取り消したアラームを、サーバーの取り消しとして記録する。サーバーはこの端末以外の配送先へ取り消しの push を送る。
+    /// アプリで取り消したアラームを、サーバーの取り消しとして記録する。サーバーはこの端末以外の登録済みの全端末へ取り消しの push を送る。
     /// サーバーが知らないアラーム (テストアラーム等) は `AlarmifyAPIError.server` の 404 を投げる
     func cancelAlarm(id: UUID) async throws
     /// 今月 (UTC) の登録数と、今のプランの月の上限を返す
@@ -107,6 +107,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         ).pendingAlarmCount
     }
 
+    /// 取り消すかを `cancel_alarms` のクエリで送る。サーバーは省いた時に取り消さない扱いにするが、選んだ結果を明示するため常に送る
     func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
         _ = try await send(
             method: "DELETE",
@@ -132,6 +133,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         )
     }
 
+    /// 先頭のページでは `cursor` のクエリを省く (サーバーは空の cursor を不正な値として 400 を返す)
     func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage {
         try decode(
             AlarmHistoryPage.self,

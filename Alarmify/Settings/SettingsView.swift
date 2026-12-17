@@ -414,8 +414,8 @@ struct SettingsView: View {
                 .frame(height: 44)
                 .disabled(session.uid == nil || session.appleSignInInProgress || session.accountDeletionInProgress)
                 .accessibilityIdentifier("settings_sign_in_with_apple")
-                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは最後にサインインした iPhone でアラームが鳴ります
-                Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring on the iPhone that signed in most recently.")
+                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります
+                Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone added to this account most recently.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
             }
@@ -652,18 +652,24 @@ extension View {
             }
             .accessibilityIdentifier("account_switch_cancel")
         } message: { confirmation in
-            switch confirmation.tokensToBeDeleted {
-            case let tokens? where !tokens.isEmpty:
-                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@
-                Text("This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: \(tokens.map { "\($0.name) (\($0.prefix))" }.formatted(.list(type: .and)))")
-            case []?:
-                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。
-                Text("This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone.")
-            default:
-                // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。
-                Text("This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone.")
-            }
+            Text(accountSwitchConfirmationMessage(tokensToBeDeleted: confirmation.tokensToBeDeleted))
         }
+    }
+}
+
+/// Apple アカウントの切り替えの確認に出す、消えるトークンを示す文を返す。
+/// `tokensToBeDeleted` が nil (取得できなかった) の時は 0 件と言わず、すべて消えると示す。純粋関数で、同じ入力に同じ結果を返す (冪等)
+func accountSwitchConfirmationMessage(tokensToBeDeleted: [APIToken]?) -> String {
+    switch tokensToBeDeleted {
+    case let tokens? where !tokens.isEmpty:
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@
+        return String(localized: "This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: \(tokens.map { "\($0.name) (\($0.prefix))" }.formatted(.list(type: .and)))")
+    case []?:
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。
+        return String(localized: "This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone.")
+    default:
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。
+        return String(localized: "This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone.")
     }
 }
 

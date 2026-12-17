@@ -26874,12 +26874,12 @@
         }
       }
     },
-    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring on the iPhone that signed in most recently." : {
+    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone added to this account most recently." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは最後にサインインした iPhone でアラームが鳴ります。"
+            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります。"
           }
         }
       }

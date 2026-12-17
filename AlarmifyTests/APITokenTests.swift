@@ -504,6 +504,38 @@ final class APITokenTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
     }
 
+    /// 最初の失効の要求が失敗した時は、エラーを出し、一覧を読み直さずに終える (失効していないため、送り直しもしない)
+    @MainActor
+    func testRevokeKeepsTheIssuedTokenWhenTheRevokeRequestFails() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(client.revokeRequestCount, 1)
+        XCTAssertEqual(client.pendingAPITokenCount, 0)
+    }
+
+    /// 失効の後の一覧の読み直しに失敗した時も、エラーを出して終える (取り消しに失敗していなければ読み直しのエラーを出す)
+    @MainActor
+    func testRevokeShowsTheErrorWhenReloadingTheTokensFails() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+    }
+
     /// アラームも取り消す失効は、サーバーの 1 回の取り消しで残ったアラームが無くなるまで失効の要求を送り直す
     @MainActor
     func testRevokeCancellingAlarmsResendsUntilNoAlarmIsLeft() async throws {
@@ -668,6 +700,16 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
         lock.withLock { pendingRevokes.removeFirst() }.resume()
     }
 
+    /// いちばん古い失効を失敗させる
+    func failRevoke() {
+        lock.withLock { pendingRevokes.removeFirst() }.resume(throwing: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+    }
+
+    /// 応答を待っている一覧の取得の数
+    var pendingAPITokenCount: Int {
+        lock.withLock { pendingAPITokens.count }
+    }
+
     /// いちばん古い一覧の取得を失敗させる
     func failAPITokens() {
         lock.withLock { pendingAPITokens.removeFirst() }.resume(throwing: APITokensFailure())
@@ -787,6 +829,21 @@ final class AlarmHistoryPagesModelTests: XCTestCase {
         XCTAssertFalse(pages.loading)
     }
 
+    /// 読み込み中にもう一度読もうとしても要求を送らず、同じページを二重に足さない
+    func testLoadWhileLoadingSendsNoSecondRequest() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let first = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        await pages.loadNextPage(client: client)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: "cursor-1"))
+        await first.value
+
+        XCTAssertEqual(client.historyCursors, [nil])
+        XCTAssertEqual(pages.entries.map(\.id), ["a"])
+    }
+
     /// 取得に失敗した時はエラーを出して読み込み中を終え、もう一度読むと同じ位置から読める
     func testFailedLoadShowsTheErrorAndCanBeRetried() async throws {
         let client = OrderedResponseAPIClient()
@@ -870,8 +927,8 @@ final class MonthlyUsageDisplayTests: XCTestCase {
     /// 登録数と上限の 2 つの数を出す
     func testTextShowsTheCountAndTheLimit() {
         let text = monthlyUsageText(usage: MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: 12, alarmsPerMonth: 50))
-        XCTAssertTrue(text.contains("12"))
-        XCTAssertTrue(text.contains("50"))
+        // 登録数を先、上限を後に出す (引数を入れ替えた「50 / 12」を落とす)
+        XCTAssertLessThan(try XCTUnwrap(text.range(of: "12")).lowerBound, try XCTUnwrap(text.range(of: "50")).lowerBound)
     }
 
     /// 上限に達したと出すのは、登録数が上限と同じになった時から
@@ -947,5 +1004,29 @@ final class APITokenNameLimitTests: XCTestCase {
     func testCountsEmojiByUTF16LengthWithoutSplittingIt() {
         XCTAssertEqual(limitedAPITokenName(name: String(repeating: "👍", count: 33)), String(repeating: "👍", count: 32))
         XCTAssertEqual(limitedAPITokenName(name: "a" + String(repeating: "👍", count: 32)), "a" + String(repeating: "👍", count: 31))
+    }
+}
+
+/// Apple アカウントの切り替えの確認の文 (`accountSwitchConfirmationMessage`) の 3 分岐を確かめる
+final class AccountSwitchConfirmationMessageTests: XCTestCase {
+    /// 消えるトークンがある時は、名前と先頭部分を並べて示す
+    func testListsTheTokensToBeDeleted() {
+        XCTAssertTrue(accountSwitchConfirmationMessage(tokensToBeDeleted: [
+            APIToken(id: "tok_1", name: "GitHub Actions", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+        ]).contains("GitHub Actions (alm_1a2b)"))
+    }
+
+    /// 0 件の時と取得できなかった (nil) 時は別の文にする。取得できなかった時に「トークンはありません」と示さない
+    func testDistinguishesNoTokensFromUnknownTokens() {
+        XCTAssertNotEqual(
+            accountSwitchConfirmationMessage(tokensToBeDeleted: []),
+            accountSwitchConfirmationMessage(tokensToBeDeleted: nil)
+        )
+        XCTAssertNotEqual(
+            accountSwitchConfirmationMessage(tokensToBeDeleted: nil),
+            accountSwitchConfirmationMessage(tokensToBeDeleted: [
+                APIToken(id: "tok_1", name: "GitHub Actions", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+            ])
+        )
     }
 }

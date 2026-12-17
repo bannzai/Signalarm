@@ -837,7 +837,7 @@ final class AlarmHistoryPagesModel {
     }
 }
 
-/// アプリで取り消したアラームを、サーバーの取り消しとして記録する (サーバーはほかの配送先の端末へ取り消しを届ける)。
+/// アプリで取り消したアラームを、サーバーの取り消しとして記録する (サーバーはこの端末以外の登録済みの全端末へ取り消しを届ける)。
 /// - Returns: 画面に出すエラーの文。記録できた時と、サーバーが知らないアラーム (テストアラームなど、サーバーを通さずに登録したアラーム) では nil
 func recordAppCancel(alarmID: UUID, client: AlarmifyAPIClient) async -> String? {
     do {
