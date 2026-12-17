@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAppApi } from "../src/api/appApi.js";
 import { createExternalApi } from "../src/api/externalApi.js";
 import { APP_CHECK_HEADER } from "../src/lib/appCheck.js";
-import { PENDING_ALARM_PAGE_SIZE } from "../src/lib/alarmDelivery.js";
+import { cancelAlarm, PENDING_ALARM_PAGE_SIZE } from "../src/lib/alarmDelivery.js";
 import { toIso8601Seconds } from "../src/lib/push.js";
 import { MAX_DEVICES_PER_USER } from "../src/lib/store.js";
 import { MAX_FIRE_AT_AHEAD_DAYS, MIN_FIRE_AT_LEAD_SECONDS } from "../src/api/externalApi.js";
@@ -2323,6 +2323,77 @@ describe("トークンの失効とアラームの取り消し", () => {
       .set("authorization", `Bearer ${first.token}`)
       .send({ fire_at: toIso8601Seconds(FIRE_AT) })
       .expect(401);
+  });
+
+  it("どの端末にも取り消しの push が届かなかったアラームは残りに数え、再送の cancel_alarms=true で取り消しを送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.failNextPush();
+
+    await revoke(issued.id, true).expect(204);
+    expect(await alarmStatus(alarmID)).toBe("canceled");
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+
+    const sentBeforeRetry = context.sentBatches.length;
+    await revoke(issued.id, true).expect(204);
+    expect(context.sentBatches.slice(sentBeforeRetry).map((messages) => messages[0].apns?.payload?.alarm)).toMatchObject([
+      { id: alarmID, action: "cancel" },
+    ]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("一部の端末にだけ取り消しが届かなかった時は、残りに数えない (送り直しても届かない端末で取り消しが終わらなくならないため)", async () => {
+    await registerDevice();
+    await registerDevice("device-2", "fcm-token-second");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.failNextPushForToken("fcm-token-second");
+
+    await revoke(issued.id, true).expect(204);
+
+    expect(await alarmStatus(alarmID)).toBe("canceled");
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("取り消しが届かなかった後に同じ id で登録し直したアラームは、送り直しの対象から外れる", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.failNextPush();
+    await request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${issued.token}`).expect(200);
+    await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${issued.token}`)
+      .send({ id: alarmID, fire_at: toIso8601Seconds(LATER_FIRE_AT) })
+      .expect(200);
+
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get(
+        "cancelPushPending",
+      ),
+    ).toBe(false);
+    // 登録し直したアラームは取り消し前のものとして 1 件だけ数える (送り直しの対象と二重に数えない)
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+  });
+
+  it("トークンの失効からの取り消しは、別のトークンが同じ id で登録し直したアラームを取り消さない", async () => {
+    await registerDevice();
+    const { first, second } = await issueTwoTokens();
+    const alarmID = await postAlarm(first.token, FIRE_AT);
+    // first の取り消しの対象を読んだ後に、second が同じ id で登録し直した時の確定を再現する
+    await request(externalApi)
+      .post("/v1/alarms")
+      .set("authorization", `Bearer ${second.token}`)
+      .send({ id: alarmID, fire_at: toIso8601Seconds(LATER_FIRE_AT) })
+      .expect(200);
+    const sentBeforeCancel = context.sentBatches.length;
+
+    expect(await cancelAlarm(context.deps, context.uid, alarmID, null, first.id)).toBeNull();
+    expect(await alarmStatus(alarmID)).toBe("scheduled");
+    expect(context.sentBatches.length).toBe(sentBeforeCancel);
+    // 登録しているトークンと一致すれば取り消す
+    expect((await cancelAlarm(context.deps, context.uid, alarmID, null, second.id))?.state.status).toBe("canceled");
   });
 
   it("cancel_alarms を付けない失効はアラームを残す", async () => {

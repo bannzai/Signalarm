@@ -449,7 +449,8 @@ export function createAppApi(deps: Deps): Express {
     );
   });
 
-  // 失効させる前の確認に使う、そのトークンで登録してまだ鳴っていない取り消し前のアラームの数。失効済みのトークンでも数える
+  // 失効させる前の確認に使う、そのトークンで登録してまだ鳴っていないアラームのうち、取り消し前のものと
+  // どの端末にも取り消しの push が届かなかったものの数 (countPendingAlarms)。失効済みのトークンでも数える
   // (失効だけが済んで取り消しが途中で止まった後に、残りを確かめられるようにする)
   app.get("/v1/api-tokens/:tokenId/pending-alarm-count", async (req, res) => {
     const uid = currentUid(res);
@@ -464,8 +465,9 @@ export function createAppApi(deps: Deps): Express {
   });
 
   // 失効させる。既に失効済みでも 204 を返す (冪等)。
-  // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームも 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、
-  // 端末へ取り消しの push を送る。失効を先に確定させてから取り消す。アプリは pending-alarm-count で残りを確かめ、
+  // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームのうち取り消しが端末へ届いていないものも
+  // 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、端末へ取り消しの push を送る (どの端末にも届かなかった取り消しも送り直す)。
+  // 失効を先に確定させてから取り消す。アプリは pending-alarm-count で残りを確かめ、
   // 残っていれば同じ要求を送り直して続きを取り消す (失効済みのトークンに残ったアラームも取り消す)
   app.delete("/v1/api-tokens/:tokenId", async (req, res) => {
     const parsedQuery = revokeAPITokenQuerySchema.safeParse(req.query);

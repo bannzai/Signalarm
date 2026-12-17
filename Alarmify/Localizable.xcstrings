@@ -24149,6 +24149,16 @@
         }
       }
     },
+    "Try cancelling the remaining alarms again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残ったアラームの取り消しをやり直す"
+          }
+        }
+      }
+    },
     "Try issuing again" : {
       "localizations" : {
         "ja" : {

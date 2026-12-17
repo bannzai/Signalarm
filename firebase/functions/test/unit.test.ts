@@ -8,6 +8,7 @@ import {
   hashEquals,
   parseBearerToken,
 } from "../src/lib/apiToken.js";
+import { devicePushesOf } from "../src/lib/alarmDelivery.js";
 import { parseAppCheckEnforcementMode } from "../src/lib/appCheck.js";
 import { crashlyticsNewFatalIssueToSlack } from "../src/lib/crashlyticsAlert.js";
 import { effectivePlan, monthKey } from "../src/lib/plan.js";
@@ -402,5 +403,42 @@ describe("鳴らさない時間帯", () => {
     expect(quietHoursSchema.safeParse({ ...overnight, timeZone: "Asia/Nowhere" }).success).toBe(false);
     // 範囲の両端 (0 と 1439) は受け付ける
     expect(quietHoursSchema.safeParse({ ...overnight, startMinute: 1439, endMinute: 0 }).success).toBe(true);
+  });
+});
+
+describe("devicePushesOf", () => {
+  const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old" };
+  const newDevice = { deviceId: "device-new", fcmToken: "fcm-new" };
+  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null };
+  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null };
+
+  /** 送り先の端末の id と指示の組 */
+  function actionsOf(pushes: ReturnType<typeof devicePushesOf>): [string, string][] {
+    return pushes.map(({ device, alarm }) => [device.deviceId, alarm.action]);
+  }
+
+  it("取り消しは取り消した端末を除く全端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, "device-new"))).toEqual([
+      ["device-old", "cancel"],
+    ]);
+  });
+
+  it("取り消した端末からの記録でも、登録し直した状態の登録は全端末から選んだ配送先へ送り、外れた端末には取り消しを送る", () => {
+    // 取り消した端末 (最後に登録した端末) を除いてから配送先を選ぶと、古い端末へ登録が送られてしまう
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, "device-new"))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "schedule"],
+    ]);
+  });
+
+  it("取り消した端末が無い時は、登録を配送先へ、取り消しを外れた端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "schedule"],
+    ]);
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null))).toEqual([
+      ["device-old", "schedule"],
+      ["device-new", "schedule"],
+    ]);
   });
 });

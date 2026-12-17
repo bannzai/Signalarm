@@ -89,6 +89,17 @@ struct APITokenView: View {
                         .padding(.top, 16)
                         .accessibilityIdentifier("api_token_error")
                 }
+
+                if model.unfinishedAlarmCancelTokenID != nil {
+                    Button {
+                        Task { await model.retryCancellingAlarms() }
+                    } label: {
+                        // ja: 残ったアラームの取り消しをやり直す
+                        Text("Try cancelling the remaining alarms again")
+                    }
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("api_token_retry_cancel_alarms")
+                }
             }
             .padding(.bottom, 24)
         }

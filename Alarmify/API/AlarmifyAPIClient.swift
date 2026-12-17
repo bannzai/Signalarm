@@ -10,7 +10,8 @@ protocol AlarmifyAPIClient: Sendable {
     /// API トークンを新しく発行する。平文が返るのはこの応答だけ。
     /// `name` は一覧で見分けるための名前で、nil ならサーバーの既定値 (`default`) になる
     func issueAPIToken(name: String?) async throws -> IssuedAPIToken
-    /// そのトークンで登録して、まだ鳴っていない取り消し前のアラームの数を返す (失効の確認で示す)
+    /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したがどの端末にも取り消しが届かなかったものの数を返す
+    /// (失効の確認で示し、失効の後に取り消しきれたかを確かめる)
     func pendingAlarmCount(tokenID: String) async throws -> Int
     /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
     /// (サーバーが登録済みの全端末へ取り消しの push を送る)
@@ -99,7 +100,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         try decode(IssuedAPIToken.self, from: try await send(method: "POST", path: "/v1/api-tokens", body: name.map { ["name": $0] } ?? [:]))
     }
 
-    /// 指定したトークンで登録した、まだ鳴っていない (取り消されていない) アラームの数を返す
+    /// 指定したトークンで登録した、まだ鳴っていないアラームのうち、取り消しが端末へ届いていないものの数を返す
     func pendingAlarmCount(tokenID: String) async throws -> Int {
         try decode(
             PendingAlarmCountResponse.self,
@@ -237,7 +238,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
 
     /// `GET /v1/api-tokens/{id}/pending-alarm-count` の応答
     private struct PendingAlarmCountResponse: Decodable {
-        /// 鳴る前のアラームの数
+        /// 鳴る前のアラームのうち、取り消しが端末へ届いていないものの数
         let pendingAlarmCount: Int
 
         /// API の snake_case のキーとの対応

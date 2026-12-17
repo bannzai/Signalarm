@@ -266,6 +266,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
           suppressedByQuietHours,
           deliveredToDevices,
+          // 前の登録の取り消しの送り直しは、新しい登録で不要になる (送ると新しい登録を消してしまう)
+          cancelPushPending: false,
         });
         return { limitExceeded: null, created: false, plan, deliveredToDevices };
       }
@@ -319,6 +321,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       devices,
       plan,
       state,
+      null,
     );
     await recordDelivery(deps, uid, alarmId, delivery);
 
