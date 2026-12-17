@@ -12,6 +12,8 @@ struct ContentView: View {
     /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すこと、連携の行の件数、
     /// 連携レシピに埋める平文を keychain から引くのに使う
     @State private var tokens: [APIToken] = []
+    /// トークン一覧の取得を始めた回数。後から始めた取得の結果を、先に始めて遅れて返った取得の結果で上書きしないために比べる
+    @State private var tokensLoadGeneration = 0
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
 
@@ -544,12 +546,14 @@ struct ContentView: View {
         #if DEBUG
         if isSnapshotUITest { return }
         #endif
+        tokensLoadGeneration += 1
+        let generation = tokensLoadGeneration
         do {
             let loaded = try await session.client.apiTokens()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == tokensLoadGeneration else { return }
             tokens = loaded
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == tokensLoadGeneration else { return }
             tokens = []
         }
     }

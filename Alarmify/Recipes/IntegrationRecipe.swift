@@ -56,15 +56,18 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
     private func templates(endpoint: String) -> [Snippet] {
         switch self {
         case .shell:
+            // 平文はスクリプトに書かせず、環境変数の設定にだけ埋める (保存してコミットしたスクリプトから漏れないように)
             return [
+                Snippet(label: "Environment (shell profile or CI secret)", body: """
+                export SIGNALARM_TOKEN="\(Self.apiTokenMarker)"
+                """),
                 Snippet(label: "curl", body: """
                 curl -sS --fail-with-body -X POST \(endpoint) \\
-                  -H "Authorization: Bearer \(Self.apiTokenMarker)" \\
+                  -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
                   -H "Content-Type: application/json" \\
                   -d '{"fire_in":300,"title":"Backup finished"}'
                 """),
                 Snippet(label: "Ring only when a command fails", body: """
-                export SIGNALARM_TOKEN="\(Self.apiTokenMarker)"
                 if ./deploy.sh; then status=0; else status=$?; fi
                 if [ "$status" -ne 0 ]; then
                   curl -sS --fail-with-body -X POST \(endpoint) \\

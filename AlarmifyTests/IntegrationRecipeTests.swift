@@ -41,6 +41,16 @@ final class IntegrationRecipeTests: XCTestCase {
         XCTAssertFalse(bodies.contains { $0.contains("alarmify-prod") })
     }
 
+    /// cron / shell のスクリプトの本文はトークンを環境変数から読み、平文は環境変数の設定の 1 つにだけ埋まる
+    func testShellScriptsReadTheTokenFromTheEnvironment() {
+        let token = "alm_test_token_123"
+        let snippets = IntegrationRecipe.shell.snippets(apiToken: token, backend: .production)
+        XCTAssertEqual(snippets.filter { $0.body.contains(token) }.map(\.body), ["export SIGNALARM_TOKEN=\"\(token)\""])
+        for snippet in snippets where snippet.body.contains("curl") {
+            XCTAssertTrue(snippet.body.contains("Bearer $SIGNALARM_TOKEN"), "\(snippet.label) does not read the token from the environment")
+        }
+    }
+
     func testDocumentationURLPointsToRecipesSite() {
         XCTAssertEqual(IntegrationRecipe.githubActions.documentationURL.absoluteString, "https://signalarm.app/recipes/github-actions")
         XCTAssertEqual(IntegrationRecipe.shell.documentationURL.absoluteString, "https://signalarm.app/recipes/cron")

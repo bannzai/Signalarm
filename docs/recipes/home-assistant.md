@@ -27,6 +27,8 @@ rest_command:
 
 `to_json` JSON-encodes the title (including the surrounding quotes), so a title containing a quote or a backslash still produces a valid request body. Restart Home Assistant (or reload the REST command integration) after editing.
 
+If you set up an earlier version of this recipe, `alarmify_alarm` is already defined. Add `signalarm_alarm` under your existing `rest_command:` key instead of pasting a second `rest_command:` key, and keep `alarmify_alarm` until every automation that calls `rest_command.alarmify_alarm` has been updated.
+
 ## 3. Call it from an automation
 
 Ring (within a minute; the API's minimum lead time is 30 seconds) when the front door opens between midnight and 6am:
