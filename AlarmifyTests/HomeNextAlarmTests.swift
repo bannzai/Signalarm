@@ -242,4 +242,36 @@ final class HomeHistoryModelTests: XCTestCase {
         XCTAssertNil(model.nextCursor)
         XCTAssertNil(model.errorMessage)
     }
+    /// 先に始めた取得の応答は、後から始めた取得がまだ終わっていなくても反映しない
+    /// (取り消しの前に読んだ古い履歴が、取り消しの後に読み直した履歴を上書きしないため)。失敗の応答も同じ
+    @MainActor
+    func testIgnoresTheResponseOfAnOlderLoad() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let older = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        let newer = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 2)
+
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "older-cursor"))
+        await older.value
+        XCTAssertNil(model.nextCursor)
+
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "newer-cursor"))
+        await newer.value
+        XCTAssertEqual(model.nextCursor, "newer-cursor")
+
+        let olderFailing = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        let newerSucceeding = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 2)
+        client.failHistory(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await olderFailing.value
+        XCTAssertEqual(model.nextCursor, "newer-cursor")
+        XCTAssertNil(model.errorMessage)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "latest-cursor"))
+        await newerSucceeding.value
+        XCTAssertEqual(model.nextCursor, "latest-cursor")
+    }
 }

@@ -1,6 +1,6 @@
 # Integration recipes
 
-Copy-and-paste setups for the systems people most often want to be woken up by. Every recipe ends in the same call, `POST /v1/alarms` with your API token, so any system that can send that request with an `Authorization` header and a JSON body works the same way. A webhook whose headers or body you can't change can't call the API directly; put a relay in between, as the Grafana and Google Cloud Monitoring recipes do. The request and response are documented in the [API reference](../api).
+Copy-and-paste setups for the systems people most often want to be woken up by. Every recipe ends in the same call, `POST /v1/alarms` with your API token, so any system that can send that request with an `Authorization` header and a JSON body works the same way. A webhook whose headers or body you can't change can't call the API directly; put a relay in between, as the Google Cloud Monitoring recipe does (Grafana needs one only on versions without Custom Payload). The request and response are documented in the [API reference](../api).
 
 Replace `<API_TOKEN>` with the token issued in the Signalarm app. The in-app "Integration recipes" screen shows these snippets with your token already filled in.
 

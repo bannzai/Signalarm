@@ -41,6 +41,9 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// 削除の確認ダイアログの表示状態
     @State private var deletionConfirmation = false
+    /// 削除したアカウントが削除の直前に Pro だったか。削除の後は新しいアカウントでサインインし直し、
+    /// `isPro` がそのアカウントの状態に変わるため、削除の完了の案内 (購読の解約の導線) はこの値で出し分ける
+    @State private var deletedAccountWasPro = false
     @State private var alarmAuthorization = AlarmKitScheduler.authorizationState
     /// 通知の権限。取得前は nil (行の値を空にする)
     @State private var notificationAuthorization: UNAuthorizationStatus?
@@ -203,7 +206,7 @@ struct SettingsView: View {
                 // ja: OK
                 Text("OK")
             }
-            if isPro {
+            if deletedAccountWasPro {
                 Button {
                     deletionState = .idle
                     manageSubscriptionsPresented = true
@@ -213,7 +216,7 @@ struct SettingsView: View {
                 }
             }
         } message: {
-            if isPro {
+            if deletedAccountWasPro {
                 // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください
                 Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription.")
             } else {
@@ -584,6 +587,7 @@ struct SettingsView: View {
     }
 
     private func deleteAccount() async {
+        deletedAccountWasPro = isPro
         deletionState = .deleting
         do {
             try await session.deleteAccount()

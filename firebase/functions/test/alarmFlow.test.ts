@@ -298,6 +298,44 @@ describe("外部サービス向け API", () => {
       .expect(401);
   });
 
+  it("認証の後、登録を確定する前にトークンが失効したら 401 で登録しない (失効と同時の取り消しの後に登録が残らない)", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const firestore = context.deps.firestore;
+    // 認証を通った後、登録のトランザクションの直前に失効が確定した状態を作る
+    const racingExternalApi = await startTestServer(
+      createExternalApi({
+        ...context.deps,
+        firestore: new Proxy(firestore, {
+          get(target, property) {
+            if (property === "runTransaction") {
+              return async (...args: Parameters<typeof firestore.runTransaction>) => {
+                await userRef(target, context.uid)
+                  .collection(collections.apiTokens)
+                  .doc(issued.id)
+                  .update({ revokedAt: Timestamp.fromDate(TEST_NOW) });
+                return target.runTransaction(...args);
+              };
+            }
+            const value = Reflect.get(target, property, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        }),
+      }),
+    );
+    try {
+      await request(racingExternalApi)
+        .post("/v1/alarms")
+        .set("authorization", `Bearer ${issued.token}`)
+        .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+        .expect(401);
+    } finally {
+      await stopTestServer(racingExternalApi);
+    }
+
+    expect((await userRef(firestore, context.uid).collection(collections.alarms).get()).size).toBe(0);
+  });
+
   it("fire_in は受信からの秒数で発火時刻を決め、リードタイム未満は最小値へ繰り上げる", async () => {
     await registerDevice();
     const issued = await issueApiToken();
@@ -2425,6 +2463,28 @@ describe("トークンの失効とアラームの取り消し", () => {
     );
 
     expect((await alarmRef.get()).get("cancelPushPending")).toBe(true);
+  });
+
+  it("取り消しを確定した時点で cancelPushPending を立て、取り消しが届いたら下ろす (送る前に処理が止まっても送り直しの対象に残す)", async () => {
+    await registerDevice();
+    const alarmID = await postAlarm((await issueApiToken()).token, FIRE_AT);
+    const alarmRef = userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID);
+    let cancelPushPendingWhileSending: unknown;
+
+    await cancelAlarm(
+      {
+        ...context.deps,
+        sendPush: async (messages) => {
+          cancelPushPendingWhileSending = (await alarmRef.get()).get("cancelPushPending");
+          return context.deps.sendPush(messages);
+        },
+      },
+      context.uid,
+      alarmID,
+    );
+
+    expect(cancelPushPendingWhileSending).toBe(true);
+    expect((await alarmRef.get()).get("cancelPushPending")).toBe(false);
   });
 
   it("トークンの失効からの取り消しは、別のトークンが同じ id で登録し直したアラームを取り消さない", async () => {

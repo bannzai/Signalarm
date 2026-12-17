@@ -280,6 +280,9 @@ export async function cancelAlarm(
         updatedAt: Timestamp.fromDate(now),
         // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
         expiresAt: expiresAfter(now),
+        // 配送結果を書くまでは取り消しが届いていないものとして扱う。この後の読み取りや送信の前に処理が止まっても、
+        // トークンの失効の送り直し (cancelPendingAlarms) が取り消しを送り直せるようにする
+        cancelPushPending: true,
       });
     }
     if (reportsDevice && reportingDeviceID !== null) {

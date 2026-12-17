@@ -207,6 +207,12 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       if (!userSnapshot.exists) {
         throw new ApiError(404, "not_found", "User not found");
       }
+      // 認証の後に失効したトークンでは登録しない。トークンの文書も読むことで、失効と同時に走った登録は失効の確定の後に読み直されて断られ、
+      // 失効の前に確定した登録は失効の後の取り消し (cancelPendingAlarms) の対象に入る
+      const tokenSnapshot = await transaction.get(userDocRef.collection(collections.apiTokens).doc(tokenId));
+      if (!tokenSnapshot.exists || tokenSnapshot.get("revokedAt") !== null) {
+        throw new ApiError(401, "unauthenticated", "Invalid API token");
+      }
       const alarmSnapshot = await transaction.get(alarmRef);
       const user = userSchema.parse(userSnapshot.data());
       // pro は失効日時を過ぎていない間だけ (失効の webhook が遅れても上限を解除したままにしない)

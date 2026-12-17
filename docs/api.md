@@ -100,7 +100,7 @@ curl -X DELETE https://api.signalarm.app/v1/alarms/3b0e0c6e-9f1b-4c0a-9e7d-1f2a3
 
 `200 OK` with the same body as `POST /v1/alarms`, with `"status": "canceled"`. Cancelling an alarm that was already cancelled returns the same response, so retries are safe.
 
-The cancellation reaches every iPhone registered to the account when you send the request, including iPhones that no longer receive alarms (see Limits below). If a device was unregistered after the alarm was scheduled, the alarm already on that device is not cancelled and still rings; cancel it from the alarm list in the app.
+The cancellation is sent to every iPhone registered to the account when you send the request, including iPhones that no longer receive alarms (see Limits below). Delivery is not guaranteed: check `delivery` in the response. If sending to a device fails, or if a device was unregistered after the alarm was scheduled, the alarm already on that device is not cancelled and still rings; cancel it from the alarm list in the app.
 
 ### Errors
 
@@ -135,9 +135,9 @@ Unexpected server failures use `500` with `"code": "internal"`.
 | Devices that receive alarms | 1 (the most recently registered device) | All registered devices (up to 20) |
 | Alarm history in the app | Last 3 alarms | 30 days |
 
-The monthly count goes up by one each time a request registers or changes an alarm: a new `id`, a new `fire_at` or `title` for an existing `id`, and registering an `id` again after cancelling it each count once. Re-sending exactly the same request for an `id` does not count, and neither does an alarm whose time falls in the token's quiet hours. Once the limit is reached, `POST /v1/alarms` returns `403` with `"code": "plan_limit_exceeded"`, and the iPhone gets a notification the first time this happens in a month. The app shows this month's count in Settings.
+The monthly count goes up by one each time a request registers or changes an alarm: a new `id`, a new `fire_at` or `title` for an existing `id`, and registering an `id` again after cancelling it each count once. Re-sending a request that resolves to the same alarm (same `id`, `fire_at` and `title`) does not count, and neither does an alarm whose time falls in the token's quiet hours; both are still accepted after the limit is reached. A request with `fire_in` resolves its time from when it is received, so re-sending it later usually changes `fire_at` and counts again. Once the limit is reached, `POST /v1/alarms` returns `403` with `"code": "plan_limit_exceeded"`, and the iPhone gets a notification the first time this happens in a month. The app shows this month's count in Settings.
 
-On the Free plan, alarms go only to the iPhone most recently registered to the account (so a new iPhone takes over when you switch phones); iPhones registered before it stay on the account but do not receive alarms. They still receive cancellations, so an alarm one of them received before the switch is cancelled there too (cancellations count in `delivery`). Registering an existing `id` again also sends them a cancellation, so the alarm's previous time does not ring there. When a Pro subscription ends, delivery goes back to the most recently registered iPhone. Requests are rate limited to 60 per minute per token on both plans. Alarm records (for history and cancellation) are kept for 30 days after the alarm fires or is cancelled.
+On the Free plan, alarms go only to the iPhone most recently registered to the account (so a new iPhone takes over when you switch phones); iPhones registered before it stay on the account but do not receive alarms. Cancellations are still sent to them, so an alarm one of them received before the switch is cancelled there too (cancellations count in `delivery`). Registering an existing `id` again also sends them a cancellation, so the alarm's previous time does not ring there. When a Pro subscription ends, delivery goes back to the most recently registered iPhone. Requests are rate limited to 60 per minute per token on both plans. Alarm records (for history and cancellation) are kept for 30 days after the alarm fires or is cancelled.
 
 ## Delivery and timing
 

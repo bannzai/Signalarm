@@ -56,8 +56,10 @@ struct APITokenView: View {
                     .padding(.top, 20)
                 Button {
                     Task {
-                        await model.issue(name: newTokenName)
-                        if model.errorMessage == nil {
+                        let submittedName = newTokenName
+                        await model.issue(name: submittedName)
+                        // 発行を待つ間に打ち直した名前は消さない
+                        if model.errorMessage == nil && newTokenName == submittedName {
                             newTokenName = ""
                         }
                     }
@@ -97,6 +99,8 @@ struct APITokenView: View {
                         // ja: 残ったアラームの取り消しをやり直す
                         Text("Try cancelling the remaining alarms again")
                     }
+                    // 失効の応答を待つ間 (アラームを残す失効を含む) にやり直しを重ねない
+                    .disabled(model.loading)
                     .padding(.top, 8)
                     .accessibilityIdentifier("api_token_retry_cancel_alarms")
                 }
