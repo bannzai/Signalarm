@@ -458,7 +458,7 @@ final class APITokenTests: XCTestCase {
     }
 }
 
-/// 一覧の取得・時間帯の保存・発行・失効の応答を、テストが決めた順で返す呼び出し口。
+/// 一覧の取得・時間帯の保存・発行・失効・履歴の取得の応答を、テストが決めた順で返す呼び出し口。
 /// 呼ばれた要求は応答を返すまで待たせ、`respond...` で古い要求から順に返す。ほかの API は使わないため呼ばれたら失敗させる
 final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 返していない要求の待ち合わせ。`lock` の中でだけ触る
@@ -469,6 +469,8 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     private var pendingIssues: [CheckedContinuation<IssuedAPIToken, Error>] = []
     /// 返していない失効の待ち合わせ。`lock` の中でだけ触る
     private var pendingRevokes: [CheckedContinuation<Void, Error>] = []
+    /// 返していない履歴の取得の待ち合わせ。`lock` の中でだけ触る
+    private var pendingAlarmHistories: [CheckedContinuation<[AlarmHistoryEntry], Error>] = []
     /// 待ち合わせの配列を、テストと呼び出し側のスレッドから守る
     private let lock = NSLock()
 
@@ -507,6 +509,16 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 失効の要求が `count` 件届くまで待つ
     func waitForPendingRevokes(count: Int) async throws {
         try await waitUntil(count: count) { pendingRevokes.count }
+    }
+
+    /// 履歴の取得の要求が `count` 件届くまで待つ
+    func waitForPendingAlarmHistories(count: Int) async throws {
+        try await waitUntil(count: count) { pendingAlarmHistories.count }
+    }
+
+    /// いちばん古い履歴の取得に `entries` を返す
+    func respondAlarmHistory(_ entries: [AlarmHistoryEntry]) {
+        lock.withLock { pendingAlarmHistories.removeFirst() }.resume(returning: entries)
     }
 
     /// いちばん古い失効を成功させる
@@ -562,8 +574,12 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
             lock.withLock { pendingRevokes.append(continuation) }
         }
     }
-    /// このテストでは使わないため、呼ばれたら失敗させる
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] { throw UnexpectedCall() }
+    /// 履歴の取得。`respondAlarmHistory` が返すまで待たせる
+    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { pendingAlarmHistories.append(continuation) }
+        }
+    }
     /// このテストでは使わないため、呼ばれたら失敗させる
     func reportAlarmApply(_ report: AlarmApplyReport) async throws { throw UnexpectedCall() }
     /// このテストでは使わないため、呼ばれたら失敗させる
