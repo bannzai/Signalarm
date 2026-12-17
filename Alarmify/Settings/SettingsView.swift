@@ -18,12 +18,8 @@ struct SettingsView: View {
 
     @State private var session = AccountSession.shared
     @State private var deletionState: DeletionState = .idle
-    /// 今月の登録数と上限。取得前・取得に失敗した時は nil (サーバーが正を持つ値のため、仮の値を出さない)
-    @State private var monthlyUsage: MonthlyUsage?
-    /// 今月の利用数の取得に失敗したエラー。成功したら nil
-    @State private var monthlyUsageError: String?
-    /// 今月の利用数を取り直した回数。応答が届いた時にこの値が送った時と違えば、後から始めた取得があるので捨てる
-    @State private var monthlyUsageLoadCount = 0
+    /// 今月の登録数と上限の取得の状態
+    @State private var monthlyUsage = MonthlyUsageModel()
     /// App Store の購読の管理のシートを出しているか (アカウントの削除の確認から開く)
     @State private var manageSubscriptionsPresented = false
 
@@ -137,7 +133,9 @@ struct SettingsView: View {
         }
         .task { await refreshPermissions() }
         // アカウントとプランが変わった時 (Pro の購入を含む) に、前の値を今の値として出さないよう取り直す
-        .task(id: "\(session.uid ?? "")-\(isPro)") { await loadMonthlyUsage() }
+        .task(id: "\(session.uid ?? "")-\(isPro)") {
+            await monthlyUsage.load(client: session.client, signedIn: session.uid != nil)
+        }
         .manageSubscriptionsSheet(isPresented: $manageSubscriptionsPresented)
         .accountSwitchConfirmationAlert(session: session)
         .onChange(of: scenePhase) { _, phase in
@@ -147,7 +145,7 @@ struct SettingsView: View {
                 now = .now
                 Task { await refreshPermissions() }
                 // 外部サービスからの登録と月の切り替わりで、表示中に変わるため
-                Task { await loadMonthlyUsage() }
+                Task { await monthlyUsage.load(client: session.client, signedIn: session.uid != nil) }
             }
         }
         // iOS 26 の confirmationDialog はポップオーバーで出てキャンセルのボタンを表示しないため、
@@ -247,11 +245,11 @@ struct SettingsView: View {
                     .font(.body)
                     .foregroundStyle(Color.paper)
                 Spacer()
-                if let monthlyUsage {
-                    Text(monthlyUsageText(usage: monthlyUsage))
+                if let usage = monthlyUsage.usage {
+                    Text(monthlyUsageText(usage: usage))
                         .font(.body.monospacedDigit())
-                        .foregroundStyle(monthlyUsage.limitReached ? Color.destructive : Color.paperTertiary)
-                } else if monthlyUsageError != nil {
+                        .foregroundStyle(usage.limitReached ? Color.destructive : Color.paperTertiary)
+                } else if monthlyUsage.errorMessage != nil {
                     // ja: 取得できませんでした
                     Text("Couldn't load")
                         .font(.footnote)
@@ -262,7 +260,7 @@ struct SettingsView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings_monthly_usage")
-            if monthlyUsage?.limitReached == true {
+            if monthlyUsage.usage?.limitReached == true {
                 // ja: 今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません
                 Text("You've reached this month's limit, so new alarms from your services won't be registered until next month.")
                     .font(.footnote)
@@ -585,24 +583,6 @@ struct SettingsView: View {
         now = .now
     }
 
-    /// 今月の利用数を取り直す。サインイン前は取得しない (取得できない状態をエラーと見せないため)
-    private func loadMonthlyUsage() async {
-        monthlyUsageLoadCount += 1
-        let loadCount = monthlyUsageLoadCount
-        // 前のアカウントの利用数を、別のアカウントの値として出さない
-        monthlyUsage = nil
-        monthlyUsageError = nil
-        guard session.uid != nil else { return }
-        do {
-            let usage = try await session.client.monthlyUsage()
-            guard loadCount == monthlyUsageLoadCount, !Task.isCancelled else { return }
-            monthlyUsage = usage
-        } catch {
-            guard loadCount == monthlyUsageLoadCount, !Task.isCancelled else { return }
-            monthlyUsageError = error.localizedDescription
-        }
-    }
-
     private func deleteAccount() async {
         deletionState = .deleting
         do {
@@ -670,6 +650,36 @@ func accountSwitchConfirmationMessage(tokensToBeDeleted: [APIToken]?) -> String 
     default:
         // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。
         return String(localized: "This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone.")
+    }
+}
+
+/// 設定の画面に出す今月の登録数と上限の取得の状態。アカウントとプランが変わるたび・前面に戻るたびに取り直す
+@MainActor
+@Observable
+final class MonthlyUsageModel {
+    /// 今月の登録数と上限。取得前・取得に失敗した時は nil (サーバーが正を持つ値のため、仮の値を出さない)
+    private(set) var usage: MonthlyUsage?
+    /// 直前の取得に失敗したエラーの説明。成功した時とサインイン前は nil
+    private(set) var errorMessage: String?
+    /// 取り直した回数。応答が届いた時にこの値が送った時と違えば、後から始めた取得があるので捨てる
+    private var generation = 0
+
+    /// 今月の利用数を取り直す。前のアカウントの値を別のアカウントの値として出さないよう、送る前に今の値を消す。
+    /// サインイン前 (`signedIn` が false) は取得しない (取得できない状態をエラーと見せないため)
+    func load(client: AlarmifyAPIClient, signedIn: Bool) async {
+        generation += 1
+        let requestGeneration = generation
+        usage = nil
+        errorMessage = nil
+        guard signedIn else { return }
+        do {
+            let loaded = try await client.monthlyUsage()
+            guard requestGeneration == generation else { return }
+            usage = loaded
+        } catch {
+            guard requestGeneration == generation else { return }
+            errorMessage = error.localizedDescription
+        }
     }
 }
 
