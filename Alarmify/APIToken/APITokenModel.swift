@@ -9,6 +9,10 @@ final class APITokenModel {
     /// 一覧の取得・発行・失効・時間帯の保存に使う呼び出し口の差し替え。nil の間は `session.client` を使う
     /// (開発者メニューで差し替わるため、保持せず毎回読む)。テストは応答の順序を制御できる実装を渡す
     private let clientOverride: AlarmifyAPIClient?
+    /// 平文の置き場の差し替え。nil の間は `secretStore` が設定から選ぶ。テストは keychain に触れない実装を渡す
+    private let secretStoreOverride: APITokenSecretStore?
+    /// 試しの送信 (`sendUsageExample`) で外部サービス向け API へ送る通信。テストは応答を差し替えられる設定の URLSession を渡す
+    private let urlSession: URLSession
 
     private(set) var tokens: [APIToken] = []
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
@@ -19,7 +23,7 @@ final class APITokenModel {
     private var tokensMutationCount = 0
     /// 直前の操作で発生したエラーの説明。成功したら nil に戻す
     private(set) var errorMessage: String?
-    /// 発行直後のトークン。平文を表示できるのはこの 1 回だけなので、画面から明示的に閉じるまで保持する
+    /// 発行直後のトークン。新しいトークンのカードを、画面から明示的に閉じるまで出すために保持する
     private(set) var issued: IssuedAPIToken?
     /// 表示中のペイウォールの文脈。発行が無料プランの上限 (`plan_limit_exceeded`) で拒否された時に立て、画面が sheet で開く。
     /// 閉じる操作で画面側から nil に戻すため設定可能にする
@@ -27,10 +31,27 @@ final class APITokenModel {
 
     /// 既定は共有のアカウント状態。テストは専用のインスタンスを渡す
     /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
-    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値
-    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil) {
+    /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値。
+    /// `secretStoreOverride` の既定の nil は、設定に応じた置き場 (`secretStore`) を選ぶ値。
+    /// `urlSession` の既定は共有の URLSession
+    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil, secretStoreOverride: APITokenSecretStore? = nil, urlSession: URLSession = .shared) {
         self.session = session ?? .shared
         self.clientOverride = clientOverride
+        self.secretStoreOverride = secretStoreOverride
+        self.urlSession = urlSession
+    }
+
+    /// 平文の置き場。通信をスタブに差し替えている間は保存しない (開発者メニューで切り替わるため、保持せず毎回選ぶ)
+    private var secretStore: APITokenSecretStore {
+        secretStoreOverride ?? .selected(stubAPIClient: session.settings.stubAPIClient)
+    }
+
+    /// トークンの平文。発行直後のものか、この端末で発行して保存してあるもの。どちらも無ければ nil (別の端末で発行したトークン等)
+    func secret(token: APIToken) -> String? {
+        if let issued, issued.token.id == token.id {
+            return issued.secret
+        }
+        return secretStore.read(token.id)
     }
 
     /// 実行中の操作があるか。画面は二重送信を防ぐためにボタンを無効にする
@@ -44,15 +65,25 @@ final class APITokenModel {
     }
 
     /// 発行直後のトークンをそのまま使える curl の例
-    /// - Parameters:
-    ///   - issued: 発行直後のトークン。呼び出し側で `issued` を unwrap した値を渡す
-    ///   - fireDate: 例に埋め込むアラームの発火日時。画面に併記する発火時刻と同じ値を渡す
-    func curlExample(issued: IssuedAPIToken, fireDate: Date) -> String {
-        APITokenUsageExample.curl(
-            secret: issued.secret,
-            backend: session.settings.backend,
-            fireDate: fireDate
-        )
+    /// - Parameter issued: 発行直後のトークン。呼び出し側で `issued` を unwrap した値を渡す
+    func curlExample(issued: IssuedAPIToken) -> String {
+        APITokenUsageExample.curl(secret: issued.secret, backend: session.settings.backend)
+    }
+
+    /// curl の例 (`APITokenUsageExample.curl`) と同じリクエストを、この端末から外部サービス向け API へ送る
+    /// - Parameter issued: 発行直後のトークン。平文を `Authorization: Bearer` に使う
+    /// - Returns: サーバーが決めたアラームの発火日時 (応答の `fire_at`)
+    func sendUsageExample(issued: IssuedAPIToken) async throws -> Date {
+        // 通信をスタブに差し替えている間 (開発者メニュー) はサーバーへ送れないため、同じ秒数後に鳴るアラームを端末の中で登録して代える。
+        // この経路は push の配送と Notification Service Extension を通らない
+        if session.settings.stubAPIClient {
+            let fireDate = Date.now.addingTimeInterval(APITokenUsageExample.fireDelay)
+            try await AlarmKitScheduler.schedule(id: UUID(), fireDate: fireDate, title: APITokenUsageExample.title)
+            return fireDate
+        }
+        let (data, response) = try await urlSession.data(for: APITokenUsageExample.request(secret: issued.secret, backend: session.settings.backend))
+        // HTTP でない応答は成功として扱わない (ステータス 0 は 2xx に入らない)
+        return try APITokenUsageExample.fireDate(responseData: data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
@@ -90,7 +121,9 @@ final class APITokenModel {
         runningOperationCount += 1
         defer { runningOperationCount -= 1 }
         do {
-            issued = try await client.issueAPIToken()
+            let issuedToken = try await client.issueAPIToken()
+            issued = issuedToken
+            secretStore.save(issuedToken.secret, issuedToken.token.id)
             tokensMutationCount += 1
             try await reloadTokens()
             errorMessage = nil
@@ -108,8 +141,9 @@ final class APITokenModel {
         defer { runningOperationCount -= 1 }
         do {
             try await client.revokeAPIToken(id: id)
-            // 失効させたトークンの平文を表示したままにしない
+            // 失効させたトークンの平文を表示にも端末にも残さない
             if issued?.token.id == id { issued = nil }
+            secretStore.delete(id)
             tokensMutationCount += 1
             try await reloadTokens()
             errorMessage = nil
@@ -126,6 +160,12 @@ final class APITokenModel {
         let updatedToken = try await client.updateQuietHours(tokenID: tokenID, quietHours: quietHours)
         tokens = tokens.map { $0.id == updatedToken.id ? updatedToken : $0 }
         tokensMutationCount += 1
+    }
+
+    /// 発行直後のトークンの平文がこの端末に保存されているか。保存できなかった時 (keychain を扱えない構成、通信をスタブに差し替えている間) は false で、
+    /// 画面は今のうちに控えるよう促す
+    var issuedSecretSaved: Bool {
+        issued.map { secretStore.read($0.token.id) != nil } ?? false
     }
 
     /// 発行直後の平文表示を閉じる

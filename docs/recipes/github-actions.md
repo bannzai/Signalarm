@@ -7,11 +7,11 @@ Ring your iPhone when a workflow finishes, or only when it fails. The token live
 From the repository directory, with the GitHub CLI. Omit `--body` so that `gh` prompts for the value: the token then never appears in your shell history or in the process list.
 
 ```sh
-gh secret set ALARMIFY_TOKEN
+gh secret set SIGNALARM_TOKEN
 # ? Paste your secret: <API_TOKEN>
 ```
 
-Or in the browser: Settings, Secrets and variables, Actions, New repository secret, name `ALARMIFY_TOKEN`.
+Or in the browser: Settings, Secrets and variables, Actions, New repository secret, name `SIGNALARM_TOKEN`.
 
 ## 2. Add a step
 
@@ -29,12 +29,12 @@ jobs:
       - name: Ring my iPhone
         if: always()
         env:
-          ALARMIFY_TOKEN: ${{ secrets.ALARMIFY_TOKEN }}
+          SIGNALARM_TOKEN: ${{ secrets.SIGNALARM_TOKEN }}
           WORKFLOW: ${{ github.workflow }}
           STATUS: ${{ job.status }}
         run: |
           curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
-            -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+            -H "Authorization: Bearer $SIGNALARM_TOKEN" \
             -H "Content-Type: application/json" \
             -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"
 ```
@@ -52,11 +52,11 @@ A rehearsal alarm one hour before a scheduled release:
 ```yaml
       - name: Alarm one hour before the release window
         env:
-          ALARMIFY_TOKEN: ${{ secrets.ALARMIFY_TOKEN }}
+          SIGNALARM_TOKEN: ${{ secrets.SIGNALARM_TOKEN }}
         run: |
           FIRE_AT=$(date -u -d '+60 minutes' +%Y-%m-%dT%H:%M:%SZ)
           curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
-            -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+            -H "Authorization: Bearer $SIGNALARM_TOKEN" \
             -H "Content-Type: application/json" \
             -d "$(jq -cn --arg fire_at "$FIRE_AT" '{fire_at: $fire_at, title: "Release window opens in 1 hour"}')"
 ```

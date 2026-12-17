@@ -9,8 +9,14 @@ struct ContentView: View {
     @State private var errorMessage: String?
     /// 直近の履歴の取得と、その結果
     @State private var historyModel = HomeHistoryModel()
-    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すことと、連携の行の件数に使う
+    /// 発行済みの API トークン。履歴と次のアラームに送信元 (prefix) を出すこと、連携の行の件数、
+    /// 連携レシピに埋める平文を keychain から引くのに使う
     @State private var tokens: [APIToken] = []
+    /// トークン一覧の取得を始めた回数。取得ごとの番号に使う
+    @State private var tokensLoadGeneration = 0
+    /// `tokens` に結果を書いた取得の番号。これより前に始めて遅れて返った取得の結果で上書きしないために比べる
+    /// (最後に始めた取得と比べると、その取得が取り消された時に、先に始めた取得の結果まで捨てて読み直しが抜ける)
+    @State private var tokensAppliedGeneration = 0
     /// 表示中のペイウォールの文脈。履歴の続きを見る導線から開く
     @State private var paywallTrigger: PaywallTrigger?
 
@@ -481,6 +487,8 @@ struct ContentView: View {
         VStack(spacing: 0) {
             NavigationLink {
                 APITokenView()
+                    // 発行・失効した結果を、件数と連携レシピに埋める平文の選択へ戻った時に反映する
+                    .onDisappear { Task { await loadTokens() } }
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "key.horizontal")
@@ -503,8 +511,9 @@ struct ContentView: View {
             .accessibilityIdentifier("account_api_tokens")
             HairlineDivider()
             NavigationLink {
-                // 発行済みトークンの平文は発行直後の API トークン画面にしか無いため、ここからはプレースホルダ入りで表示する
-                RecipesView(apiToken: nil, backend: session.settings.backend)
+                // この端末で発行したトークンがあればその平文を埋める。無ければ (別の端末で発行した等) プレースホルダ入りで表示する。
+                // 通信をスタブに差し替えている間は keychain の実物を出さない
+                RecipesView(apiToken: APITokenSecretStore.selected(stubAPIClient: session.settings.stubAPIClient).firstSecret(tokens: tokens), backend: session.settings.backend)
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "powerplug")
@@ -534,17 +543,22 @@ struct ContentView: View {
         await loadTokens()
     }
 
-    /// トークン一覧を読み直す。送信元の表示と件数のためだけに使うので、失敗しても履歴の表示は妨げず、前回の内容を残さない
+    /// トークン一覧を読み直す。送信元の表示・件数・連携レシピに埋める平文の選択に使う。
+    /// 失敗しても履歴の表示は妨げず、前回の内容を残さない (その間の連携レシピはプレースホルダ入りになる)
     private func loadTokens() async {
         #if DEBUG
         if isSnapshotUITest { return }
         #endif
+        tokensLoadGeneration += 1
+        let generation = tokensLoadGeneration
         do {
             let loaded = try await session.client.apiTokens()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = loaded
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation > tokensAppliedGeneration else { return }
+            tokensAppliedGeneration = generation
             tokens = []
         }
     }

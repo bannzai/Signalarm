@@ -444,7 +444,7 @@ const recipeDetail = (t) => `
     ${card(
       t,
       [
-        `Store the token as the repository secret <span style="${s({ fontFamily: mono, fontSize: "13px" })}">ALARMIFY_TOKEN</span>. The gh CLI prompts for the value so it stays out of your shell history`,
+        `Store the token as the repository secret <span style="${s({ fontFamily: mono, fontSize: "13px" })}">SIGNALARM_TOKEN</span>. The gh CLI prompts for the value so it stays out of your shell history`,
         `Add the step at the end of the job. <span style="${s({ fontFamily: mono, fontSize: "13px" })}">if: always()</span> also rings after a failure`,
       ]
         .map(
@@ -464,13 +464,13 @@ const recipeDetail = (t) => `
         `- name: Ring my iPhone
   if: always()
   env:
-    ALARMIFY_TOKEN: \${{ secrets.ALARMIFY_TOKEN }}
+    SIGNALARM_TOKEN: \${{ secrets.SIGNALARM_TOKEN }}
     WORKFLOW: \${{ github.workflow }}
     STATUS: \${{ job.status }}
   run: |
     curl -sS --fail-with-body -X POST \\
       https://api.signalarm.app/v1/alarms \\
-      -H "Authorization: Bearer $ALARMIFY_TOKEN" \\
+      -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
       -H "Content-Type: application/json" \\
       -d "$(jq -cn --arg title \\
         "$WORKFLOW: $STATUS" \\
@@ -479,7 +479,7 @@ const recipeDetail = (t) => `
       )}
     </div>
     ${sectionHeader(t, "Secret")}
-    <div style="${s({ padding: "0 16px", flexShrink: 0 })}">${code(t, `gh secret set ALARMIFY_TOKEN`, { copy: true })}</div>
+    <div style="${s({ padding: "0 16px", flexShrink: 0 })}">${code(t, `gh secret set SIGNALARM_TOKEN`, { copy: true })}</div>
   </div>
   ${homeIndicator(t)}`;
 

@@ -32,7 +32,7 @@
   </div>
     
   <div style="margin: 0 16px; background: #15161A; border: 1px solid rgba(242,242,240,0.10); border-radius: 14px; overflow: hidden; flex-shrink: 0">
-  <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid rgba(242,242,240,0.10); min-height: 48px"><span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; color: #F97316; width: 16px; flex-shrink: 0; margin-top: 2px">1</span><span style="font-size: 15px; line-height: 21px; color: rgba(242,242,240,0.76)">Store the token as the repository secret <span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px">ALARMIFY_TOKEN</span>. The gh CLI prompts for the value so it stays out of your shell history</span></div>
+  <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid rgba(242,242,240,0.10); min-height: 48px"><span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; color: #F97316; width: 16px; flex-shrink: 0; margin-top: 2px">1</span><span style="font-size: 15px; line-height: 21px; color: rgba(242,242,240,0.76)">Store the token as the repository secret <span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px">SIGNALARM_TOKEN</span>. The gh CLI prompts for the value so it stays out of your shell history</span></div>
   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 48px"><span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; color: #F97316; width: 16px; flex-shrink: 0; margin-top: 2px">2</span><span style="font-size: 15px; line-height: 21px; color: rgba(242,242,240,0.76)">Add the step at the end of the job. <span style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px">if: always()</span> also rings after a failure</span></div></div>
     
   <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 20px 20px 8px; flex-shrink: 0">
@@ -45,13 +45,13 @@
     <div style="padding: 12px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 16px; color: rgba(242,242,240,0.76); white-space: pre; overflow-x: auto">- name: Ring my iPhone
   if: always()
   env:
-    ALARMIFY_TOKEN: ${{ secrets.ALARMIFY_TOKEN }}
+    SIGNALARM_TOKEN: ${{ secrets.SIGNALARM_TOKEN }}
     WORKFLOW: ${{ github.workflow }}
     STATUS: ${{ job.status }}
   run: |
     curl -sS --fail-with-body -X POST \
       https://api.signalarm.app/v1/alarms \
-      -H "Authorization: Bearer $ALARMIFY_TOKEN" \
+      -H "Authorization: Bearer $SIGNALARM_TOKEN" \
       -H "Content-Type: application/json" \
       -d "$(jq -cn --arg title \
         "$WORKFLOW: $STATUS" \
@@ -66,7 +66,7 @@
   </div>
     <div style="padding: 0 16px; flex-shrink: 0">
   <div style="background: #0F1012; border: 1px solid rgba(242,242,240,0.10); border-radius: 10px; overflow: hidden">
-    <div style="padding: 12px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 18px; color: rgba(242,242,240,0.76); white-space: pre-wrap; word-break: break-all">gh secret set ALARMIFY_TOKEN</div>
+    <div style="padding: 12px 14px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 18px; color: rgba(242,242,240,0.76); white-space: pre-wrap; word-break: break-all">gh secret set SIGNALARM_TOKEN</div>
     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 12px; border-top: 1px solid rgba(242,242,240,0.10); font-size: 13px; font-weight: 600; color: #F97316"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></div>
   </div></div>
   </div>

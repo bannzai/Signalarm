@@ -101,6 +101,7 @@
 		7C1E4A9B2D3F4E5A8B6C0D01 /* DebugAlarmLimitProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E4A9B2D3F4E5A8B6C0F01 /* DebugAlarmLimitProbe.swift */; };
 		5466D6314E6E67F31139F41A /* AlarmifyAPIClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1A57C323AA34848EEE3795 /* AlarmifyAPIClientTests.swift */; };
 		8192B0091440F034224B6B50 /* APITokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA085358AAEA03A5EF70727B /* APITokenTests.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* UsageExamplePrerequisiteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* UsageExamplePrerequisiteTests.swift */; };
 		82CF0537B48147B70E5D28E4 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 9A19018BEB42978A4FD19474 /* GoogleService-Info.plist */; };
 		B8B963FABCE89DF4962D1B99 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 78B8494C5ADCC16EACF8FC22 /* FirebaseAuth */; };
 		3F7A1C4E9B052D6188E4A730 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 5C2E9D18A4F73B60D1592CE8 /* FirebaseAppCheck */; };
@@ -267,6 +268,7 @@
 		7C1E4A9B2D3F4E5A8B6C0F01 /* DebugAlarmLimitProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugAlarmLimitProbe.swift; sourceTree = "<group>"; };
 		CD1A57C323AA34848EEE3795 /* AlarmifyAPIClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AlarmifyAPIClientTests.swift"; sourceTree = "<group>"; };
 		FA085358AAEA03A5EF70727B /* APITokenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APITokenTests.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* UsageExamplePrerequisiteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UsageExamplePrerequisiteTests.swift"; sourceTree = "<group>"; };
 		9A19018BEB42978A4FD19474 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		31C0E04A1FF6FE7BE0E8CDCE /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		59C005C06E1EB7413CF2AE3C /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 				640EC4E9A1B51AB996206052 /* HomeNextAlarmTests.swift */,
 				CD1A57C323AA34848EEE3795 /* AlarmifyAPIClientTests.swift */,
 				FA085358AAEA03A5EF70727B /* APITokenTests.swift */,
+				A1B2C3D4E5F60718293A4B5D /* UsageExamplePrerequisiteTests.swift */,
 				A4727CF414B84CB2B73ED636 /* ProEntitlementTests.swift */,
 				B7E4C2A19D3F4E6A8C1B2D30 /* PurchaseSignInGateTests.swift */,
 				2952B684BE6866DCF45EE2D7 /* StoreKitTest.framework */,
@@ -993,6 +996,7 @@
 				7C1E4A9B2D3F4E5A8B6C0D02 /* DebugAlarmLimitProbeTests.swift in Sources */,
 				5466D6314E6E67F31139F41A /* AlarmifyAPIClientTests.swift in Sources */,
 				8192B0091440F034224B6B50 /* APITokenTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* UsageExamplePrerequisiteTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
