@@ -65,8 +65,8 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
         case .invalidResponse(let detail):
             return detail
         case .notDelivered:
-            // ja: リクエストは受け付けられましたが、この iPhone に届けられませんでした。アプリを開き直してからもう一度お試しください。
-            return String(localized: "The request was accepted, but it couldn't reach this iPhone. Reopen the app and try again.")
+            // ja: リクエストは受け付けられましたが、この iPhone に届けられませんでした。少し待ってからもう一度お試しください。
+            return String(localized: "The request was accepted, but it couldn't reach this iPhone. Wait a moment and try again.")
         }
     }
 
@@ -86,8 +86,8 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
             // ja: 登録できる端末の数の上限に達しました。
             return LocalizedStringResource("You've reached the maximum number of devices.")
         case "no_device_registered":
-            // ja: この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。
-            return LocalizedStringResource("This iPhone isn't registered yet, so the alarm can't be delivered. Reopen the app and try again.")
+            // ja: この iPhone がまだ登録されていないため、アラームを届けられません。少し待ってからもう一度お試しください。
+            return LocalizedStringResource("This iPhone isn't registered yet, so the alarm can't be delivered. Wait a moment and try again.")
         case "invalid_argument":
             // ja: リクエストに正しくない値が含まれています。
             return LocalizedStringResource("The request contains an invalid value.")

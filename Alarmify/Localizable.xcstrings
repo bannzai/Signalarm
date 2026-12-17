@@ -18048,12 +18048,12 @@
         }
       }
     },
-    "Replace %@ with this token's value. It isn't saved on this iPhone (it was issued on another device, or before saving was added)." : {
+    "Replace %@ with this token's value. It isn't saved on this iPhone." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません (別の端末で発行したか、保存を始める前に発行したトークンです)。"
+            "value" : "%@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません。"
           }
         }
       }
@@ -23467,12 +23467,12 @@
         }
       }
     },
-    "The request was accepted, but it couldn't reach this iPhone. Reopen the app and try again." : {
+    "The request was accepted, but it couldn't reach this iPhone. Wait a moment and try again." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リクエストは受け付けられましたが、この iPhone に届けられませんでした。アプリを開き直してからもう一度お試しください。"
+            "value" : "リクエストは受け付けられましたが、この iPhone に届けられませんでした。少し待ってからもう一度お試しください。"
           }
         }
       }
@@ -23507,12 +23507,12 @@
         }
       }
     },
-    "This iPhone isn't registered yet, so the alarm can't be delivered. Reopen the app and try again." : {
+    "This iPhone isn't registered yet, so the alarm can't be delivered. Wait a moment and try again." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。アプリを開き直してからもう一度お試しください。"
+            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。少し待ってからもう一度お試しください。"
           }
         }
       }

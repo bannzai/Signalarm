@@ -273,8 +273,8 @@ struct CurlExampleWithFireTime: View {
         VStack(spacing: 8) {
             CodeBlock(code: curl, copyIdentifier: copyIdentifier)
             if !hasSecret {
-                // ja: %@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません (別の端末で発行したか、保存を始める前に発行したトークンです)。
-                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with this token's value. It isn't saved on this iPhone (it was issued on another device, or before saving was added).")
+                // ja: %@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません。
+                Text("Replace \(Text(verbatim: IntegrationRecipe.apiTokenPlaceholder).font(.footnote.monospaced())) with this token's value. It isn't saved on this iPhone.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
                     .fixedSize(horizontal: false, vertical: true)
