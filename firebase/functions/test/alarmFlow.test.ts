@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import { AggregateQuery, Timestamp } from "firebase-admin/firestore";
+import { Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -2408,15 +2408,17 @@ describe("トークンの失効とアラームの取り消し", () => {
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     // 取り消しの未達の問い合わせを読んだ後、取り消し前の問い合わせを読む前に、取り消しが確定した状態を作る
     // (問い合わせを別々に読むと、どちらにも出ない時点の組み合わせになる)
-    const originalGet = AggregateQuery.prototype.get;
+    // firebase-admin/firestore の ESM の入口は AggregateQuery のクラスを値として出さないため、件数の問い合わせの実体から取る
+    const aggregateQueryPrototype: { get(): Promise<unknown> } = Object.getPrototypeOf(
+      context.deps.firestore.collection(collections.alarms).count(),
+    );
+    const originalGet = aggregateQueryPrototype.get;
     let calls = 0;
     let cancelCommitted!: () => void;
     const afterCancel = new Promise<void>((resolve) => {
       cancelCommitted = resolve;
     });
-    const getSpy = vi.spyOn(AggregateQuery.prototype, "get").mockImplementation(async function (
-      this: AggregateQuery<never>,
-    ) {
+    const getSpy = vi.spyOn(aggregateQueryPrototype, "get").mockImplementation(async function (this: unknown) {
       calls += 1;
       if (calls === 1) {
         await afterCancel;
