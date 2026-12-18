@@ -2407,36 +2407,60 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     // 取り消しの未達の問い合わせを読んだ後、取り消し前の問い合わせを読む前に、取り消しが確定した状態を作る
-    // (問い合わせを別々に読むと、どちらにも出ない時点の組み合わせになる)
-    // firebase-admin/firestore の ESM の入口は AggregateQuery のクラスを値として出さないため、件数の問い合わせの実体から取る
+    // (問い合わせを別々に読むと、どちらにも出ない時点の組み合わせになる)。件数の読み取りは、問い合わせを直接読む経路
+    // (AggregateQuery.get) とトランザクションで読む経路 (Transaction.get) のどちらで読んでも同じ順に割り込ませる
+    // firebase-admin/firestore の ESM の入口は AggregateQuery と Transaction のクラスを値として出さないため、実体から取る
     const aggregateQueryPrototype: { get(): Promise<unknown> } = Object.getPrototypeOf(
       context.deps.firestore.collection(collections.alarms).count(),
     );
-    const originalGet = aggregateQueryPrototype.get;
-    let calls = 0;
+    const transactionPrototype: { get(target: unknown): Promise<unknown> } = await context.deps.firestore.runTransaction(
+      async (transaction) => Object.getPrototypeOf(transaction),
+      { readOnly: true },
+    );
+    const originalAggregateGet = aggregateQueryPrototype.get;
+    const originalTransactionGet = transactionPrototype.get;
+    let countReads = 0;
     let cancelCommitted!: () => void;
     const afterCancel = new Promise<void>((resolve) => {
       cancelCommitted = resolve;
     });
-    const getSpy = vi.spyOn(aggregateQueryPrototype, "get").mockImplementation(async function (this: unknown) {
-      calls += 1;
-      if (calls === 1) {
+    /**
+     * 件数の読み取り read を、呼ばれた順で割り込ませて実行し、その結果を返す。1 回目は取り消しが確定するまで待ってから読み、
+     * 2 回目は読んだ後にアラームの取り消し (status=canceled と cancelPushPending=true) を書き込んでから 1 回目を進める
+     */
+    async function interleave(read: () => Promise<unknown>): Promise<unknown> {
+      countReads += 1;
+      if (countReads === 1) {
         await afterCancel;
-        return originalGet.call(this);
+        return read();
       }
-      const result = await originalGet.call(this);
+      const result = await read();
       await userRef(context.deps.firestore, context.uid)
         .collection(collections.alarms)
         .doc(alarmID)
         .update({ status: "canceled", cancelPushPending: true, updatedAt: Timestamp.fromDate(TEST_NOW) });
       cancelCommitted();
       return result;
+    }
+    const aggregateGetSpy = vi.spyOn(aggregateQueryPrototype, "get").mockImplementation(function (this: unknown) {
+      return interleave(() => originalAggregateGet.call(this));
+    });
+    const transactionGetSpy = vi.spyOn(transactionPrototype, "get").mockImplementation(function (
+      this: unknown,
+      target: unknown,
+    ) {
+      const read = () => originalTransactionGet.call(this, target);
+      return Object.getPrototypeOf(target) === aggregateQueryPrototype ? interleave(read) : read();
     });
     try {
       expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
     } finally {
-      getSpy.mockRestore();
+      aggregateGetSpy.mockRestore();
+      transactionGetSpy.mockRestore();
     }
+    // 割り込みが 2 つの件数の読み取りの間に入った (取り消しを確定させた) ことを確かめる
+    expect(countReads).toBe(2);
+    expect(await alarmStatus(alarmID)).toBe("canceled");
   });
 
   it("一部の端末にだけ取り消しが届かなかった時は、残りに数えない (送り直しても届かない端末で取り消しが終わらなくならないため)", async () => {
