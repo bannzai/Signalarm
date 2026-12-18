@@ -366,9 +366,17 @@ function pendingAlarmsQueries(deps: Deps, uid: string, tokenID: string, now: Dat
 
 /** トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消していないものと、取り消しが端末へ届いたと記録していないものの数 */
 export async function countPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
+  // 2 つの問い合わせを同じ時点の読み取りにする。別々に読むと、間に取り消しが確定したアラームが
+  // 取り消し前の問い合わせにも取り消しの未達の問い合わせにも出ず、0 件と数えられる
   return (
-    await Promise.all(
-      pendingAlarmsQueries(deps, uid, tokenID, deps.now()).map(async (query) => (await query.count().get()).data().count),
+    await deps.firestore.runTransaction(
+      (transaction) =>
+        Promise.all(
+          pendingAlarmsQueries(deps, uid, tokenID, deps.now()).map(
+            async (query) => (await transaction.get(query.count())).data().count,
+          ),
+        ),
+      { readOnly: true },
     )
   ).reduce((sum, count) => sum + count, 0);
 }
