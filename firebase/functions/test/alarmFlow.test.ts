@@ -1,8 +1,8 @@
 import type { Server } from "node:http";
-import { Timestamp } from "firebase-admin/firestore";
+import { AggregateQuery, Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppApi } from "../src/api/appApi.js";
 import { createExternalApi } from "../src/api/externalApi.js";
 import { APP_CHECK_HEADER } from "../src/lib/appCheck.js";
@@ -2400,6 +2400,41 @@ describe("トークンの失効とアラームの取り消し", () => {
       { id: alarmID, action: "cancel" },
     ]);
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("数えている間に取り消しが確定しても、取り消しが届くまでのアラームを 0 件と数えない (2 つの問い合わせを同じ時点で読む)", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    // 取り消しの未達の問い合わせを読んだ後、取り消し前の問い合わせを読む前に、取り消しが確定した状態を作る
+    // (問い合わせを別々に読むと、どちらにも出ない時点の組み合わせになる)
+    const originalGet = AggregateQuery.prototype.get;
+    let calls = 0;
+    let cancelCommitted!: () => void;
+    const afterCancel = new Promise<void>((resolve) => {
+      cancelCommitted = resolve;
+    });
+    const getSpy = vi.spyOn(AggregateQuery.prototype, "get").mockImplementation(async function (
+      this: AggregateQuery<never>,
+    ) {
+      calls += 1;
+      if (calls === 1) {
+        await afterCancel;
+        return originalGet.call(this);
+      }
+      const result = await originalGet.call(this);
+      await userRef(context.deps.firestore, context.uid)
+        .collection(collections.alarms)
+        .doc(alarmID)
+        .update({ status: "canceled", cancelPushPending: true, updatedAt: Timestamp.fromDate(TEST_NOW) });
+      cancelCommitted();
+      return result;
+    });
+    try {
+      expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+    } finally {
+      getSpy.mockRestore();
+    }
   });
 
   it("一部の端末にだけ取り消しが届かなかった時は、残りに数えない (送り直しても届かない端末で取り消しが終わらなくならないため)", async () => {
