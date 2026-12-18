@@ -11,6 +11,10 @@ These are the steps to delete your Signalarm account (provider: bannzai) and the
 
 Deletion is performed immediately and cannot be undone.
 
+## Deleting the Account Does Not Cancel a Pro Subscription
+
+A Pro subscription purchased through the App Store is not cancelled automatically when you delete your account, and the App Store keeps billing it. To stop it, use "Manage Subscription" on the deletion confirmation, or open the iPhone Settings app, tap your name, then "Subscriptions", Signalarm and "Cancel Subscription" (steps from https://support.apple.com/en-us/118428 ).
+
 ## Data That Is Deleted
 
 - Account identifier (the anonymous user ID, or the user ID of the account when Sign in with Apple is linked; a linked Apple token is revoked)
@@ -25,4 +29,4 @@ Deletion is performed immediately and cannot be undone.
 - Deleted data included in server backups is erased through backup rotation within a maximum of 30 days after deletion
 - A record used to confirm that the deletion has completed (the account identifier only; it contains no other data) is normally erased automatically within 3 hours after deletion (if a cleanup run fails, it is retried every hour and the record is erased once a run succeeds)
 
-AlarmKit alarms already registered on your device are not cancelled by account deletion. Cancel them individually from the iPhone "Clock" app or from the alarm list in Signalarm. Uninstalling the app does not delete your account or the data on the servers.
+AlarmKit alarms already registered on your device are not cancelled by account deletion. Cancel them individually from the alarm list in Signalarm. Uninstalling the app does not delete your account or the data on the servers.

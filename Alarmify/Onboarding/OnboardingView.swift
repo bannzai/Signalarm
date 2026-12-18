@@ -136,8 +136,8 @@ struct OnboardingView: View {
             case .concept:
                 // 製品名。翻訳対象ではないため verbatim
                 Text(verbatim: "Signalarm").eyebrowStyle()
-                // ja: どんな Webhook も本物のアラームに
-                Text("Turn any webhook into a real alarm")
+                // ja: HTTP リクエストで本物のアラームを
+                Text("Ring a real alarm with an HTTP request")
                     .font(.largeTitle.bold())
                 // ja: サービスから HTTP リクエストを 1 つ送るだけで、この iPhone が鳴ります。通知ではなくアラームなので、サイレントモードや集中モードでも、アプリを閉じていても鳴ります。
                 lead(Text("Send one HTTP request from your service and this iPhone rings. Not a notification but an alarm that cuts through Silent mode and Focus even when the app is closed."))
@@ -330,13 +330,10 @@ struct OnboardingView: View {
                     HStack {
                         IssuedSecretSavedNote(saved: tokenModel.issuedSecretSaved)
                         Spacer()
-                        Button {
-                            UIPasteboard.general.string = issued.secret
-                        } label: {
-                            // ja: コピー
-                            Label("Copy", systemImage: "doc.on.doc")
+                        // ja: コピー
+                        CopyButton(title: Text("Copy"), style: SoftAccentButtonStyle()) {
+                            issued.secret
                         }
-                        .buttonStyle(SoftAccentButtonStyle())
                         .accessibilityIdentifier("onboarding_token_copy")
                     }
                 }
@@ -612,7 +609,7 @@ struct OnboardingView: View {
             complete()
             return
         }
-        await tokenModel.issue()
+        await tokenModel.issue(name: "")
     }
 
     /// curl の例と同じリクエストをこの iPhone から送る。await の間に連打されると別 id のアラームが重複登録されるため、送信中はボタンを無効にして再入を防ぐ

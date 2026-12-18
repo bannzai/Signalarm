@@ -158,3 +158,43 @@ extension AlarmHistoryEntry {
         deliveredToDevices = try container.decodeIfPresent(Bool.self, forKey: .deliveredToDevices) ?? false
     }
 }
+
+/// アプリ向け API `GET /v1/alarms` の応答 1 ページ。
+/// `nextCursor` は続きのページを指し、最後のページと無料プラン (直近数件だけを返す) では nil になる
+struct AlarmHistoryPage: Equatable, Sendable, Decodable {
+    /// このページの履歴 (新しい順)
+    let alarms: [AlarmHistoryEntry]
+    /// 続きのページを取得する時に `cursor` へ渡す値
+    let nextCursor: String?
+
+    /// API の snake_case のキーとの対応
+    private enum CodingKeys: String, CodingKey {
+        case alarms
+        case nextCursor = "next_cursor"
+    }
+}
+
+/// アプリ向け API `GET /v1/usage` の応答。今月 (UTC) の登録数と、今のプランの月の上限
+struct MonthlyUsage: Equatable, Sendable, Decodable {
+    /// 今のプラン (`free` / `pro`)。表示には使わず、上限の値の出どころを示す
+    let plan: String
+    /// 数えている月 (UTC の `YYYY-MM`)
+    let month: String
+    /// 今月登録した (登録・変更した) アラームの数
+    let scheduledAlarmCount: Int
+    /// 今のプランの月の上限
+    let alarmsPerMonth: Int
+
+    /// API の snake_case のキーとの対応
+    private enum CodingKeys: String, CodingKey {
+        case plan
+        case month
+        case scheduledAlarmCount = "scheduled_alarm_count"
+        case alarmsPerMonth = "alarms_per_month"
+    }
+
+    /// 上限に達していて、外部サービスからの登録が断られる状態か
+    var limitReached: Bool {
+        scheduledAlarmCount >= alarmsPerMonth
+    }
+}

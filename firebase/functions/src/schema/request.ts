@@ -176,3 +176,19 @@ export const alarmHistoryLimitSchema = z.coerce.number().int().min(1).max(100).d
 
 /** アプリ向け: 一覧の続きを示す cursor (直前のページの最後の要素をエンコードした文字列) */
 export const listCursorSchema = z.string().min(1).max(256).optional();
+
+/**
+ * アプリ向け: DELETE /v1/api-tokens/{tokenId} の query。
+ * cancel_alarms が "true" なら、そのトークンで登録してまだ鳴っていないアラームも取り消す。省略は取り消さない (残す)
+ */
+export const revokeAPITokenQuerySchema = z.object({
+  cancel_alarms: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
+});
+
+/**
+ * アプリ向け: POST /v1/alarms/{alarmId}/cancel。
+ * device_id は取り消しを行った端末。その端末へは取り消しの push を送らず、反映済みとして記録する。省略すると全配送先へ送る
+ */
+export const cancelAlarmFromAppRequestSchema = z.object({
+  device_id: deviceIdSchema.optional(),
+});

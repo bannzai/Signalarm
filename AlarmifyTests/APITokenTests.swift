@@ -43,7 +43,7 @@ final class APITokenTests: XCTestCase {
         let store = inMemorySecretStore()
         let model = APITokenModel(session: session, secretStoreOverride: store)
 
-        await model.issue()
+        await model.issue(name: "")
         let issued = try XCTUnwrap(model.issued)
         model.dismissIssued()
 
@@ -52,7 +52,7 @@ final class APITokenTests: XCTestCase {
         // 別の画面のモデル (オンボーディングで発行して API トークンの画面で見る時) からも同じ置き場で取り出せる
         XCTAssertEqual(APITokenModel(session: session, secretStoreOverride: store).secret(token: token), issued.secret)
 
-        await model.revoke(id: token.id)
+        await model.revoke(id: token.id, cancelsAlarms: false)
 
         XCTAssertNil(store.read(token.id))
     }
@@ -62,7 +62,7 @@ final class APITokenTests: XCTestCase {
     func testIssuedSecretIsNotReturnedForAnotherToken() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
 
-        await model.issue()
+        await model.issue(name: "")
         let issuedToken = try XCTUnwrap(model.issued).token
 
         XCTAssertNil(model.secret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
@@ -75,8 +75,8 @@ final class APITokenTests: XCTestCase {
         let saving = APITokenModel(session: session, secretStoreOverride: inMemorySecretStore())
         let notSaving = APITokenModel(session: session)
 
-        await saving.issue()
-        await notSaving.issue()
+        await saving.issue(name: "")
+        await notSaving.issue(name: "")
 
         XCTAssertTrue(saving.issuedSecretSaved)
         XCTAssertFalse(notSaving.issuedSecretSaved)
@@ -206,7 +206,7 @@ final class APITokenTests: XCTestCase {
     func testStubSessionDoesNotKeepSecretAfterDismiss() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
 
-        await model.issue()
+        await model.issue(name: "")
         model.dismissIssued()
 
         XCTAssertNil(model.secret(token: try XCTUnwrap(model.tokens.first)))
@@ -218,14 +218,14 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
 
         XCTAssertEqual(model.tokens.count, 1)
         XCTAssertNil(model.errorMessage)
         let issued = try? XCTUnwrap(model.issued)
         XCTAssertEqual(issued.map { model.curlExample(issued: $0).contains($0.secret) }, true)
 
-        await model.revoke(id: issued?.token.id ?? "")
+        await model.revoke(id: issued?.token.id ?? "", cancelsAlarms: false)
 
         XCTAssertTrue(model.tokens.isEmpty)
         // 失効させたトークンの平文は表示に残さない
@@ -237,7 +237,7 @@ final class APITokenTests: XCTestCase {
     @MainActor
     func testUpdateQuietHoursReplacesTheTokenInTheList() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)))
-        await model.issue()
+        await model.issue(name: "")
         let tokenID = try XCTUnwrap(model.tokens.first?.id)
         let quietHours = QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo")
 
@@ -278,7 +278,7 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
         XCTAssertNotNil(model.issued)
         await model.load()
         XCTAssertNotNil(model.issued)
@@ -297,10 +297,10 @@ final class APITokenTests: XCTestCase {
         let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
         let model = APITokenModel(session: session)
 
-        await model.issue()
+        await model.issue(name: "")
         XCTAssertNil(model.paywallTrigger)
 
-        await model.issue()
+        await model.issue(name: "")
 
         XCTAssertEqual(model.paywallTrigger, .freeQuotaExceeded)
         XCTAssertEqual(model.tokens.count, StubAlarmifyAPIClient.freePlanAPITokenLimit)
@@ -308,8 +308,8 @@ final class APITokenTests: XCTestCase {
 
         // 失効させて空きができれば、また発行できる
         model.paywallTrigger = nil
-        await model.revoke(id: model.tokens.first?.id ?? "")
-        await model.issue()
+        await model.revoke(id: model.tokens.first?.id ?? "", cancelsAlarms: false)
+        await model.issue(name: "")
 
         XCTAssertNil(model.paywallTrigger)
         XCTAssertEqual(model.tokens.count, 1)
@@ -419,7 +419,7 @@ final class APITokenTests: XCTestCase {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
         let issuedToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
 
-        let issue = Task { await model.issue() }
+        let issue = Task { await model.issue(name: "") }
         try await client.waitForPendingIssues(count: 1)
         let reload = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
@@ -466,7 +466,7 @@ final class APITokenTests: XCTestCase {
         let client = OrderedResponseAPIClient()
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
 
-        let revoke = Task { await model.revoke(id: "tok_1") }
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
         try await client.waitForPendingRevokes(count: 1)
         let reload = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
@@ -508,6 +508,512 @@ final class APITokenTests: XCTestCase {
     /// 切り替え後のアカウントのトークン (id が `tok_2`)
     private static let otherAccountToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
 
+    /// 名前の前後の空白は送らず、空白だけの名前は送らずにサーバーの既定値に任せる
+    @MainActor
+    func testIssueTrimsTheNameAndSendsNilForABlankName() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        for name in ["  github-actions \n", "   "] {
+            let issue = Task { await model.issue(name: name) }
+            try await client.waitForPendingIssues(count: 1)
+            client.respondIssue(IssuedAPIToken(token: Self.token(quietHours: nil), secret: "alm_secret"))
+            try await client.waitForPendingAPITokens(count: 1)
+            client.respondAPITokens([Self.token(quietHours: nil)])
+            await issue.value
+        }
+
+        XCTAssertEqual(client.issuedNames, ["github-actions", nil])
+    }
+
+    /// 鳴る前のアラームの数を取れなかった時は nil を返してエラーを出し、その後に取れた時は数を返してエラーを消す
+    /// (数が分からないまま「アラームはありません」の確認を出さないため)
+    @MainActor
+    func testPendingAlarmCountReturnsNilAndShowsTheErrorOnFailure() async {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")), .success(3)])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let failedCount = await model.pendingAlarmCount(tokenID: "tok_1")
+        XCTAssertNil(failedCount)
+        XCTAssertNotNil(model.errorMessage)
+
+        let succeededCount = await model.pendingAlarmCount(tokenID: "tok_1")
+        XCTAssertEqual(succeededCount, 3)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 失効が済んだ後に残りの数の取得に失敗しても、一覧は読み直して失効したトークンを有効と見せず、取り消せなかったことを出す
+    @MainActor
+    func testRevokeReloadsTheTokensWhenCancellingTheAlarmsFails() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        // 一覧の読み直しが届いたこと (waitForPendingAPITokens) が、失効の後に一覧を読み直した証拠
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// 失効の後に取り消しきれなかったトークンを残し、やり直しで取り消しきれたら残したトークンとエラーを消す
+    /// (失効したトークンは一覧から消えるため、やり直しの対象を一覧から選べない)
+    @MainActor
+    func testRetryCancellingAlarmsAfterTheCancelFailed() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
+            .success(1),
+            .success(0),
+        ])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        XCTAssertNotNil(model.errorMessage)
+
+        let retry = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        await retry.value
+
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(client.revokeRequestCount, 2)
+    }
+
+    /// サインイン中のアカウントが変わったら、取り消しきれなかったトークンを忘れ、同じアカウントのままなら残す
+    /// (切り替え前のアカウントのトークンは統合で消え、やり直しても見つからないため)
+    @MainActor
+    func testForgetUnfinishedAlarmCancelsOnlyWhenTheAccountChanges() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
+        ])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        model.forgetUnfinishedAlarmCancels(accountUID: "uid_b")
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+    }
+
+    /// 開発者メニューの通信のスタブでも、失効でアラームを取り消せば残りが 0 件になり、取り消せなかったエラーを出さない
+    @MainActor
+    func testRevokeWithTheStubClientCancelsItsAlarms() async throws {
+        let client = StubAlarmifyAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        await model.issue(name: "")
+        let tokenID = try XCTUnwrap(model.tokens.first?.id)
+        let pendingAlarmCountBeforeRevoke = await model.pendingAlarmCount(tokenID: tokenID)
+        XCTAssertEqual(pendingAlarmCountBeforeRevoke, 2)
+
+        await model.revoke(id: tokenID, cancelsAlarms: true)
+
+        XCTAssertNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        let pendingAlarmCountAfterRevoke = try await client.pendingAlarmCount(tokenID: tokenID)
+        XCTAssertEqual(pendingAlarmCountAfterRevoke, 0)
+    }
+
+    /// 別のトークンの失効で取り消しきれても、先に取り消しきれなかったトークンはやり直しの対象に残す
+    @MainActor
+    func testUnfinishedTokenSurvivesAnotherTokensCompletedRevoke() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
+            .success(0),
+        ])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let first = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await first.value
+
+        let second = Task { await model.revoke(id: "tok_2", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await second.value
+
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// アラームを取り消さない失効では、やり直しの対象を残さない
+    @MainActor
+    func testRevokeWithoutCancellingAlarmsLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+    }
+
+    /// 最初の失効の要求が失敗した時は、エラーを出し、一覧を読み直さずに終える (失効していないため、送り直しもしない)。
+    /// 失効していないトークンの発行直後の表示と、端末に保存した平文を消さない
+    @MainActor
+    func testRevokeKeepsTheIssuedTokenWhenTheRevokeRequestFails() async throws {
+        let client = OrderedResponseAPIClient()
+        let store = inMemorySecretStore()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: store)
+        let issuedToken = APIToken(id: "tok_2", name: "default", prefix: "alm_2b3c", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)
+        let issue = Task { await model.issue(name: "") }
+        try await client.waitForPendingIssues(count: 1)
+        client.respondIssue(IssuedAPIToken(token: issuedToken, secret: "alm_2b3c_secret"))
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([issuedToken])
+        await issue.value
+        XCTAssertEqual(store.read("tok_2"), "alm_2b3c_secret")
+
+        let revoke = Task { await model.revoke(id: "tok_2", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(client.revokeRequestCount, 1)
+        XCTAssertEqual(client.pendingAPITokenCount, 0)
+        XCTAssertEqual(model.issued?.token.id, "tok_2")
+        XCTAssertEqual(store.read("tok_2"), "alm_2b3c_secret")
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_2"])
+        // アラームも取り消す失効の要求は、サーバーで失効だけが済んでいる場合があるため、取り消しのやり直しの対象に残す
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_2"])
+    }
+
+    /// アラームも取り消す失効の要求が失敗した時のやり直しは、残りのアラームが 0 でも失効の要求から送り直し、
+    /// 失効できたら端末に保存した平文を消して一覧を読み直す (失効が済んでいないまま、やり直しの対象から外さないため)
+    @MainActor
+    func testRetryAfterTheFailedRevokeSendsTheRevokeAgain() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.success(0)])
+        let store = inMemorySecretStore()
+        store.save("alm_1a2b_secret", "tok_1")
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: store)
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        XCTAssertEqual(store.read("tok_1"), "alm_1a2b_secret")
+
+        let retry = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await retry.value
+
+        XCTAssertEqual(client.revokeRequestCount, 2)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNil(store.read("tok_1"))
+    }
+
+    /// 失効が済んだか分からないトークンのやり直しで、失効の要求がまた通信で失敗した時は、失効させたとは出さずにエラーを出し、
+    /// やり直しの対象に残す。やり直しの要求をサーバーが断った時は、対象から外す
+    @MainActor
+    func testRetryOfAnUnconfirmedRevokeKeepsTheTokenWhenTheRevokeFailsAgain() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let failure = AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: failure)
+        await revoke.value
+
+        let failedRetry = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: failure)
+        await failedRetry.value
+        XCTAssertEqual(model.errorMessage, failure.localizedDescription)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        XCTAssertEqual(client.pendingAPITokenCount, 0)
+
+        let rejectedRetry = Task { await model.retryCancellingAlarms() }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: .server(statusCode: 404, code: "not_found", message: "API token not found"))
+        await rejectedRetry.value
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// サーバーが失効させずに断った時 (トークンが無い) は、アラームも取り消す失効でもやり直しの対象に残さない。
+    /// 通信の失敗のように失効が済んだか分からない時は残す (送り直すと同じ応答になる断りと分ける)
+    @MainActor
+    func testRevokeRejectedByTheServerLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let rejected = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: .server(statusCode: 404, code: "not_found", message: "API token not found"))
+        await rejected.value
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+
+        let failed = Task { await model.revoke(id: "tok_2", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke(error: .server(statusCode: 500, code: "internal", message: "boom"))
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_2"])
+    }
+
+    /// アラームも取り消す失効が失敗した後に、アラームを残すと選び直して失効できた時は、やり直しの対象から外す
+    /// (やり直しで、残すと選んだアラームを取り消さないため)
+    @MainActor
+    func testRevokeKeepingAlarmsAfterAFailedRevokeLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let failed = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        let keeping = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await keeping.value
+
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// アラームを残すと選び直した失効の応答を待つ間に取り消しをやり直しても、残すと選んだトークンのアラームを取り消す要求を送らない
+    @MainActor
+    func testRetryWhileRevokeKeepingAlarmsIsPendingDoesNotCancelTheKeptAlarms() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let failed = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        let keeping = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        let revokeRequestCountWhileKeeping = client.revokeRequestCount
+        // 取り消しの要求を送るとその応答を待って戻らないため、戻ることを上限つきで待ち、戻らなければ落とす
+        let retried = expectation(description: "retry returned without sending a request")
+        Task {
+            await model.retryCancellingAlarms()
+            retried.fulfill()
+        }
+        await fulfillment(of: [retried], timeout: 5)
+
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWhileKeeping)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await keeping.value
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWhileKeeping)
+    }
+
+    /// やり直しで前のトークンの応答を待つ間に、次のトークンがアラームを残すと選び直されて対象から外れたら、そのトークンの取り消しを送らない
+    @MainActor
+    func testRetrySkipsATokenRemovedByKeepingAlarmsWhileWaitingForThePreviousToken() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        for tokenID in ["tok_1", "tok_2"] {
+            let failed = Task { await model.revoke(id: tokenID, cancelsAlarms: true) }
+            try await client.waitForPendingRevokes(count: 1)
+            client.failRevoke()
+            await failed.value
+        }
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1", "tok_2"])
+
+        // 外れたトークンの取り消しの要求を送るとその応答を待って戻らないため、戻ることを上限つきで待ち、戻らなければ落とす
+        let retried = expectation(description: "retry returned without sending a request for tok_2")
+        Task {
+            await model.retryCancellingAlarms()
+            retried.fulfill()
+        }
+        try await client.waitForPendingRevokes(count: 1)
+        let keeping = Task { await model.revoke(id: "tok_2", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 2)
+        let revokeRequestCountWithKeeping = client.revokeRequestCount
+        client.failRevoke()
+        await fulfillment(of: [retried], timeout: 5)
+
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWithKeeping)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await keeping.value
+        XCTAssertEqual(client.revokeRequestCount, revokeRequestCountWithKeeping)
+    }
+
+    /// アラームも取り消す失効が失敗した後に、アラームを残すと選び直した要求も失敗した時は、やり直しの対象から外す
+    /// (残す要求がサーバーで済んでいて応答だけが失われた場合に、やり直しで残すと選んだアラームを取り消さないため)
+    @MainActor
+    func testFailedRevokeKeepingAlarmsAfterAFailedRevokeLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let failed = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await failed.value
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+
+        let keeping = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await keeping.value
+
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// アラームを残す失効の要求が失敗した時は、取り消しのやり直しの対象に残さない (取り消すアラームが無いため)
+    @MainActor
+    func testFailedRevokeKeepingAlarmsLeavesNothingToRetry() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.failRevoke()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
+    }
+
+    /// 失効の後の一覧の読み直しに失敗した時も、エラーを出して終える (取り消しに失敗していなければ読み直しのエラーを出す)
+    @MainActor
+    func testRevokeShowsTheErrorWhenReloadingTheTokensFails() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await revoke.value
+
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// アラームも取り消す失効は、サーバーの 1 回の取り消しで残ったアラームが無くなるまで失効の要求を送り直す
+    @MainActor
+    func testRevokeCancellingAlarmsResendsUntilNoAlarmIsLeft() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.success(1), .success(0)])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+
+        XCTAssertEqual(client.revokeRequestCount, 2)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 送り直しても残りが減らなくなったら送り直しをやめ、取り消せなかったことを出す (同じ要求を送り続けない)
+    @MainActor
+    func testRevokeCancellingAlarmsStopsAndShowsTheErrorWhenTheRestDoesNotDecrease() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [.success(5), .success(5)])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+
+        XCTAssertEqual(client.revokeRequestCount, 2)
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// やり直しで先のトークンが取り消しきれず後のトークンが取り消しきれた時は、エラーを残し、取り消しきれなかった方だけを対象に残す
+    @MainActor
+    func testRetryKeepsTheErrorWhenAnEarlierTokenFailsAndALaterOneSucceeds() async throws {
+        let client = OrderedResponseAPIClient()
+        let failure = AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")
+        client.scriptPendingAlarmCounts(results: [.failure(failure), .failure(failure), .failure(failure), .success(0)])
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        for tokenID in ["tok_1", "tok_2"] {
+            let revoke = Task { await model.revoke(id: tokenID, cancelsAlarms: true) }
+            try await client.waitForPendingRevokes(count: 1)
+            client.respondRevoke()
+            try await client.waitForPendingAPITokens(count: 1)
+            client.respondAPITokens([])
+            await revoke.value
+        }
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1", "tok_2"])
+
+        await model.retryCancellingAlarms()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// アラームを残す失効は、残りを数えず 1 回だけ要求する
+    @MainActor
+    func testRevokeKeepingAlarmsSendsASingleRequest() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await revoke.value
+
+        XCTAssertEqual(client.revokeRequestCount, 1)
+        XCTAssertNil(model.errorMessage)
+    }
+
     /// id が `tok_1` のトークンを、時間帯だけを変えて作る
     private static func token(quietHours: QuietHours?) -> APIToken {
         APIToken(id: "tok_1", name: "default", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: quietHours)
@@ -526,7 +1032,19 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 返していない失効の待ち合わせ。`lock` の中でだけ触る
     private var pendingRevokes: [CheckedContinuation<Void, Error>] = []
     /// 返していない履歴の取得の待ち合わせ。`lock` の中でだけ触る
-    private var pendingAlarmHistories: [CheckedContinuation<[AlarmHistoryEntry], Error>] = []
+    private var pendingHistories: [CheckedContinuation<AlarmHistoryPage, Error>] = []
+    /// 鳴る前のアラームの数の取得に、古い要求から順に返す結果。`lock` の中でだけ触る
+    private var pendingAlarmCountResults: [Result<Int, Error>] = []
+    /// 返していない今月の利用数の取得の待ち合わせ。`lock` の中でだけ触る
+    private var pendingMonthlyUsages: [CheckedContinuation<MonthlyUsage, Error>] = []
+    /// 今月の利用数の取得の要求が届いた回数。`lock` の中でだけ触る
+    private var monthlyUsageRequestCountStorage = 0
+    /// 発行の要求で送られた名前 (送った順)。`lock` の中でだけ触る
+    private var issuedNamesStorage: [String?] = []
+    /// 失効の要求が届いた回数。`lock` の中でだけ触る
+    private var revokeRequestCountStorage = 0
+    /// 履歴の取得で送られた cursor (送った順)。`lock` の中でだけ触る
+    private var historyCursorsStorage: [String?] = []
     /// 待ち合わせの配列を、テストと呼び出し側のスレッドから守る
     private let lock = NSLock()
 
@@ -568,18 +1086,83 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     }
 
     /// 履歴の取得の要求が `count` 件届くまで待つ
-    func waitForPendingAlarmHistories(count: Int) async throws {
-        try await waitUntil(count: count) { pendingAlarmHistories.count }
+    func waitForPendingHistories(count: Int) async throws {
+        try await waitUntil(count: count) { pendingHistories.count }
     }
 
-    /// いちばん古い履歴の取得に `entries` を返す
-    func respondAlarmHistory(_ entries: [AlarmHistoryEntry]) {
-        lock.withLock { pendingAlarmHistories.removeFirst() }.resume(returning: entries)
+    /// いちばん古い履歴の取得を `error` で失敗させる
+    func failHistory(error: Error) {
+        lock.withLock { pendingHistories.removeFirst() }.resume(throwing: error)
+    }
+
+    /// いちばん古い履歴の取得に `page` を返す
+    func respondHistory(page: AlarmHistoryPage) {
+        lock.withLock { pendingHistories.removeFirst() }.resume(returning: page)
+    }
+
+    /// いちばん新しい履歴の取得に `page` を返す (後から始めた取得の応答が先に届く順を作る)
+    func respondLatestHistory(page: AlarmHistoryPage) {
+        lock.withLock { pendingHistories.removeLast() }.resume(returning: page)
+    }
+
+    /// いちばん新しい履歴の取得を `error` で失敗させる
+    func failLatestHistory(error: Error) {
+        lock.withLock { pendingHistories.removeLast() }.resume(throwing: error)
+    }
+
+    /// 今月の利用数の取得の要求が `count` 件届くまで待つ
+    func waitForPendingMonthlyUsages(count: Int) async throws {
+        try await waitUntil(count: count) { pendingMonthlyUsages.count }
+    }
+
+    /// いちばん古い今月の利用数の取得に `usage` を返す
+    func respondMonthlyUsage(usage: MonthlyUsage) {
+        lock.withLock { pendingMonthlyUsages.removeFirst() }.resume(returning: usage)
+    }
+
+    /// いちばん古い今月の利用数の取得を `error` で失敗させる
+    func failMonthlyUsage(error: Error) {
+        lock.withLock { pendingMonthlyUsages.removeFirst() }.resume(throwing: error)
+    }
+
+    /// 今月の利用数の取得の要求が届いた回数
+    var monthlyUsageRequestCount: Int {
+        lock.withLock { monthlyUsageRequestCountStorage }
+    }
+
+    /// 鳴る前のアラームの数の取得に、古い要求から順に返す結果を決める
+    func scriptPendingAlarmCounts(results: [Result<Int, Error>]) {
+        lock.withLock { pendingAlarmCountResults = results }
+    }
+
+    /// 発行の要求で送られた名前 (送った順)
+    var issuedNames: [String?] {
+        lock.withLock { issuedNamesStorage }
+    }
+
+    /// 失効の要求が届いた回数
+    var revokeRequestCount: Int {
+        lock.withLock { revokeRequestCountStorage }
+    }
+
+    /// 履歴の取得で送られた cursor (送った順)
+    var historyCursors: [String?] {
+        lock.withLock { historyCursorsStorage }
     }
 
     /// いちばん古い失効を成功させる
     func respondRevoke() {
         lock.withLock { pendingRevokes.removeFirst() }.resume()
+    }
+
+    /// いちばん古い失効を error で失敗させる。既定の 500 は、サーバーが失効させたか分からない失敗 (やり直しの対象に残る側) を表すため
+    func failRevoke(error: AlarmifyAPIError = .server(statusCode: 500, code: "internal", message: "boom")) {
+        lock.withLock { pendingRevokes.removeFirst() }.resume(throwing: error)
+    }
+
+    /// 応答を待っている一覧の取得の数
+    var pendingAPITokenCount: Int {
+        lock.withLock { pendingAPITokens.count }
     }
 
     /// いちばん古い一覧の取得を失敗させる
@@ -619,21 +1202,54 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// このテストでは使わないため、呼ばれたら失敗させる
     func registerDevice(fcmRegistrationToken: String) async throws { throw UnexpectedCall() }
     /// 発行。`respondIssue` が返すまで待たせる
-    func issueAPIToken() async throws -> IssuedAPIToken {
+    func issueAPIToken(name: String?) async throws -> IssuedAPIToken {
         try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { pendingIssues.append(continuation) }
+            lock.withLock {
+                issuedNamesStorage.append(name)
+                pendingIssues.append(continuation)
+            }
         }
     }
     /// 失効。`respondRevoke` が返すまで待たせる
-    func revokeAPIToken(id: String) async throws {
+    func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
         try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { pendingRevokes.append(continuation) }
+            lock.withLock {
+                revokeRequestCountStorage += 1
+                pendingRevokes.append(continuation)
+            }
         }
     }
-    /// 履歴の取得。`respondAlarmHistory` が返すまで待たせる
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] {
+    /// 履歴の取得。`respondHistory` が返すまで待たせる
+    func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage {
         try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { pendingAlarmHistories.append(continuation) }
+            lock.withLock {
+                historyCursorsStorage.append(cursor)
+                pendingHistories.append(continuation)
+            }
+        }
+    }
+    /// 鳴る前のアラームの数。`scriptPendingAlarmCounts` で決めた結果を古い要求から順に返し、尽きたら失敗させる
+    func pendingAlarmCount(tokenID: String) async throws -> Int {
+        guard let result = lock.withLock({ pendingAlarmCountResults.isEmpty ? nil : pendingAlarmCountResults.removeFirst() }) else {
+            throw UnexpectedCall()
+        }
+        return try result.get()
+    }
+    /// アプリからの取り消しの記録。`cancelAlarmError` があればそれを投げる
+    func cancelAlarm(id: UUID) async throws {
+        if let cancelAlarmError {
+            throw cancelAlarmError
+        }
+    }
+    /// `cancelAlarm` が投げるエラー。nil なら記録に成功する。テストの始めに設定し、呼び出しの途中では変えない
+    var cancelAlarmError: Error?
+    /// 今月の利用数。`respondMonthlyUsage` が返すまで待たせる
+    func monthlyUsage() async throws -> MonthlyUsage {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock {
+                monthlyUsageRequestCountStorage += 1
+                pendingMonthlyUsages.append(continuation)
+            }
         }
     }
     /// このテストでは使わないため、呼ばれたら失敗させる
@@ -644,6 +1260,319 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     func mergeAnonymousAccount(anonymousIDToken: String) async throws { throw UnexpectedCall() }
     /// このテストでは使わないため、呼ばれたら失敗させる
     func submitContactInquiry(inquiry: ContactInquiry) async throws { throw UnexpectedCall() }
+}
+
+/// 設定の画面の今月の利用数 (`MonthlyUsageModel`) のテスト
+@MainActor
+final class MonthlyUsageModelTests: XCTestCase {
+    /// 登録数だけを変えた今月の利用数
+    private func usage(count: Int) -> MonthlyUsage {
+        MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: count, alarmsPerMonth: 50)
+    }
+
+    /// 取得した利用数を出し、エラーを出さない
+    func testShowsTheLoadedUsage() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = MonthlyUsageModel()
+
+        let load = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 1)
+        client.respondMonthlyUsage(usage: usage(count: 12))
+        await load.value
+
+        XCTAssertEqual(model.usage, usage(count: 12))
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 取得に失敗した時は利用数を出さずにエラーを出す。前に取得した値を今の値として残さない
+    func testFailedLoadShowsTheErrorAndClearsThePreviousUsage() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = MonthlyUsageModel()
+        let first = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 1)
+        client.respondMonthlyUsage(usage: usage(count: 12))
+        await first.value
+
+        let failing = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 1)
+        XCTAssertNil(model.usage)
+        client.failMonthlyUsage(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await failing.value
+
+        XCTAssertNil(model.usage)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// サインイン前は取得を送らず、前のアカウントの値とエラーを消す (取得できない状態をエラーと見せない)
+    func testSignedOutSendsNoRequestAndClearsTheValues() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = MonthlyUsageModel()
+        let first = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 1)
+        client.respondMonthlyUsage(usage: usage(count: 12))
+        await first.value
+
+        await model.load(client: client, signedIn: false)
+
+        XCTAssertNil(model.usage)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(client.monthlyUsageRequestCount, 1)
+    }
+
+    /// 後から送った取得の応答だけを出し、先に送った取得の応答は後から届いても捨てる
+    func testDiscardsTheResponseOfTheEarlierRequest() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = MonthlyUsageModel()
+
+        let stale = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 1)
+        let fresh = Task { await model.load(client: client, signedIn: true) }
+        try await client.waitForPendingMonthlyUsages(count: 2)
+        client.respondMonthlyUsage(usage: usage(count: 1))
+        await stale.value
+        XCTAssertNil(model.usage)
+        client.respondMonthlyUsage(usage: usage(count: 2))
+        await fresh.value
+
+        XCTAssertEqual(model.usage, usage(count: 2))
+    }
+}
+
+/// すべての履歴の画面のページ送り (`AlarmHistoryPagesModel`) のテスト
+@MainActor
+final class AlarmHistoryPagesModelTests: XCTestCase {
+    /// id だけを変えた履歴 1 件
+    private func entry(id: String) -> AlarmHistoryEntry {
+        AlarmHistoryEntry(id: id, status: .scheduled, title: nil, fireAt: .now, createdAt: .now, tokenID: "tok_1", delivery: nil, deviceReports: [], suppressedByQuietHours: false, deliveredToDevices: true)
+    }
+
+    /// 続きのページは前のページの cursor で取得し、読んだ順に後ろへ足す。最後のページの後は取得しない
+    func testLoadsPagesInOrderWithTheCursorAndStopsAtTheLastPage() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let first = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: "cursor-1"))
+        await first.value
+        let second = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "b")], nextCursor: nil))
+        await second.value
+        await pages.loadNextPage(client: client)
+
+        XCTAssertEqual(pages.entries.map(\.id), ["a", "b"])
+        XCTAssertEqual(client.historyCursors, [nil, "cursor-1"])
+        XCTAssertFalse(pages.hasMore)
+        XCTAssertFalse(pages.loading)
+    }
+
+    /// 読み込み中にもう一度読もうとしても要求を送らず、同じページを二重に足さない
+    func testLoadWhileLoadingSendsNoSecondRequest() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let first = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        await pages.loadNextPage(client: client)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: "cursor-1"))
+        await first.value
+
+        XCTAssertEqual(client.historyCursors, [nil])
+        XCTAssertEqual(pages.entries.map(\.id), ["a"])
+    }
+
+    /// 取得に失敗した時はエラーを出して読み込み中を終え、もう一度読むと同じ位置から読める
+    func testFailedLoadShowsTheErrorAndCanBeRetried() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let failing = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.failHistory(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await failing.value
+        XCTAssertNotNil(pages.errorMessage)
+        XCTAssertFalse(pages.loading)
+        XCTAssertTrue(pages.hasMore)
+
+        let retry = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "a")], nextCursor: nil))
+        await retry.value
+
+        XCTAssertEqual(pages.entries.map(\.id), ["a"])
+        XCTAssertNil(pages.errorMessage)
+        XCTAssertEqual(client.historyCursors, [nil, nil])
+    }
+
+    /// 読み直しの前に送った取得の応答は、読み直した後の一覧に足さない。読み直しは読み込み中でも 1 ページ目を取得する
+    func testReloadDiscardsTheResponseOfTheRequestSentBeforeIt() async throws {
+        let client = OrderedResponseAPIClient()
+        let pages = AlarmHistoryPagesModel()
+
+        let staleLoad = Task { await pages.loadNextPage(client: client) }
+        try await client.waitForPendingHistories(count: 1)
+        let reload = Task { await pages.reload(client: client) }
+        try await client.waitForPendingHistories(count: 2)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "stale")], nextCursor: "stale-cursor"))
+        await staleLoad.value
+        client.respondHistory(page: AlarmHistoryPage(alarms: [entry(id: "fresh")], nextCursor: nil))
+        await reload.value
+
+        XCTAssertEqual(pages.entries.map(\.id), ["fresh"])
+        XCTAssertNil(pages.nextCursor)
+        XCTAssertFalse(pages.loading)
+    }
+}
+
+/// アプリでの取り消しのサーバーへの記録 (`recordAppCancel`) と、サーバーに無いアラームの判定のテスト
+final class AppCancelRecordTests: XCTestCase {
+    /// サーバーが知らないアラーム (code が alarm_not_found の 404) は記録する取り消しが無いだけなので、エラーを出さない
+    func testAlarmNotFoundIsNotShownAsAnError() async {
+        let client = OrderedResponseAPIClient()
+        client.cancelAlarmError = AlarmifyAPIError.server(statusCode: 404, code: AlarmifyAPIError.alarmNotFoundCode, message: "Alarm not found")
+
+        let message = await recordAppCancel(alarmID: UUID(), client: client)
+        XCTAssertNil(message)
+    }
+
+    /// 記録できなかった時 (サーバーの失敗) は、この iPhone では取り消したことと合わせてエラーを出す
+    func testServerFailureIsShownAsAnError() async {
+        let client = OrderedResponseAPIClient()
+        client.cancelAlarmError = AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")
+
+        let message = await recordAppCancel(alarmID: UUID(), client: client)
+        XCTAssertNotNil(message)
+    }
+
+    /// 記録できた時はエラーを出さない
+    func testRecordedCancelShowsNoError() async {
+        let message = await recordAppCancel(alarmID: UUID(), client: OrderedResponseAPIClient())
+        XCTAssertNil(message)
+    }
+
+    /// サーバーに無いアラームと見なすのは、404 で code が alarm_not_found の応答だけ。
+    /// 404 でも code が not_found (エンドポイントの無い古いデプロイ) の応答と、alarm_not_found でも 404 以外の応答は当たらない
+    func testIsAlarmNotFoundRequiresBoth404AndTheCode() {
+        XCTAssertTrue(AlarmifyAPIError.server(statusCode: 404, code: AlarmifyAPIError.alarmNotFoundCode, message: "").isAlarmNotFound)
+        XCTAssertFalse(AlarmifyAPIError.server(statusCode: 404, code: "not_found", message: "").isAlarmNotFound)
+        XCTAssertFalse(AlarmifyAPIError.server(statusCode: 500, code: AlarmifyAPIError.alarmNotFoundCode, message: "").isAlarmNotFound)
+    }
+}
+
+/// 設定の画面の今月の利用数の表示のテスト
+final class MonthlyUsageDisplayTests: XCTestCase {
+    /// 登録数と上限の 2 つの数を出す
+    func testTextShowsTheCountAndTheLimit() throws {
+        let text = monthlyUsageText(usage: MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: 12, alarmsPerMonth: 50))
+        // 登録数を先、上限を後に出す (引数を入れ替えた「50 / 12」を落とす)
+        XCTAssertLessThan(try XCTUnwrap(text.range(of: "12")).lowerBound, try XCTUnwrap(text.range(of: "50")).lowerBound)
+    }
+
+    /// 上限に達したと出すのは、登録数が上限と同じになった時から
+    func testLimitReachedStartsAtTheLimit() {
+        XCTAssertFalse(MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: 49, alarmsPerMonth: 50).limitReached)
+        XCTAssertTrue(MonthlyUsage(plan: "free", month: "2026-12", scheduledAlarmCount: 50, alarmsPerMonth: 50).limitReached)
+    }
+}
+
+/// 既存の Apple アカウントへの切り替えの確認 (`AccountSession.confirmAccountSwitch`) のテスト
+@MainActor
+final class AccountSwitchConfirmationTests: XCTestCase {
+    /// 確認が出るまで待つ。来なければ失敗する
+    /// (上限の 100,000 回は、確認が出るまでに必要な Task の切り替えに十分な回数として選んだ)
+    private func waitForConfirmation(session: AccountSession) async throws {
+        for _ in 0..<100_000 {
+            if session.accountSwitchConfirmation != nil {
+                return
+            }
+            await Task.yield()
+        }
+        XCTFail("確認が出なかった")
+    }
+
+    /// 切り替えないと答えると false で終わり、確認を閉じる。切り替えると答えると true で終わる。
+    /// 確認には、渡した消えるトークンをそのまま持たせる (取得できなかった nil を 0 件にしない)
+    func testAnswerResumesWithTheChoiceAndClosesTheConfirmation() async throws {
+        let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
+
+        let declined = Task {
+            await session.confirmAccountSwitch(tokens: [APIToken(id: "tok_1", name: "Home", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil)])
+        }
+        try await waitForConfirmation(session: session)
+        XCTAssertEqual(session.accountSwitchConfirmation?.tokensToBeDeleted?.map(\.id), ["tok_1"])
+        session.answerAccountSwitchConfirmation(proceeds: false)
+        let declinedResult = await declined.value
+        XCTAssertFalse(declinedResult)
+        XCTAssertNil(session.accountSwitchConfirmation)
+
+        let accepted = Task { await session.confirmAccountSwitch(tokens: nil) }
+        try await waitForConfirmation(session: session)
+        XCTAssertNotNil(session.accountSwitchConfirmation)
+        XCTAssertNil(session.accountSwitchConfirmation?.tokensToBeDeleted)
+        session.answerAccountSwitchConfirmation(proceeds: true)
+        let acceptedResult = await accepted.value
+        XCTAssertTrue(acceptedResult)
+    }
+
+    /// 答えの前に次の確認を出すと、前の確認は切り替えないものとして終わる (答えを待つ処理を残さない)
+    func testNewConfirmationEndsThePreviousOneAsDeclined() async throws {
+        let session = AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true))
+
+        let previous = Task { await session.confirmAccountSwitch(tokens: []) }
+        try await waitForConfirmation(session: session)
+        let next = Task { await session.confirmAccountSwitch(tokens: []) }
+        let previousResult = await previous.value
+        XCTAssertFalse(previousResult)
+        try await waitForConfirmation(session: session)
+        session.answerAccountSwitchConfirmation(proceeds: true)
+        let nextResult = await next.value
+        XCTAssertTrue(nextResult)
+    }
+}
+
+/// トークンの名前の入力の上限 (`limitedAPITokenName`) を確かめる
+final class APITokenNameLimitTests: XCTestCase {
+    /// サーバーの上限の 64 文字ちょうどはそのまま残す
+    func testKeepsANameOf64Characters() {
+        let name = String(repeating: "a", count: 64)
+        XCTAssertEqual(limitedAPITokenName(name: name), name)
+    }
+
+    /// 65 文字は 64 文字に切り詰める
+    func testTruncatesANameOf65CharactersTo64() {
+        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "a", count: 65)), String(repeating: "a", count: 64))
+    }
+
+    /// サーバーは UTF-16 の長さで数えるため、UTF-16 で 2 単位の絵文字は 32 個までにし、絵文字を途中で割らない
+    func testCountsEmojiByUTF16LengthWithoutSplittingIt() {
+        XCTAssertEqual(limitedAPITokenName(name: String(repeating: "👍", count: 33)), String(repeating: "👍", count: 32))
+        XCTAssertEqual(limitedAPITokenName(name: "a" + String(repeating: "👍", count: 32)), "a" + String(repeating: "👍", count: 31))
+    }
+}
+
+/// Apple アカウントの切り替えの確認の文 (`accountSwitchConfirmationMessage`) の 3 分岐を確かめる
+final class AccountSwitchConfirmationMessageTests: XCTestCase {
+    /// 消えるトークンがある時は、名前と先頭部分を並べて示す
+    func testListsTheTokensToBeDeleted() {
+        XCTAssertTrue(accountSwitchConfirmationMessage(tokensToBeDeleted: [
+            APIToken(id: "tok_1", name: "GitHub Actions", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+        ]).contains("GitHub Actions (alm_1a2b)"))
+    }
+
+    /// 0 件の時と取得できなかった (nil) 時は別の文にする。取得できなかった時に「トークンはありません」と示さない
+    func testDistinguishesNoTokensFromUnknownTokens() {
+        XCTAssertNotEqual(
+            accountSwitchConfirmationMessage(tokensToBeDeleted: []),
+            accountSwitchConfirmationMessage(tokensToBeDeleted: nil)
+        )
+        XCTAssertNotEqual(
+            accountSwitchConfirmationMessage(tokensToBeDeleted: nil),
+            accountSwitchConfirmationMessage(tokensToBeDeleted: [
+                APIToken(id: "tok_1", name: "GitHub Actions", prefix: "alm_1a2b", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+            ])
+        )
+    }
 }
 
 /// 試しの送信 (`APITokenModel.sendUsageExample`) が、通信をスタブにしていない時に外部サービス向け API へ送り、応答を読むことを検証する

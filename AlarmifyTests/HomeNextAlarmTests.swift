@@ -1,3 +1,5 @@
+import AlarmKit
+import UserNotifications
 import XCTest
 
 @testable import Alarmify
@@ -46,7 +48,111 @@ final class HomeNextAlarmTests: XCTestCase {
     }
 }
 
-/// ホームの直近の履歴 (HomeHistoryModel) の読み込み中の表示のテスト。
+/// ホームの先頭に出す、鳴らない理由 (homeAttentions) のテスト。権限ごとに「出る状態」と「似ているが出ない状態」の両側を置く
+final class HomeAttentionTests: XCTestCase {
+    /// 権限がそろい登録も済んでいれば何も出さない
+    func testNothingWhenEverythingIsReady() {
+        XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: .registered), [])
+    }
+
+    /// アラームの権限は、拒否と未確認のどちらでも出す
+    func testAlarmPermissionMissing() {
+        for state in [AlarmManager.AuthorizationState.denied, .notDetermined] {
+            XCTAssertEqual(
+                homeAttentions(alarmAuthorization: state, notificationAuthorization: .authorized, deviceRegistration: .registered),
+                [.alarmPermissionMissing]
+            )
+        }
+    }
+
+    /// 通知の権限は、拒否と未確認で出し、許可・仮の許可 (provisional)・取得前 (nil) では出さない
+    func testNotificationPermissionMissing() {
+        for status in [UNAuthorizationStatus.denied, .notDetermined] {
+            XCTAssertEqual(
+                homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: status, deviceRegistration: .registered),
+                [.notificationPermissionMissing]
+            )
+        }
+        for status in [UNAuthorizationStatus.provisional, .ephemeral, nil] {
+            XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: status, deviceRegistration: .registered), [])
+        }
+    }
+
+    /// 端末の登録は、失敗した時だけ出し、登録中・未登録 (サインイン待ち) では出さない
+    func testDeviceRegistrationFailed() {
+        XCTAssertEqual(
+            homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: .failed("offline")),
+            [.deviceRegistrationFailed("offline")]
+        )
+        for state in [DeviceRegistrationState.registering, .notRegistered] {
+            XCTAssertEqual(homeAttentions(alarmAuthorization: .authorized, notificationAuthorization: .authorized, deviceRegistration: state), [])
+        }
+    }
+
+    /// 複数当たる時は、アラーム・通知・端末の登録の順に並べる
+    func testAllAttentionsInOrder() {
+        XCTAssertEqual(
+            homeAttentions(alarmAuthorization: .denied, notificationAuthorization: .denied, deviceRegistration: .failed("offline")),
+            [.alarmPermissionMissing, .notificationPermissionMissing, .deviceRegistrationFailed("offline")]
+        )
+    }
+}
+
+
+/// ホームの注意の直す操作 (`homeAttentionAction`) の分岐を確かめる
+final class HomeAttentionActionTests: XCTestCase {
+    /// アラームの権限は、未確認ならその場で求め、拒否済みなら設定を開く
+    func testAlarmPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .authorized),
+            .requestPermission
+        )
+        XCTAssertEqual(
+            homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .authorized),
+            .openSettings
+        )
+    }
+
+    /// 通知の権限は、未確認ならその場で求め、拒否済みなら設定を開く。アラームの権限の状態には左右されない
+    func testNotificationPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .notDetermined),
+            .requestPermission
+        )
+        XCTAssertEqual(
+            homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .denied),
+            .openSettings
+        )
+    }
+
+    /// 端末の登録の失敗は、権限の状態によらず登録をやり直す
+    func testDeviceRegistrationFailureRetries() {
+        XCTAssertEqual(
+            homeAttentionAction(attention: .deviceRegistrationFailed("offline"), alarmAuthorization: .notDetermined, notificationAuthorization: .notDetermined),
+            .retryDeviceRegistration
+        )
+    }
+}
+
+/// 「すべての履歴を見る」の導線 (`showsAllHistoryLink`) の 2 条件を確かめる
+final class AllHistoryLinkTests: XCTestCase {
+    /// Pro で続きがある時だけ出す
+    func testShownOnlyForProWithNextCursor() {
+        XCTAssertTrue(showsAllHistoryLink(isPro: true, nextCursor: "cursor"))
+    }
+
+    /// Pro でも続きが無ければ出さない
+    func testHiddenForProWithoutNextCursor() {
+        XCTAssertFalse(showsAllHistoryLink(isPro: true, nextCursor: nil))
+    }
+
+    /// 続きの cursor が残っていても、Pro でなければ出さない (失効の直後など)
+    func testHiddenForFreeEvenWithNextCursor() {
+        XCTAssertFalse(showsAllHistoryLink(isPro: false, nextCursor: "cursor"))
+    }
+}
+
+/// ホームの直近の履歴 (HomeHistoryModel) の読み込み中の表示と、続きのページの cursor のテスト。
 /// 引き下げ更新・アラームの変化・報告の送信後の取得は重なり得るため、先に終わった取得が、まだ実行中の取得の読み込み中を消さないことを確かめる
 final class HomeHistoryModelTests: XCTestCase {
     /// 2 件の取得が重なった時、先の取得が空の履歴で終わっても、後の取得が終わるまで読み込み中のまま
@@ -57,18 +163,18 @@ final class HomeHistoryModelTests: XCTestCase {
         XCTAssertFalse(model.loading)
 
         let first = Task { await model.load() }
-        try await client.waitForPendingAlarmHistories(count: 1)
+        try await client.waitForPendingHistories(count: 1)
         let second = Task { await model.load() }
-        try await client.waitForPendingAlarmHistories(count: 2)
+        try await client.waitForPendingHistories(count: 2)
         XCTAssertTrue(model.loading)
 
-        client.respondAlarmHistory([])
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: nil))
         await first.value
         // 履歴が空のまま読み込み中を消すと、ホームは後の取得を待つ間に「履歴はまだありません」を出す
         XCTAssertTrue(model.history.isEmpty)
         XCTAssertTrue(model.loading)
 
-        client.respondAlarmHistory([])
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: nil))
         await second.value
         XCTAssertFalse(model.loading)
     }
@@ -81,17 +187,106 @@ final class HomeHistoryModelTests: XCTestCase {
         let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
 
         let cancelled = Task { await model.load() }
-        try await client.waitForPendingAlarmHistories(count: 1)
+        try await client.waitForPendingHistories(count: 1)
         cancelled.cancel()
         let next = Task { await model.load() }
-        try await client.waitForPendingAlarmHistories(count: 2)
+        try await client.waitForPendingHistories(count: 2)
 
-        client.respondAlarmHistory([])
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: nil))
         await cancelled.value
         XCTAssertTrue(model.loading)
 
-        client.respondAlarmHistory([])
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: nil))
         await next.value
         XCTAssertFalse(model.loading)
+    }
+
+    /// 最初のページを cursor なしで取り、続きの cursor を持つ。失敗した取得は続きの cursor を消す
+    /// (古い cursor が残ると、すべての履歴の画面への導線が、取得できていない履歴を指したまま出る)
+    @MainActor
+    func testKeepsTheNextCursorOfTheFirstPageAndClearsItOnFailure() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let loaded = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "cursor-1"))
+        await loaded.value
+        XCTAssertEqual(model.nextCursor, "cursor-1")
+        XCTAssertEqual(client.historyCursors, [nil])
+
+        let failed = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.failHistory(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await failed.value
+        XCTAssertNil(model.nextCursor)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    /// 未サインインで終わった取得も続きの cursor を消し、エラーは出さない (サインアウトの後に前のアカウントの続きへの導線を残さない)
+    @MainActor
+    func testClearsTheNextCursorWhenNotSignedIn() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let loaded = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "cursor-1"))
+        await loaded.value
+        XCTAssertEqual(model.nextCursor, "cursor-1")
+
+        let signedOut = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        client.failHistory(error: AlarmifyAPIError.notSignedIn)
+        await signedOut.value
+        XCTAssertNil(model.nextCursor)
+        XCTAssertNil(model.errorMessage)
+    }
+    /// 後から始めた取得の応答が先に届いたら、先に始めた取得の古い応答 (成功・失敗とも) は反映しない
+    /// (取り消しの前に読んだ古い履歴が、取り消しの後に読み直した履歴を上書きしないため)
+    @MainActor
+    func testIgnoresTheResponseOfAnOlderLoadThatArrivesAfterANewerOne() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let older = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        let newer = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 2)
+        client.respondLatestHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "newer-cursor"))
+        await newer.value
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "older-cursor"))
+        await older.value
+        XCTAssertEqual(model.nextCursor, "newer-cursor")
+
+        let olderFailing = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        let newerSucceeding = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 2)
+        client.respondLatestHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "latest-cursor"))
+        await newerSucceeding.value
+        client.failHistory(error: AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom"))
+        await olderFailing.value
+        XCTAssertEqual(model.nextCursor, "latest-cursor")
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// 後から始めた取得が取り消されて反映されなかった時は、先に始めた取得の応答を反映する (古い履歴のまま残さない)
+    @MainActor
+    func testAppliesTheOlderLoadWhenTheNewerLoadIsCancelled() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = HomeHistoryModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
+
+        let older = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 1)
+        let newer = Task { await model.load() }
+        try await client.waitForPendingHistories(count: 2)
+        newer.cancel()
+        client.respondLatestHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "newer-cursor"))
+        await newer.value
+        XCTAssertNil(model.nextCursor)
+        client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "older-cursor"))
+        await older.value
+        XCTAssertEqual(model.nextCursor, "older-cursor")
     }
 }

@@ -1,8 +1,8 @@
 # Signalarm API reference
 
-Signalarm exposes one HTTPS API. Any system that can send an HTTP request with a header can schedule or cancel a real AlarmKit alarm on your iPhone with it.
+Signalarm exposes one HTTPS API. Any system that can send an HTTP request with an `Authorization` header and a JSON body can schedule or cancel a real AlarmKit alarm on your iPhone with it.
 
-> **Pre-release.** The request and response shapes below match the backend implementation in this repository (`functions/src/api/externalApi.ts`) and may still change before release. The in-app "Integration recipes" screen fills in the host and your token for you.
+> The in-app "Integration recipes" screen fills in the host and your token for you.
 
 - Base URL: `https://api.signalarm.app`
 - Format: JSON request and response bodies, UTF-8
@@ -100,7 +100,7 @@ curl -X DELETE https://api.signalarm.app/v1/alarms/3b0e0c6e-9f1b-4c0a-9e7d-1f2a3
 
 `200 OK` with the same body as `POST /v1/alarms`, with `"status": "canceled"`. Cancelling an alarm that was already cancelled returns the same response, so retries are safe.
 
-The cancellation only reaches the devices that receive alarms when you send the request (see Limits below). If a device was unregistered, or stopped receiving alarms because a Pro subscription ended, after the alarm was scheduled, the alarm already on that device is not cancelled and still rings; cancel it from the alarm list in the app.
+The cancellation is sent to every iPhone registered to the account when you send the request, including iPhones that no longer receive alarms (see Limits below). Delivery is not guaranteed: check `delivery` in the response. If sending to a device fails, or if a device was unregistered after the alarm was scheduled, the alarm already on that device is not cancelled and still rings; cancel it from the alarm list in the app.
 
 ### Errors
 
@@ -132,10 +132,12 @@ Unexpected server failures use `500` with `"code": "internal"`.
 | --- | --- | --- |
 | Alarms per calendar month (UTC) | 50 | 1000 |
 | API tokens | 1 | Multiple (one per system) |
-| Devices that receive alarms | 1 (the first device registered) | All registered devices (up to 20) |
+| Devices that receive alarms | 1 (the most recently registered device) | All registered devices (up to 20) |
 | Alarm history in the app | Last 3 alarms | 30 days |
 
-On the Free plan, alarms go only to the first iPhone registered to the account; iPhones registered after it stay on the account but do not receive alarms. When a Pro subscription ends, delivery goes back to the first registered iPhone. Requests are rate limited to 60 per minute per token on both plans. Alarm records (for history and cancellation) are kept for 30 days after the alarm fires or is cancelled.
+The monthly count goes up by one each time a request registers or changes an alarm: a new `id`, a new `fire_at` or `title` for an existing `id`, and registering an `id` again after cancelling it each count once. Re-sending a request that resolves to the same alarm (from the same token, with the same `id`, `fire_at` and `title`, while the alarm is still scheduled and its time is still in or out of quiet hours as before) does not count, and neither does an alarm whose time falls in the token's quiet hours; both are still accepted after the limit is reached. A request with `fire_in` resolves its time from when it is received, so re-sending it later usually changes `fire_at` and counts again. Once the limit is reached, `POST /v1/alarms` returns `403` with `"code": "plan_limit_exceeded"`, and the first time this happens in a month the server tries to notify the iPhone. That notification is not retried on later rejections, so if it does not arrive, no other notification follows that month. The app shows this month's count in Settings.
+
+On the Free plan, alarms go only to the iPhone most recently registered to the account (so a new iPhone takes over when you switch phones); iPhones registered before it stay on the account but do not receive alarms. Cancellations are still sent to them, so an alarm one of them received before the switch is cancelled there too (cancellations count in `delivery`). Registering an existing `id` again also sends them a cancellation, so the alarm's previous time does not ring there. When a Pro subscription ends, delivery goes back to the most recently registered iPhone. Requests are rate limited to 60 per minute per token on both plans. Alarm records (for history and cancellation) are kept for 30 days after the alarm fires or is cancelled.
 
 ## Delivery and timing
 

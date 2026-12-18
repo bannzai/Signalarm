@@ -7,14 +7,25 @@ protocol AlarmifyAPIClient: Sendable {
     func registerDevice(fcmRegistrationToken: String) async throws
     /// 発行済み API トークンの一覧を取得する
     func apiTokens() async throws -> [APIToken]
-    /// API トークンを新しく発行する。平文が返るのはこの応答だけ
-    func issueAPIToken() async throws -> IssuedAPIToken
-    /// API トークンを失効させる
-    func revokeAPIToken(id: String) async throws
+    /// API トークンを新しく発行する。平文が返るのはこの応答だけ。
+    /// `name` は一覧で見分けるための名前で、nil ならサーバーの既定値 (`default`) になる
+    func issueAPIToken(name: String?) async throws -> IssuedAPIToken
+    /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したがどの端末にも取り消しが届かなかったものの数を返す
+    /// (失効の確認で示し、失効の後に取り消しきれたかを確かめる)
+    func pendingAlarmCount(tokenID: String) async throws -> Int
+    /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
+    /// (サーバーが登録済みの全端末へ取り消しの push を送る)
+    func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws
     /// API トークンの鳴らさない時間帯を設定する。nil で外す (いつでも鳴らす)。更新後のトークンを返す
     func updateQuietHours(tokenID: String, quietHours: QuietHours?) async throws -> APIToken
-    /// アラーム履歴を新しい順に取得する。返る件数の上限はサーバーがプランで決める (無料は直近数件、Pro は `limit` まで)
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry]
+    /// アラーム履歴を新しい順に 1 ページ取得する。返る件数の上限はサーバーがプランで決める (無料は直近数件で続きは無い、Pro は `limit` まで)。
+    /// `cursor` は前のページの `AlarmHistoryPage.nextCursor`。nil なら先頭のページ
+    func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage
+    /// アプリで取り消したアラームを、サーバーの取り消しとして記録する。サーバーはこの端末以外の登録済みの全端末へ取り消しの push を送る。
+    /// サーバーが知らないアラーム (テストアラーム等) は `AlarmifyAPIError.server` の 404 を投げる
+    func cancelAlarm(id: UUID) async throws
+    /// 今月 (UTC) の登録数と、今のプランの月の上限を返す
+    func monthlyUsage() async throws -> MonthlyUsage
     /// この端末が AlarmRequest を AlarmKit へ反映した結果を報告する
     func reportAlarmApply(_ report: AlarmApplyReport) async throws
     /// 呼び出し元自身のアカウントとサーバー上のデータ (API トークン・配送先・アラーム履歴) を削除する
@@ -84,14 +95,27 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         return tokens
     }
 
-    func issueAPIToken() async throws -> IssuedAPIToken {
-        // name を送らない発行はサーバー側の既定値 (`default`) になる
-        let data = try await send(method: "POST", path: "/v1/api-tokens", body: [:])
-        return try decode(IssuedAPIToken.self, from: data)
+    /// name を送らない発行はサーバー側の既定値 (`default`) になる
+    func issueAPIToken(name: String?) async throws -> IssuedAPIToken {
+        try decode(IssuedAPIToken.self, from: try await send(method: "POST", path: "/v1/api-tokens", body: name.map { ["name": $0] } ?? [:]))
     }
 
-    func revokeAPIToken(id: String) async throws {
-        _ = try await send(method: "DELETE", path: "/v1/api-tokens/\(Self.escaped(id))", body: nil)
+    /// 指定したトークンで登録した、まだ鳴っていないアラームのうち、取り消しが端末へ届いていないものの数を返す
+    func pendingAlarmCount(tokenID: String) async throws -> Int {
+        try decode(
+            PendingAlarmCountResponse.self,
+            from: try await send(method: "GET", path: "/v1/api-tokens/\(Self.escaped(tokenID))/pending-alarm-count", body: nil)
+        ).pendingAlarmCount
+    }
+
+    /// 取り消すかを `cancel_alarms` のクエリで送る。サーバーは省いた時に取り消さない扱いにするが、選んだ結果を明示するため常に送る
+    func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws {
+        _ = try await send(
+            method: "DELETE",
+            path: "/v1/api-tokens/\(Self.escaped(id))",
+            query: [URLQueryItem(name: "cancel_alarms", value: cancelsAlarms ? "true" : "false")],
+            body: nil
+        )
     }
 
     /// 時間帯を外す時は null を送る (キーを省くとサーバーは 400 を返す)
@@ -110,10 +134,27 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         )
     }
 
-    /// 履歴は最新の 1 ページだけを見せる (ホームの「直近の履歴」用)。cursor を辿る全件取得は行わない
-    func alarmHistory(limit: Int) async throws -> [AlarmHistoryEntry] {
-        let data = try await send(method: "GET", path: "/v1/alarms", query: [URLQueryItem(name: "limit", value: String(limit))], body: nil)
-        return try decode(AlarmHistoryResponse.self, from: data).alarms
+    /// 先頭のページでは `cursor` のクエリを省く (サーバーは空の cursor を不正な値として 400 を返す)
+    func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage {
+        try decode(
+            AlarmHistoryPage.self,
+            from: try await send(
+                method: "GET",
+                path: "/v1/alarms",
+                query: [URLQueryItem(name: "limit", value: String(limit))] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []),
+                body: nil
+            )
+        )
+    }
+
+    /// 取り消した端末 (この端末) を送り、サーバーがこの端末へ取り消しの push を送り返さないようにする
+    func cancelAlarm(id: UUID) async throws {
+        _ = try await send(method: "POST", path: "/v1/alarms/\(id.uuidString.lowercased())/cancel", body: ["device_id": deviceID])
+    }
+
+    /// 今月 (UTC) の登録数とプランの月の上限を返す
+    func monthlyUsage() async throws -> MonthlyUsage {
+        try decode(MonthlyUsage.self, from: try await send(method: "GET", path: "/v1/usage", body: nil))
     }
 
     func reportAlarmApply(_ report: AlarmApplyReport) async throws {
@@ -195,9 +236,15 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         }
     }
 
-    /// 履歴の応答。`nextCursor` は Pro で続きがある時だけ返るが、ホームでは辿らないため読まない
-    private struct AlarmHistoryResponse: Decodable {
-        let alarms: [AlarmHistoryEntry]
+    /// `GET /v1/api-tokens/{id}/pending-alarm-count` の応答
+    private struct PendingAlarmCountResponse: Decodable {
+        /// 鳴る前のアラームのうち、取り消しが端末へ届いていないものの数
+        let pendingAlarmCount: Int
+
+        /// API の snake_case のキーとの対応
+        private enum CodingKeys: String, CodingKey {
+            case pendingAlarmCount = "pending_alarm_count"
+        }
     }
 
     /// サーバーのエラー応答。`error.message` をそのまま画面に出し、`error.code` で分岐する

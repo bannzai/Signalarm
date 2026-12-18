@@ -16,7 +16,8 @@ import { createRateLimiter, type RateLimit } from "../lib/rateLimit.js";
 import { contactInquirySlackChannel } from "../lib/slackChannel.js";
 import type { Deps, VerifiedIdToken } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
-import { effectivePlan, planLimits } from "../lib/plan.js";
+import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms } from "../lib/alarmDelivery.js";
+import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
 import { decodeCursor, encodeCursor, type ListCursor } from "../lib/cursor.js";
 import {
   currentPlan,
@@ -29,6 +30,7 @@ import {
   accountMergeFields,
   alarmHistoryLimitSchema,
   canonicalUuidSchema,
+  cancelAlarmFromAppRequestSchema,
   collections,
   listCursorSchema,
   createApiTokenRequestSchema,
@@ -36,6 +38,7 @@ import {
   mergeAnonymousAccountRequestSchema,
   registerDeviceRequestSchema,
   reportDeviceResultRequestSchema,
+  revokeAPITokenQuerySchema,
   updateAPITokenRequestSchema,
   userSchema,
   type ContactInquiry,
@@ -328,8 +331,8 @@ export function createAppApi(deps: Deps): Express {
         transaction.set(devicesRef.doc(device.id), {
           fcmToken: device.get("fcmToken"),
           platform: device.get("platform"),
-          // 無料プランの配送先は最初に登録した 1 台 (createdAt の昇順) のため、移した端末は今 Apple 側に登録した端末として扱い、
-          // Apple 側で先に使っていた端末から配送先を奪わない
+          // 移した端末は今 Apple 側に登録した端末として扱う。無料プランの配送先は最後に登録した 1 台 (createdAt の降順の先頭) のため、
+          // 2 台目の iPhone で Apple アカウントにサインインすると、その iPhone が配送先になる (機種変更の引き継ぎ)
           createdAt: existing ? existing.get("createdAt") : Timestamp.fromDate(now),
           updatedAt: Timestamp.fromDate(now),
         });
@@ -446,8 +449,31 @@ export function createAppApi(deps: Deps): Express {
     );
   });
 
-  // 失効させる。既に失効済みでも 204 を返す (冪等)
+  // 失効させる前の確認に使う、そのトークンで登録してまだ鳴っていないアラームのうち、取り消し前のものと
+  // どの端末にも取り消しの push が届かなかったものの数 (countPendingAlarms)。失効済みのトークンでも数える
+  // (失効だけが済んで取り消しが途中で止まった後に、残りを確かめられるようにする)
+  app.get("/v1/api-tokens/:tokenId/pending-alarm-count", async (req, res) => {
+    const uid = currentUid(res);
+    const snapshot = await userRef(deps.firestore, uid)
+      .collection(collections.apiTokens)
+      .doc(req.params.tokenId)
+      .get();
+    if (!snapshot.exists) {
+      throw new ApiError(404, "not_found", "API token not found");
+    }
+    res.status(200).json({ pending_alarm_count: await countPendingAlarms(deps, uid, snapshot.id) });
+  });
+
+  // 失効させる。既に失効済みでも 204 を返す (冪等)。
+  // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームのうち取り消しが端末へ届いていないものも
+  // 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、端末へ取り消しの push を送る (どの端末にも届かなかった取り消しも送り直す)。
+  // 失効を先に確定させてから取り消す。アプリは pending-alarm-count で残りを確かめ、
+  // 残っていれば同じ要求を送り直して続きを取り消す (失効済みのトークンに残ったアラームも取り消す)
   app.delete("/v1/api-tokens/:tokenId", async (req, res) => {
+    const parsedQuery = revokeAPITokenQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw badRequestFromZod(parsedQuery.error);
+    }
     const uid = currentUid(res);
     const ref = userRef(deps.firestore, uid)
       .collection(collections.apiTokens)
@@ -459,7 +485,25 @@ export function createAppApi(deps: Deps): Express {
     if (snapshot.get("revokedAt") === null) {
       await ref.update({ revokedAt: Timestamp.fromDate(deps.now()) });
     }
+    if (parsedQuery.data.cancel_alarms) {
+      await cancelPendingAlarms(deps, uid, ref.id);
+    }
     res.status(204).send();
+  });
+
+  // 今月 (UTC) の登録数と、今のプランの月の上限。外部サービスからの登録が上限で断られていないかをアプリで確かめるために使う
+  app.get("/v1/usage", async (_req, res) => {
+    const now = deps.now();
+    const snapshot = await userRef(deps.firestore, currentUid(res)).get();
+    const user = snapshot.exists ? userSchema.parse(snapshot.data()) : null;
+    const plan = user ? effectivePlan(user, now) : "free";
+    const month = monthKey(now);
+    res.status(200).json({
+      plan,
+      month,
+      scheduled_alarm_count: user ? scheduledAlarmCountInMonth(user.monthlyUsage, month) : 0,
+      alarms_per_month: planLimits[plan].alarmsPerMonth,
+    });
   });
 
   app.get("/v1/alarms", async (req, res) => {
@@ -477,6 +521,26 @@ export function createAppApi(deps: Deps): Express {
       alarms: snapshot.docs.map((doc) => alarmHistoryItem(doc)),
       next_cursor: plan === "free" ? null : nextCursor(snapshot, limit),
     });
+  });
+
+  // アプリの「アラームを取り消す」をサーバーの取り消しとして記録し、ほかの配送先の端末へ取り消しの push を送る。
+  // 取り消した端末 (device_id) へは送らず、その端末が反映した結果として記録する (端末は AlarmKit から消し終えている)。
+  // 取り消し済みでも同じ応答を返す (冪等)。サーバーが知らない id (開発者メニューのアラーム等) は 404
+  app.post("/v1/alarms/:alarmId/cancel", async (req, res) => {
+    const parsedID = canonicalUuidSchema.safeParse(req.params.alarmId);
+    if (!parsedID.success) {
+      throw badRequestFromZod(parsedID.error);
+    }
+    const parsedBody = cancelAlarmFromAppRequestSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      throw badRequestFromZod(parsedBody.error);
+    }
+    const alarmID = parsedID.data;
+    const canceled = await cancelAlarm(deps, currentUid(res), alarmID, parsedBody.data.device_id ?? null);
+    if (!canceled) {
+      throw new ApiError(404, "alarm_not_found", "Alarm not found");
+    }
+    res.status(200).json(alarmResponse(alarmID, canceled.state, canceled.delivery));
   });
 
   // 端末が push で届いた AlarmRequest を AlarmKit へ反映した結果を報告する。同じ device_id の再送は上書きになる (冪等)

@@ -233,6 +233,20 @@ struct DeveloperMenuView: View {
                     Text("Register this device again")
                 }
                 .accessibilityIdentifier("debug_register_device")
+                Button {
+                    session.debugMarkDeviceRegistrationFailed()
+                } label: {
+                    // ja: 配送先の登録を失敗した状態にする
+                    Text("Mark device registration as failed")
+                }
+                .accessibilityIdentifier("debug_mark_device_registration_failed")
+                Button {
+                    Task { await session.debugShowAccountSwitchConfirmation() }
+                } label: {
+                    // ja: Apple アカウントへの切り替えの確認を出す
+                    Text("Show the Apple account switch confirmation")
+                }
+                .accessibilityIdentifier("debug_show_account_switch_confirmation")
                 if let signInError = session.signInError {
                     Text(signInError)
                         .foregroundStyle(.red)
@@ -571,6 +585,10 @@ struct DeveloperMenuView: View {
         fatalError("Forced crash from the developer menu")
     }
 
+    /// この iPhone の AlarmKit からだけアラームを消す。サーバーには取り消しを記録しない。
+    /// サーバーには登録が残り、この iPhone にだけ無い状態を作るための検証用の操作で、
+    /// 取り消しの push を受け取れなかった端末の状態 (サーバーでは取り消し済みで、この iPhone に残る) とは逆のため、その確認には使わない。
+    /// サーバーに記録する取り消しはホームの登録済みの一覧の「アラームを取り消す」で行う
     private func cancel(_ alarm: Alarm) {
         do {
             try AlarmKitScheduler.cancel(id: alarm.id)
