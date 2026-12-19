@@ -146,6 +146,6 @@ asc screenshots upload --version-localization <LOCALIZATION_ID> \
 ## 注意事項
 
 - UITest はローカルシミュレータでしか実行できないため、リモート simulator (simtunnel) では生成できない
-  (CLAUDE.md「検証方法」のローカル sim フォールバックに該当)
+  (AGENTS.md「検証方法」の「simtunnel では成立しない手順」に該当)
 - 複数 worktree で同時に生成する時は `DESTINATION_SIM_NAME` で専用シミュレータ名を渡して分離する (専用名は 1 機種分にしか付けられないため、`-d` で 1 デバイスに絞って実行する)
 - 生成した画像は `apply_variant.sh` で `fastlane/screenshots/{locale}/` に配置し、git にコミットする (中間出力の `artifacts/` は .gitignore 済みで、`fastlane/screenshots/` だけがコミット対象)

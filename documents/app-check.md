@@ -110,7 +110,7 @@ simulator ではデバッグプロバイダが動き、環境変数 `FIRAAppChec
 
 | 経路 | 渡し方 |
 | --- | --- |
-| simtunnel (既定の動作確認経路) | `bash ~/.claude/skills/ios-simulator/scripts/ios-wda.sh --session <セッション名> launch com.bannzai.Alarmify --env-file ~/.config/alarmify/appcheck-debug-token-simtunnel.secret` |
+| simtunnel | `bash ~/.claude/skills/ios-simulator/scripts/ios-wda.sh --session <セッション名> launch com.bannzai.Alarmify --env-file ~/.config/alarmify/appcheck-debug-token-simtunnel.secret` |
 | ローカル sim-boot (`make ios`) | `SIMCTL_CHILD_FIRAAppCheckDebugToken="$(cat ~/.config/alarmify/appcheck-debug-token.uuid)" make ios` (`xcrun simctl launch` は `SIMCTL_CHILD_` 接頭辞の環境変数をアプリへ渡す) |
 | ユニットテスト (`make test` / CI) | 不要。テストは App Check のトークン取得を行わない |
 
