@@ -3,7 +3,7 @@
 外部サービスからの HTTP リクエスト (Webhook / REST API) を契機に、ユーザーが操作していない iPhone の AlarmKit アラームを登録・更新する iOS アプリ。「Anything → Signalarm API → iPhone → AlarmKit」。
 
 - 企画の起点: https://github.com/bannzai/IdeaMemo/issues/194 (先行事例 PushWard / Wakey / Pealo / Alarm Friend の調査と、実現方式の検証計画)
-- 製品名は「Signalarm」(2026-09-04 決定。App Store Connect のアプリレコードはこの名前で作成済み、app id 6808548984。候補の確認結果: https://github.com/bannzai/Alarmify/issues/14#issuecomment-5537519985 )。「Alarmify」は開発コードネームで、App Store に「Alarmify™」(Spotify 連携の目覚まし) が存在し類似名も複数あるため製品名には使わない。利用者の目に触れる名称 (ストア表示名・LP・法務ドキュメント・アプリ内表示・push の通知タイトル・アラームの既定タイトル) は Signalarm、コード・リポジトリ名・bundle id (`com.bannzai.Alarmify`)・App Group・ターゲット名・スキーム名・profile 名はコードネームのまま使う (Cloudflare Pages のプロジェクト名と Worker 名は製品名の `signalarm` / `signalarm-api`)
+- 製品名は「Signalarm」(2026-09-04 決定。App Store Connect のアプリレコードはこの名前で作成済み、app id 6808548984。候補の確認結果: https://github.com/bannzai/Alarmify/issues/14#issuecomment-5537519985 )。「Alarmify」は開発コードネームで、App Store に「Alarmify™」(Spotify 連携の目覚まし) が存在し類似名も複数あるため製品名には使わない。利用者の目に触れる名称 (ストア表示名・LP・法務ドキュメント・アプリ内表示・push の通知タイトル・アラームの既定タイトル) と GitHub のリポジトリ名 (`bannzai/Signalarm`。2026-10-28 に `bannzai/Alarmify` から変更、#82) は Signalarm、コード・bundle id (`com.bannzai.Alarmify`)・App Group・ターゲット名・スキーム名・profile 名はコードネームのまま使う (Cloudflare Pages のプロジェクト名と Worker 名は製品名の `signalarm` / `signalarm-api`)
 
 ## コンセプト
 
@@ -32,10 +32,10 @@
 
 - iOS 26+ 専用。SwiftUI + AlarmKit。Xcode プロジェクトは直接管理する ([ADR 0002](adr/0002-manage-xcode-project-directly.md))
 - バックエンドは Firebase (Cloud Functions gen2 + Firestore + Firebase Auth + FCM + App Check)。決定の経緯と代替案 (Cloudflare Workers 等) の比較は [ADR 0001](adr/0001-firebase-backend.md)。GCP プロジェクトは `alarmify-prod` (asia-northeast1)
-- サーバー → iPhone の配送経路は 3 方式を順に実機検証して決める (経緯と判断基準: https://github.com/bannzai/IdeaMemo/issues/194 )。iOS 側は経路に関わらず `AlarmRequest` → `AlarmKitScheduler.apply` の 1 経路に正規化する (`.claude/rules/ios-alarmkit-constraints.md`)
-  1. Notification Service Extension (visible push + `mutable-content: 1`)
-  2. Silent / Background Push (`content-available: 1`)
-  3. Live Activity / ActivityKit Remote Push (PushWard が最も近い先行事例)
+- サーバー → iPhone の配送経路は Notification Service Extension (visible push + `mutable-content: 1`。Functions の `ALARMIFY_PUSH_DELIVERY` の既定値 `notification-service`) を採用する (2026-12-12 に owner が決定。https://github.com/bannzai/Signalarm/issues/13#issuecomment-7644481418 )。iOS 側は経路に関わらず `AlarmRequest` → `AlarmKitScheduler.apply` の 1 経路に正規化する (`.claude/rules/ios-alarmkit-constraints.md`)。候補の 3 方式と判断基準は https://github.com/bannzai/IdeaMemo/issues/194 、方式ごとの検証結果は #13 のコメントにある
+  1. Notification Service Extension: 採用。実機 (TestFlight build 8、iOS 26) + 実 APNs + 本番バックエンドで、外部からの `POST /v1/alarms` が指定時刻に AlarmKit のアラームとして鳴った (2026-09-12、2 回)。理由は、3 方式のうち実機で発火まで確認できた唯一の方式であること。2 回ともアプリを前面に出した状態で、App terminated / Device locked / Low Power Mode での確認は #14 の実機 QA で行う
+  2. Silent / Background Push (`content-available: 1`): 未検証。Apple は background push の配送を保証せず、遅延・間引きがあると説明しているため唯一の経路にはしない (https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app )。受信処理 (`AppDelegate.application(_:didReceiveRemoteNotification:)`) と `ALARMIFY_PUSH_DELIVERY=background` の切り替えを残すか消すかは未決 (#13)
+  3. Live Activity / ActivityKit Remote Push: 未検証・未実装。配送経路を Notification Service Extension で確定したため、検証を進めていない
 - 2026-09-02 の雛形検証 (simulator iOS 26.5): app 本体からの AlarmKit 権限取得・登録は動作。`xcrun simctl push` の visible push は届いたが Notification Service Extension のプロセスは起動しなかった (ログに extension の記録なし)。Extension 経路の検証は実機 + 実 APNs で行う
 - 課金は RevenueCat。Analytics は MVP では導入しない。クラッシュの検知には Crashlytics を使い、アラートは Cloud Functions で Slack `#alarmify-notification` へ転送する (#119)
 - 参考実装: bannzai/mementomorning (AlarmKit の基盤・規約の取り込み元)、bannzai/Pilll (AlarmKit 利用)
@@ -46,7 +46,7 @@
 
 | 層 | 内容 | 狙い |
 | --- | --- | --- |
-| 無料 | API トークン 1 つ・月 50 回までのアラーム登録・受信端末 1 台 (最初に登録した端末)・アプリ内からのテストアラーム | 「Webhook で本物のアラームが鳴る」体験を完全に試せる線 |
+| 無料 | API トークン 1 つ・月 50 回までのアラーム登録・受信端末 1 台 (最後に登録した端末。#255)・アプリ内からのテストアラーム | 「Webhook で本物のアラームが鳴る」体験を完全に試せる線 |
 | Pro (年 $14.99 目安。月額は $1.99〜2.99 目安) | 複数トークン (サービス別)・月 1000 回までの登録・アラーム履歴・登録済みの全端末 (上限 20 台) への配送 | サーバー側で価値を出す機能を Pro に寄せ、サブスクに値する理由を明確にする |
 
 価格の確定と RevenueCat の商品設定は公開前チェックリストで扱う。プラン別の端末数・端末の紐付け方 (Sign in with Apple)・配送先と失効時の挙動・採算の試算は 2026-09-13 に決めた。

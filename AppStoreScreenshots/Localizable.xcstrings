@@ -151,6 +151,16 @@
         }
       }
     },
+    "Saved on this iPhone": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この iPhone に保存済み"
+          }
+        }
+      }
+    },
     "Send a time via HTTP and your iPhone alarm rings on schedule": {
       "localizations": {
         "ja": {
@@ -277,16 +287,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「URL の内容を取得」アクションで鳴らす"
-          }
-        }
-      }
-    },
-    "This value is shown only once. Save it into your service before closing.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この値を見られるのは今だけです。外部サービスに設定してから閉じてください。"
           }
         }
       }

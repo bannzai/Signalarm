@@ -278,13 +278,10 @@ struct CodeBlock: View {
             HairlineDivider()
             HStack {
                 Spacer()
-                Button {
-                    UIPasteboard.general.string = copyText?() ?? code
-                } label: {
-                    // ja: コピー
-                    Label("Copy", systemImage: "doc.on.doc")
+                // ja: コピー
+                CopyButton(title: Text("Copy"), style: AccentTextButtonStyle()) {
+                    copyText?() ?? code
                 }
-                .buttonStyle(AccentTextButtonStyle())
                 .accessibilityIdentifier(copyIdentifier)
             }
             .padding(.horizontal, 12)
@@ -316,6 +313,50 @@ struct ProgressSegments: View {
                     .fill(index < filled ? Color.signal : Color.hairlineStrong)
                     .frame(height: 3)
             }
+        }
+    }
+}
+
+/// 文字列をクリップボードへコピーするボタン。押すと、ラベルが一時的に「コピーしました」に変わり、コピーしたことが分かる
+struct CopyButton<Style: ButtonStyle>: View {
+    /// コピーする前のラベルの文言 (「コピー」「トークンをコピー」等)
+    let title: Text
+    /// ボタンの見た目。置く場所ごとの既存のスタイルを渡す
+    let style: Style
+    /// 押した時にコピーする文字列を返す
+    let text: () -> String
+    /// 直前に押されて「コピーしました」を出している間 true
+    @State private var copied = false
+
+    /// 「コピーしました」を出し続ける時間。読める長さで、続けて別のものをコピーする操作を妨げない長さにする
+    private static var feedbackDuration: Duration { .seconds(2) }
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text()
+            copied = true
+        } label: {
+            if copied {
+                Label {
+                    // ja: コピーしました
+                    Text("Copied")
+                } icon: {
+                    Image(systemName: "checkmark")
+                }
+            } else {
+                Label {
+                    title
+                } icon: {
+                    Image(systemName: "doc.on.doc")
+                }
+            }
+        }
+        .buttonStyle(style)
+        .sensoryFeedback(.success, trigger: copied) { _, new in new }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: Self.feedbackDuration)
+            copied = false
         }
     }
 }

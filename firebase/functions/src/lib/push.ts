@@ -2,7 +2,7 @@ import type { Message, Messaging } from "firebase-admin/messaging";
 import type { AlarmStatus } from "../schema/index.js";
 
 /**
- * push の配送経路。どちらを本番採用するかは #13 の実機検証で確定する
+ * push の配送経路。本番は実機 + 実 APNs で発火を確認した notification-service を採用している (documents/PROJECT.md「技術方針」)
  * - notification-service: visible push + mutable-content。Notification Service Extension が AlarmKit に登録する
  * - background: content-available の background push。app 本体が登録する
  */
@@ -16,8 +16,12 @@ export function parsePushDeliveryMode(value: string | undefined): PushDeliveryMo
 
 export type AlarmAction = "schedule" | "cancel";
 
-export function alarmActionOf(status: AlarmStatus): AlarmAction {
-  return status === "canceled" ? "cancel" : "schedule";
+/**
+ * アラームの状態から端末へ送る指示を決める。
+ * 鳴らさない時間帯で抑止した登録は端末に残してはいけないため、取り消しと同じく cancel にする
+ */
+export function alarmActionOf(status: AlarmStatus, suppressedByQuietHours: boolean): AlarmAction {
+  return status === "canceled" || suppressedByQuietHours ? "cancel" : "schedule";
 }
 
 export interface AlarmPushInput {
@@ -35,6 +39,19 @@ export interface PushResult {
   failureCount: number;
   errors: string[];
 }
+
+/**
+ * タイトル無しの登録と取り消しの通知の本文を、端末に引かせる Alarmify/Localizable.xcstrings のキー。
+ * サーバーは端末の表示言語を知らないため、APNs の loc-key で端末のアプリの Localizable.strings から表示言語の文を引かせる
+ * (https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification )。
+ * キーは開発言語 (en) の文そのものにする。訳の無い言語では en の文 (= キー) が出る。
+ * キーを含まない古いビルドで iOS がキーをそのまま出した場合も英語の文として読めるようにするため (古いビルドでの表示は未確認)
+ */
+export const alarmPushBodyLocKeys = {
+  scheduled: "Alarm registered",
+  canceled: "Alarm canceled",
+  monthlyLimitReached: "An alarm wasn't registered because this month's alarm limit was reached",
+} as const satisfies Record<string, string>;
 
 export type PushSender = (messages: Message[]) => Promise<PushResult>;
 
@@ -60,7 +77,6 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
   }
 
   const visible = input.mode === "notification-service";
-  const body = input.action === "cancel" ? "アラームを取り消しました" : (input.title ?? "アラームを登録しました");
 
   return {
     token: input.fcmToken,
@@ -71,9 +87,38 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
       },
       payload: {
         aps: visible
-          ? { alert: { title: "Signalarm", body }, mutableContent: true, sound: "default" }
+          ? {
+              alert:
+                input.action === "cancel"
+                  ? { title: "Signalarm", locKey: alarmPushBodyLocKeys.canceled }
+                  : input.title
+                    ? { title: "Signalarm", body: input.title }
+                    : { title: "Signalarm", locKey: alarmPushBodyLocKeys.scheduled },
+              mutableContent: true,
+              sound: "default",
+            }
           : { contentAvailable: true },
         alarm,
+      },
+    },
+  };
+}
+
+/**
+ * 月の上限で登録を断ったことを知らせる通知。alarm キーを持たないため、Notification Service Extension は
+ * AlarmKit に触れずに通知をそのまま表示する (AlarmifyNotificationService/NotificationService.swift)。
+ * 配送経路 (PushDeliveryMode) に関わらず、利用者に見せる通知として alert で送る
+ */
+export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
+  return {
+    token: fcmToken,
+    apns: {
+      headers: { "apns-push-type": "alert", "apns-priority": "10" },
+      payload: {
+        aps: {
+          alert: { title: "Signalarm", locKey: alarmPushBodyLocKeys.monthlyLimitReached },
+          sound: "default",
+        },
       },
     },
   };

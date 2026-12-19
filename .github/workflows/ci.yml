@@ -1,3 +1,6 @@
+# build-and-test は macOS の runner を 5 分以上使うため PR の push では動かさない (ubuntu の functions は PR で動かす)。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^firebase/|^scripts/(site|api-proxy)/
 name: ci
 
 concurrency:
@@ -13,12 +16,16 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # public repo のため macOS runner は無料 (private では使わない方針の例外)
   build-and-test:
-    runs-on: macos-26
-    if: ${{ !contains(github.event.pull_request.title, '[Skip CI]') }}
+    # App Store Connect は 2027 年 4 月から iOS 27 SDK (Xcode 27 以降) でのビルドを必須にする (ITMS-90725)。
+    # Xcode 27 は macos-26 の image に無く、xcode-27 の label の image にだけ入っている
+    # (https://github.com/actions/runner-images/issues/15397 )
+    runs-on: xcode-27
+    if: ${{ github.event_name != 'pull_request' && !contains(github.event.pull_request.title, '[Skip CI]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,13 +70,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: firebase/functions/package-lock.json
       # Firestore エミュレータの実行に JDK が必要
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21

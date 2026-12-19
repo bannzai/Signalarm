@@ -19,5 +19,5 @@ export const collections = {
 
 export const timestampSchema = z.custom<Timestamp>(
   (value) => value instanceof Timestamp,
-  { message: "Firestore の Timestamp が必要です" },
+  { message: "A Firestore Timestamp is required" },
 );

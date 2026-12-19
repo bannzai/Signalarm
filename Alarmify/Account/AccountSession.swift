@@ -38,6 +38,15 @@ enum AppleSignInOutcome: Equatable, Sendable {
     case failed(String)
 }
 
+/// 既存の Apple アカウントへ切り替える前に、利用者に続けるかを聞いている確認。
+/// 切り替えると、この iPhone の匿名アカウントで発行したトークンと履歴は統合で削除されるため、消えるトークンを示して選ばせる
+struct AccountSwitchConfirmation: Identifiable {
+    /// 確認 1 回ごとの識別子 (alert の presenting に使う)
+    let id = UUID()
+    /// 切り替えると消える、この iPhone の匿名アカウントのトークン (一覧の API は失効前のものだけを返す)。取得できなかった時は nil (件数を示さずに確認する)
+    let tokensToBeDeleted: [APIToken]?
+}
+
 /// Sign in with Apple の結果から Firebase Auth へ渡す値を取り出せなかった理由
 enum AppleSignInError: LocalizedError {
     /// Apple の認証情報に identity token が含まれていない
@@ -88,6 +97,11 @@ final class AccountSession {
     private(set) var alarmApplyReportsFlushedAt: Date?
     /// サインインに失敗したエラーの説明。成功したら nil に戻す
     private(set) var signInError: String?
+    /// 既存の Apple アカウントへの切り替えの前に出している確認。nil の間は確認を出していない。
+    /// 答えは `answerAccountSwitchConfirmation(proceeds:)` で返す
+    private(set) var accountSwitchConfirmation: AccountSwitchConfirmation?
+    /// 確認の答えを待っている切り替えの処理。答えると再開する
+    private var accountSwitchContinuation: CheckedContinuation<Bool, Never>?
     /// 開発者メニューで接続先を変えた後、再起動するまで反映されない状態かどうか。
     /// Firebase Auth の向き先 (エミュレータ / 本番) は起動時にしか決められないため、切り替えは再起動を待つ
     private(set) var backendChangePendingRestart = false
@@ -182,7 +196,10 @@ final class AccountSession {
             defer { appleSignInInProgress = false }
             do {
                 guard let nonce else { throw AppleSignInError.missingNonce }
-                try await signInWithApple(authorization: authorization, rawNonce: nonce)
+                guard try await signInWithApple(authorization: authorization, rawNonce: nonce) else {
+                    // 既存の Apple アカウントへの切り替えの確認でキャンセルした。シートを閉じた時と同じに扱う
+                    return .cancelled
+                }
                 // 統合の送信に失敗した時は mergePendingAnonymousAccount が設定したエラーを残す
                 if pendingAnonymousMergeIDToken == nil {
                     appleSignInError = nil
@@ -210,8 +227,9 @@ final class AccountSession {
         }
     }
 
-    /// Apple の認証情報を Firebase Auth の認証情報にして、リンク・既存アカウントへの切り替え・そのままのサインインのどれかを行う
-    private func signInWithApple(authorization: ASAuthorization, rawNonce: String) async throws {
+    /// Apple の認証情報を Firebase Auth の認証情報にして、リンク・既存アカウントへの切り替え・そのままのサインインのどれかを行う。
+    /// 既存アカウントへの切り替えの確認でキャンセルされたら何も変えずに false を返し、それ以外は true を返す
+    private func signInWithApple(authorization: ASAuthorization, rawNonce: String) async throws -> Bool {
         guard let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential,
               let identityToken = appleIDCredential.identityToken.flatMap({ String(data: $0, encoding: .utf8) })
         else { throw AppleSignInError.missingIdentityToken }
@@ -221,11 +239,12 @@ final class AccountSession {
             let result = try await Auth.auth().signIn(with: credential)
             DeveloperMenu.authenticatedBackend = settings.backend
             await switchAccount(uid: result.user.uid)
-            return
+            return true
         }
         do {
             _ = try await currentUser.link(with: credential)
             appleIDLinked = true
+            return true
         } catch let error as NSError
             where currentUser.isAnonymous
             && error.domain == AuthErrorDomain
@@ -233,19 +252,41 @@ final class AccountSession {
         {
             // この Apple アカウントは別の uid で使われている。identity token は 1 度しか使えないため、Firebase Auth がエラーに添える認証情報でサインインする
             guard let existingAccountCredential = error.userInfo[AuthErrors.userInfoUpdatedCredentialKey] as? AuthCredential else { throw error }
+            // 切り替えると、この iPhone で発行したトークンと履歴が統合で消えるため、消えるトークンを示して確認する
+            guard await confirmAccountSwitch(tokens: try? await apiClient.apiTokens()) else { return false }
             // サインインを切り替えると匿名アカウントの ID トークンを取り直せないため、先に取っておく
             // キャッシュ済みのトークンは期限が近いことがあるため発行し直し、送り直しに使える期間 (1 時間) を最大にする
             pendingAnonymousMergeIDToken = try await currentUser.idTokenForcingRefresh(true)
             let result = try await Auth.auth().signIn(with: existingAccountCredential)
             await switchAccount(uid: result.user.uid)
+            return true
         }
+    }
+
+    /// 切り替えの確認を出し、利用者の答え (切り替えるなら true) を待つ。前の確認が残っていればキャンセルとして終わらせてから出す
+    func confirmAccountSwitch(tokens: [APIToken]?) async -> Bool {
+        answerAccountSwitchConfirmation(proceeds: false)
+        return await withCheckedContinuation { continuation in
+            accountSwitchContinuation = continuation
+            accountSwitchConfirmation = AccountSwitchConfirmation(tokensToBeDeleted: tokens)
+        }
+    }
+
+    /// 切り替えの確認に答える。`proceeds` が true なら切り替え、false なら何も変えない。確認を出していなければ何もしない (冪等)
+    func answerAccountSwitchConfirmation(proceeds: Bool) {
+        accountSwitchConfirmation = nil
+        accountSwitchContinuation?.resume(returning: proceeds)
+        accountSwitchContinuation = nil
     }
 
     /// Apple のアカウントへ切り替えた後に、統合・端末登録・購入の結び付けをやり直す。
     /// 購入は RevenueCat の logIn だけでは元の App User ID (匿名アカウントの uid) に残るため、StoreKit の購入を送り直して
     /// プロジェクトの restore behavior (既定の Transfer to new App User ID) で Apple 側の uid へ移す
-    /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する
+    /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する。
+    /// この端末の keychain に保存した API トークンの平文はすべて消す (切り替え先のアカウントのものも消え、レシピ等はプレースホルダになる)
     private func switchAccount(uid newUid: String) async {
+        // 切り替え前のアカウントで発行したトークンは統合で削除されるため、その平文を端末に残さない
+        APITokenSecretStore.keychain.deleteAll()
         uid = newUid
         appleIDLinked = true
         signInError = nil
@@ -393,6 +434,21 @@ final class AccountSession {
         await registerDeviceIfPossible()
     }
 
+    /// 開発者メニュー用: 配送先の登録に失敗した状態にする (ホームの先頭の表示を simulator で確かめるため)。
+    /// 「配送先を登録し直す」で元に戻る。開発者メニューを使えない配布では何もしない
+    func debugMarkDeviceRegistrationFailed() {
+        guard DeveloperMenu.isAvailable else { return }
+        // ja: 開発者メニューから失敗した状態にしました
+        deviceRegistration = .failed(String(localized: "Set to failed from the developer menu"))
+    }
+
+    /// 開発者メニュー用: 既存の Apple アカウントへの切り替えの確認を、今のアカウントのトークンで出す (2 台目の端末と Apple アカウントを用意せずに確かめるため)。
+    /// どちらを選んでもアカウントは変えない。開発者メニューを使えない配布では何もしない
+    func debugShowAccountSwitchConfirmation() async {
+        guard DeveloperMenu.isAvailable else { return }
+        _ = await confirmAccountSwitch(tokens: try? await apiClient.apiTokens())
+    }
+
     /// 画面からの再試行。サインインが済んでいなければサインインからやり直す
     func retryDeviceRegistration() async {
         await signIn()
@@ -420,7 +476,8 @@ final class AccountSession {
     /// 端末内の AlarmKit のアラームには触れない (公開している削除手順の記載と揃える)。
     /// サーバーの削除に失敗した場合はサインイン状態を変えずにエラーを投げる (削除できていないアカウントを画面から消さない)。
     /// Apple の認証情報がリンクされていれば、先に Apple のトークンを失効させる。失効できなければ削除に進まずエラーを投げる
-    /// (失効させないまま Firebase のユーザーを消すと、失効させる手段が残らない)。ユーザーが Apple のシートを閉じた時も同じく中断する
+    /// (失効させないまま Firebase のユーザーを消すと、失効させる手段が残らない)。ユーザーが Apple のシートを閉じた時も同じく中断する。
+    /// サーバーの削除に成功したら、この端末の keychain に保存した API トークンの平文をすべて消す (通信をスタブにしている間は消さない)
     func deleteAccount() async throws {
         // Sign in with Apple の途中で削除すると、確認した時とは別のアカウントを消し得る
         guard !appleSignInInProgress, !accountDeletionInProgress else { throw AppleSignInError.accountOperationInProgress }
@@ -442,6 +499,8 @@ final class AccountSession {
         }
         // スタブは実際には何も削除していないため、Firebase Auth の実アカウントを捨てない (画面のフローの確認だけに使う)
         guard !settings.stubAPIClient else { return }
+        // 削除したアカウントのトークンの平文を端末に残さない
+        APITokenSecretStore.keychain.deleteAll()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
         try Auth.auth().signOut()
         DeveloperMenu.authenticatedBackend = nil

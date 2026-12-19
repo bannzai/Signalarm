@@ -31,7 +31,7 @@ function authorizationMatches(header: string | undefined, expected: string): boo
 function authenticate(options: RevenueCatWebhookOptions) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!authorizationMatches(req.header("authorization"), options.authorization())) {
-      next(new ApiError(401, "unauthenticated", "Authorization ヘッダーが一致しません"));
+      next(new ApiError(401, "unauthenticated", "Authorization header does not match"));
       return;
     }
     next();

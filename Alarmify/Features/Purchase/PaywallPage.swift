@@ -108,6 +108,7 @@ struct PaywallPage: View {
         }
         .screenBackground()
         .task { await loadOffering() }
+        .accountSwitchConfirmationAlert(session: session)
         .alert(purchaseError ?? "", isPresented: Binding(
             get: { purchaseError != nil },
             set: { if !$0 { purchaseError = nil } }
@@ -187,8 +188,8 @@ struct PaywallPage: View {
                     .accessibilityIdentifier("paywall_sign_in_with_apple_required")
             }
 
-            // ja: 設定で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。
-            Text("Renews automatically until canceled in Settings. Prices shown in your local currency.")
+            // ja: iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。
+            Text("Renews automatically until you cancel it in the iPhone Settings app under your name > Subscriptions. Prices shown in your local currency.")
                 .font(.caption2)
                 .foregroundStyle(Color.paperQuaternary)
                 .multilineTextAlignment(.center)
@@ -238,7 +239,7 @@ struct PaywallPage: View {
             return Text("You've reached the limit of the free plan. \(common)")
         case .alarmHistory:
             // 件数はサーバーの planLimits.free.alarmHistory (functions/src/lib/plan.ts) と揃える。
-            // ホームは Pro でも直近 20 件 (ContentView.historyLimit) までの表示のため、全期間・30 日分とは言わない
+            // Pro の履歴もサーバーが保持期間 (30 日) を過ぎると消すため、Pro の側を全期間とは言わない
             // ja: 無料プランで見られる履歴は直近 3 件です。%@
             return Text("The free plan shows the 3 most recent alarms. \(common)")
         }

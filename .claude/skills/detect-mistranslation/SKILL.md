@@ -17,7 +17,7 @@ description: 多言語スクリーンショットを比較して翻訳品質を�
 ./scripts/snapshot_ui_tests/generate_snapshot_ui_test_screenshots.sh
 ```
 
-- UITest はローカルシミュレータでしか実行できない (リモート simulator では不可。CLAUDE.md「検証方法」のローカル sim フォールバックに該当)
+- UITest はローカルシミュレータでしか実行できない (リモート simulator では不可。AGENTS.md「検証方法」の「simtunnel では成立しない手順」に該当)
 - 対象言語は `AlarmifySnapshotUITests/Languages.swift` が SSOT
 - 出力先: `scripts/snapshot_ui_tests/screenshots/{テストクラス名}/{インデックス}/{言語}.png`
 

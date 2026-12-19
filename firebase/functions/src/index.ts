@@ -23,6 +23,7 @@ import { createExternalApi } from "./api/externalApi.js";
 import { createRevenueCatWebhook } from "./api/revenueCatWebhook.js";
 import { BUDGET_PUBSUB_TOPIC, createSlackPoster, notifyBudgetThreshold } from "./lib/budgetAlert.js";
 import { deleteExpiredAlarms, EXPIRED_ALARMS_OUTLIVED_TTL_EVENT } from "./lib/cleanup.js";
+import { currentProjectId } from "./lib/crashlyticsAlert.js";
 import { parseAppCheckEnforcementMode } from "./lib/appCheck.js";
 import type { Deps } from "./lib/deps.js";
 import { createFcmPushSender, parsePushDeliveryMode } from "./lib/push.js";
@@ -52,12 +53,11 @@ function createDeps(): Deps {
     authUserExists: (uid) => authUserExists(getAuth(), uid),
     authUserProviderIds: (uid) => authUserProviderIds(getAuth(), uid),
     deleteUserAccount: (uid) => deleteUserAccount({ firestore: getFirestore(), auth: getAuth() }, uid),
-    // 配送経路は #13 の実機検証で確定する。それまでは環境変数で切り替えられるようにする
+    // 既定は採用した notification-service。background の経路を残すかは #13 で決めるため、環境変数で切り替えられるようにしている
     pushDeliveryMode: () => parsePushDeliveryMode(process.env.ALARMIFY_PUSH_DELIVERY),
     // token は投稿する時にだけ読む。SLACK_BOT_TOKEN を束ねていない関数 (alarmsApi 等) からは呼ばない
     postSlackMessage: createSlackPoster(() => slackBotToken.value()),
-    // Cloud Functions のランタイムが実行中のプロジェクト ID を渡す
-    projectId: () => process.env.GCLOUD_PROJECT ?? "",
+    projectId: currentProjectId,
     now: () => new Date(),
   };
 }
@@ -130,7 +130,7 @@ export const sweepDeletedAccountsHourly = onSchedule("every 60 minutes", async (
 });
 
 /**
- * Cloud Billing の予算通知 (Pub/Sub) を Slack #alarmify-notification へ転送する。
+ * Cloud Billing の予算通知 (Pub/Sub) を Slack の通知チャンネル (NOTIFICATION_SLACK_CHANNEL) へ転送する。
  * 予算が受け付ける Monitoring の通知チャンネルは email 型だけのため、Pub/Sub 経由で流す (ADR 0007)
  */
 export const budgetAlertToSlack = onMessagePublished(

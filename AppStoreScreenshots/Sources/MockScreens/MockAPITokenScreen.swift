@@ -33,8 +33,8 @@ struct MockAPITokenScreen: View {
                     actionRow(Text("Integration recipes with this token"), systemName: "chevron.right", isNavigation: true)
                 }
                 .background(RoundedRectangle(cornerRadius: 16).fill(Color.panel))
-                // ja: この値を見られるのは今だけです。外部サービスに設定してから閉じてください。
-                Text("This value is shown only once. Save it into your service before closing.")
+                // ja: この iPhone に保存済み
+                Text("Saved on this iPhone")
                     .font(.system(size: 13))
                     .foregroundStyle(Color.paper.opacity(0.5))
                     .padding(.horizontal, 16)

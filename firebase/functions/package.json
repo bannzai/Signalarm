@@ -14,10 +14,10 @@
     "emulators": "npm run build && firebase emulators:start --only functions,firestore,auth --project demo-alarmify"
   },
   "dependencies": {
-    "express": "^5.2.1",
-    "firebase-admin": "^14.4.0",
+    "express": "^5.3.0",
+    "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "overrides": {
     "re2": "^1.26.1",
@@ -32,15 +32,15 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.2",
+    "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
-    "eslint": "^10.11.0",
+    "eslint": "^10.16.0",
     "firebase": "^12.19.0",
-    "firebase-tools": "^15.32.1",
-    "globals": "^17.12.0",
-    "supertest": "^7.2.2",
+    "firebase-tools": "^15.37.0",
+    "globals": "^17.15.0",
+    "supertest": "^7.3.2",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.70.0",
-    "vitest": "^5.0.1"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -3940,16 +3940,6 @@
         }
       }
     },
-    "Allow alarms in Settings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定でアラームを許可"
-          }
-        }
-      }
-    },
     "Allow notifications" : {
       "localizations" : {
         "ja" : {
@@ -5070,216 +5060,216 @@
         }
       }
     },
-    "Call 'rest_command.alarmify_alarm' from an automation's actions with 'fire_in' and 'title'." : {
+    "Call 'rest_command.signalarm_alarm' from an automation's actions with 'fire_in' and 'title'." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "استدعِ 'rest_command.alarmify_alarm' من إجراءات الأتمتة باستخدام 'fire_in' و'title'."
+            "value" : "استدعِ 'rest_command.signalarm_alarm' من إجراءات الأتمتة باستخدام 'fire_in' و'title'."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crida 'rest_command.alarmify_alarm' des de les accions d'una automatització amb 'fire_in' i 'title'."
+            "value" : "Crida 'rest_command.signalarm_alarm' des de les accions d'una automatització amb 'fire_in' i 'title'."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "V akcích automatizace zavolej 'rest_command.alarmify_alarm' s 'fire_in' a 'title'."
+            "value" : "V akcích automatizace zavolej 'rest_command.signalarm_alarm' s 'fire_in' a 'title'."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kald 'rest_command.alarmify_alarm' fra handlingerne i en automatisering med 'fire_in' og 'title'."
+            "value" : "Kald 'rest_command.signalarm_alarm' fra handlingerne i en automatisering med 'fire_in' og 'title'."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rufe 'rest_command.alarmify_alarm' in den Aktionen einer Automatisierung mit 'fire_in' und 'title' auf."
+            "value" : "Rufe 'rest_command.signalarm_alarm' in den Aktionen einer Automatisierung mit 'fire_in' und 'title' auf."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Κάλεσε το 'rest_command.alarmify_alarm' από τις ενέργειες ενός αυτοματισμού με 'fire_in' και 'title'."
+            "value" : "Κάλεσε το 'rest_command.signalarm_alarm' από τις ενέργειες ενός αυτοματισμού με 'fire_in' και 'title'."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Llama a 'rest_command.alarmify_alarm' desde las acciones de una automatización con 'fire_in' y 'title'."
+            "value" : "Llama a 'rest_command.signalarm_alarm' desde las acciones de una automatización con 'fire_in' y 'title'."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Llama a 'rest_command.alarmify_alarm' desde las acciones de una automatización con 'fire_in' y 'title'."
+            "value" : "Llama a 'rest_command.signalarm_alarm' desde las acciones de una automatización con 'fire_in' y 'title'."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kutsu 'rest_command.alarmify_alarm' automaation toiminnoista käyttäen parametreja 'fire_in' ja 'title'."
+            "value" : "Kutsu 'rest_command.signalarm_alarm' automaation toiminnoista käyttäen parametreja 'fire_in' ja 'title'."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appelez 'rest_command.alarmify_alarm' depuis les actions d’une automatisation avec 'fire_in' et 'title'."
+            "value" : "Appelez 'rest_command.signalarm_alarm' depuis les actions d’une automatisation avec 'fire_in' et 'title'."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "קרא ל־'rest_command.alarmify_alarm' מתוך הפעולות של אוטומציה, עם 'fire_in' ו־'title'."
+            "value" : "קרא ל־'rest_command.signalarm_alarm' מתוך הפעולות של אוטומציה, עם 'fire_in' ו־'title'."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "किसी ऑटोमेशन की कार्रवाइयों से 'fire_in' और 'title' के साथ 'rest_command.alarmify_alarm' को कॉल करें।"
+            "value" : "किसी ऑटोमेशन की कार्रवाइयों से 'fire_in' और 'title' के साथ 'rest_command.signalarm_alarm' को कॉल करें।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozovi 'rest_command.alarmify_alarm' iz radnji automatizacije uz 'fire_in' i 'title'."
+            "value" : "Pozovi 'rest_command.signalarm_alarm' iz radnji automatizacije uz 'fire_in' i 'title'."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az automatizálás műveleteiből hívd meg a 'rest_command.alarmify_alarm' parancsot a 'fire_in' és 'title' paraméterekkel."
+            "value" : "Az automatizálás műveleteiből hívd meg a 'rest_command.signalarm_alarm' parancsot a 'fire_in' és 'title' paraméterekkel."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Panggil 'rest_command.alarmify_alarm' dari tindakan otomatisasi dengan 'fire_in' dan 'title'."
+            "value" : "Panggil 'rest_command.signalarm_alarm' dari tindakan otomatisasi dengan 'fire_in' dan 'title'."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiama 'rest_command.alarmify_alarm' dalle azioni di un'automazione con 'fire_in' e 'title'."
+            "value" : "Chiama 'rest_command.signalarm_alarm' dalle azioni di un'automazione con 'fire_in' e 'title'."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オートメーションの actions から「rest_command.alarmify_alarm」を「fire_in」と「title」付きで呼びます"
+            "value" : "オートメーションの actions から「rest_command.signalarm_alarm」を「fire_in」と「title」付きで呼びます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'fire_in'과 'title'을 사용해 자동화의 actions에서 'rest_command.alarmify_alarm'을 호출해요."
+            "value" : "'fire_in'과 'title'을 사용해 자동화의 actions에서 'rest_command.signalarm_alarm'을 호출해요."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Panggil 'rest_command.alarmify_alarm' daripada tindakan automasi dengan 'fire_in' dan 'title'."
+            "value" : "Panggil 'rest_command.signalarm_alarm' daripada tindakan automasi dengan 'fire_in' dan 'title'."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kall 'rest_command.alarmify_alarm' fra handlingene i en automatisering med 'fire_in' og 'title'."
+            "value" : "Kall 'rest_command.signalarm_alarm' fra handlingene i en automatisering med 'fire_in' og 'title'."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roep 'rest_command.alarmify_alarm' aan vanuit de acties van een automatisering met 'fire_in' en 'title'."
+            "value" : "Roep 'rest_command.signalarm_alarm' aan vanuit de acties van een automatisering met 'fire_in' en 'title'."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wywołaj 'rest_command.alarmify_alarm' z akcji automatyzacji, używając 'fire_in' i 'title'."
+            "value" : "Wywołaj 'rest_command.signalarm_alarm' z akcji automatyzacji, używając 'fire_in' i 'title'."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chame 'rest_command.alarmify_alarm' nas ações de uma automação usando 'fire_in' e 'title'."
+            "value" : "Chame 'rest_command.signalarm_alarm' nas ações de uma automação usando 'fire_in' e 'title'."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chama 'rest_command.alarmify_alarm' a partir das ações de uma automação com 'fire_in' e 'title'."
+            "value" : "Chama 'rest_command.signalarm_alarm' a partir das ações de uma automação com 'fire_in' e 'title'."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apelează 'rest_command.alarmify_alarm' din acțiunile unei automatizări, cu 'fire_in' și 'title'."
+            "value" : "Apelează 'rest_command.signalarm_alarm' din acțiunile unei automatizări, cu 'fire_in' și 'title'."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вызовите 'rest_command.alarmify_alarm' из действий автоматизации с помощью 'fire_in' и 'title'."
+            "value" : "Вызовите 'rest_command.signalarm_alarm' из действий автоматизации с помощью 'fire_in' и 'title'."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zavolaj 'rest_command.alarmify_alarm' z akcií automatizácie pomocou 'fire_in' a 'title'."
+            "value" : "Zavolaj 'rest_command.signalarm_alarm' z akcií automatizácie pomocou 'fire_in' a 'title'."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anropa 'rest_command.alarmify_alarm' från åtgärderna i en automatisering med 'fire_in' och 'title'."
+            "value" : "Anropa 'rest_command.signalarm_alarm' från åtgärderna i en automatisering med 'fire_in' och 'title'."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เรียกใช้ 'rest_command.alarmify_alarm' จากการทำงานของระบบอัตโนมัติโดยใช้ 'fire_in' และ 'title'"
+            "value" : "เรียกใช้ 'rest_command.signalarm_alarm' จากการทำงานของระบบอัตโนมัติโดยใช้ 'fire_in' และ 'title'"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir otomasyonun eylemlerinden 'rest_command.alarmify_alarm' komutunu 'fire_in' ve 'title' ile çağır."
+            "value" : "Bir otomasyonun eylemlerinden 'rest_command.signalarm_alarm' komutunu 'fire_in' ve 'title' ile çağır."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Викличте 'rest_command.alarmify_alarm' із дій автоматизації за допомогою 'fire_in' і 'title'."
+            "value" : "Викличте 'rest_command.signalarm_alarm' із дій автоматизації за допомогою 'fire_in' і 'title'."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gọi 'rest_command.alarmify_alarm' từ các tác vụ của một quy trình tự động bằng 'fire_in' và 'title'."
+            "value" : "Gọi 'rest_command.signalarm_alarm' từ các tác vụ của một quy trình tự động bằng 'fire_in' và 'title'."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在自動化的動作中，使用 'fire_in' 和 'title' 呼叫 'rest_command.alarmify_alarm'。"
+            "value" : "在自動化的動作中，使用 'fire_in' 和 'title' 呼叫 'rest_command.signalarm_alarm'。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在自动化操作中，使用 'fire_in' 和 'title' 调用 'rest_command.alarmify_alarm'。"
+            "value" : "在自动化操作中，使用 'fire_in' 和 'title' 调用 'rest_command.signalarm_alarm'。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在自動化的動作中，使用 'fire_in' 和 'title' 呼叫 'rest_command.alarmify_alarm'。"
+            "value" : "在自動化的動作中，使用 'fire_in' 和 'title' 呼叫 'rest_command.signalarm_alarm'。"
           }
         }
       }
@@ -6190,16 +6180,6 @@
         }
       }
     },
-    "Continue" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次へ"
-          }
-        }
-      }
-    },
     "Continue with Monthly" : {
       "localizations" : {
         "ja" : {
@@ -6644,6 +6624,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製 curl 範例"
+          }
+        }
+      }
+    },
+    "Copy it now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のうちに控えてください"
           }
         }
       }
@@ -9988,16 +9978,6 @@
         }
       }
     },
-    "Hear it ring" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鳴らしてみる"
-          }
-        }
-      }
-    },
     "Integration recipes" : {
       "localizations" : {
         "ar" : {
@@ -11088,216 +11068,216 @@
         }
       }
     },
-    "Keep the token in the 'ALARMIFY_TOKEN' environment variable rather than in a file you commit." : {
+    "Keep the token in the 'SIGNALARM_TOKEN' environment variable rather than in a file you commit." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "احتفظ بالرمز في متغير البيئة 'ALARMIFY_TOKEN' بدلًا من وضعه في ملف تلتزم به."
+            "value" : "احتفظ بالرمز في متغير البيئة 'SIGNALARM_TOKEN' بدلًا من وضعه في ملف تلتزم به."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desa el token a la variable d’entorn 'ALARMIFY_TOKEN' en lloc de posar-lo en un fitxer que fas commit."
+            "value" : "Desa el token a la variable d’entorn 'SIGNALARM_TOKEN' en lloc de posar-lo en un fitxer que fas commit."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uchovávej token v proměnné prostředí 'ALARMIFY_TOKEN' místo v souboru, který commituješ."
+            "value" : "Uchovávej token v proměnné prostředí 'SIGNALARM_TOKEN' místo v souboru, který commituješ."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gem tokenet i miljøvariablen 'ALARMIFY_TOKEN' i stedet for i en fil, du committer."
+            "value" : "Gem tokenet i miljøvariablen 'SIGNALARM_TOKEN' i stedet for i en fil, du committer."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewahre das Token in der Umgebungsvariable 'ALARMIFY_TOKEN' auf, statt in einer Datei, die du committest."
+            "value" : "Bewahre das Token in der Umgebungsvariable 'SIGNALARM_TOKEN' auf, statt in einer Datei, die du committest."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Διατήρησε το token στη μεταβλητή περιβάλλοντος 'ALARMIFY_TOKEN' αντί για ένα αρχείο που κάνεις commit."
+            "value" : "Διατήρησε το token στη μεταβλητή περιβάλλοντος 'SIGNALARM_TOKEN' αντί για ένα αρχείο που κάνεις commit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token en la variable de entorno 'ALARMIFY_TOKEN' en lugar de incluirlo en un archivo que añadas a un commit."
+            "value" : "Guarda el token en la variable de entorno 'SIGNALARM_TOKEN' en lugar de incluirlo en un archivo que añadas a un commit."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token en la variable de entorno 'ALARMIFY_TOKEN' en lugar de incluirlo en un archivo que confirmes."
+            "value" : "Guarda el token en la variable de entorno 'SIGNALARM_TOKEN' en lugar de incluirlo en un archivo que confirmes."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Säilytä token ympäristömuuttujassa 'ALARMIFY_TOKEN' äläkä tiedostossa, jonka commitoit."
+            "value" : "Säilytä token ympäristömuuttujassa 'SIGNALARM_TOKEN' äläkä tiedostossa, jonka commitoit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conservez le jeton dans la variable d’environnement 'ALARMIFY_TOKEN' plutôt que dans un fichier que vous commitez."
+            "value" : "Conservez le jeton dans la variable d’environnement 'SIGNALARM_TOKEN' plutôt que dans un fichier que vous commitez."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמור את האסימון במשתנה הסביבה 'ALARMIFY_TOKEN' ולא בקובץ שאתה עושה לו commit."
+            "value" : "שמור את האסימון במשתנה הסביבה 'SIGNALARM_TOKEN' ולא בקובץ שאתה עושה לו commit."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टोकन को 'ALARMIFY_TOKEN' पर्यावरण चर में रखें, उस फ़ाइल में नहीं जिसे आप कमिट करते हैं।"
+            "value" : "टोकन को 'SIGNALARM_TOKEN' पर्यावरण चर में रखें, उस फ़ाइल में नहीं जिसे आप कमिट करते हैं।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token drži u varijabli okruženja 'ALARMIFY_TOKEN', a ne u datoteci koju commitaš."
+            "value" : "Token drži u varijabli okruženja 'SIGNALARM_TOKEN', a ne u datoteci koju commitaš."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A tokent az 'ALARMIFY_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
+            "value" : "A tokent a 'SIGNALARM_TOKEN' környezeti változóban tartsd, ne egy olyan fájlban, amelyet commitolsz."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token di variabel lingkungan 'ALARMIFY_TOKEN', bukan di file yang kamu commit."
+            "value" : "Simpan token di variabel lingkungan 'SIGNALARM_TOKEN', bukan di file yang kamu commit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conserva il token nella variabile d’ambiente 'ALARMIFY_TOKEN' invece che in un file di cui fai commit."
+            "value" : "Conserva il token nella variabile d’ambiente 'SIGNALARM_TOKEN' invece che in un file di cui fai commit."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンは環境変数「ALARMIFY_TOKEN」に置き、コミットするファイルに書かないようにします"
+            "value" : "トークンは環境変数「SIGNALARM_TOKEN」に置き、コミットするファイルに書かないようにします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "토큰은 'ALARMIFY_TOKEN' 환경 변수에 보관하고 커밋하는 파일에는 넣지 마세요."
+            "value" : "토큰은 'SIGNALARM_TOKEN' 환경 변수에 보관하고 커밋하는 파일에는 넣지 마세요."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token dalam pemboleh ubah persekitaran 'ALARMIFY_TOKEN' dan bukannya dalam fail yang anda commit."
+            "value" : "Simpan token dalam pemboleh ubah persekitaran 'SIGNALARM_TOKEN' dan bukannya dalam fail yang anda commit."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behold tokenet i miljøvariabelen 'ALARMIFY_TOKEN' i stedet for i en fil du committer."
+            "value" : "Behold tokenet i miljøvariabelen 'SIGNALARM_TOKEN' i stedet for i en fil du committer."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewaar het token in de omgevingsvariabele 'ALARMIFY_TOKEN' in plaats van in een bestand dat je commit."
+            "value" : "Bewaar het token in de omgevingsvariabele 'SIGNALARM_TOKEN' in plaats van in een bestand dat je commit."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Przechowuj token w zmiennej środowiskowej 'ALARMIFY_TOKEN', a nie w pliku, który commitujesz."
+            "value" : "Przechowuj token w zmiennej środowiskowej 'SIGNALARM_TOKEN', a nie w pliku, który commitujesz."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantenha o token na variável de ambiente 'ALARMIFY_TOKEN' em vez de em um arquivo que você commita."
+            "value" : "Mantenha o token na variável de ambiente 'SIGNALARM_TOKEN' em vez de em um arquivo que você commita."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda o token na variável de ambiente 'ALARMIFY_TOKEN' em vez de num ficheiro que adicionas ao commit."
+            "value" : "Guarda o token na variável de ambiente 'SIGNALARM_TOKEN' em vez de num ficheiro que adicionas ao commit."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Păstrează tokenul în variabila de mediu 'ALARMIFY_TOKEN', nu într-un fișier pe care îl incluzi în commit."
+            "value" : "Păstrează tokenul în variabila de mediu 'SIGNALARM_TOKEN', nu într-un fișier pe care îl incluzi în commit."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Храните токен в переменной окружения 'ALARMIFY_TOKEN', а не в файле, который вы добавляете в commit."
+            "value" : "Храните токен в переменной окружения 'SIGNALARM_TOKEN', а не в файле, который вы добавляете в commit."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token uchovávaj v premennej prostredia 'ALARMIFY_TOKEN' namiesto v súbore, ktorý commituješ."
+            "value" : "Token uchovávaj v premennej prostredia 'SIGNALARM_TOKEN' namiesto v súbore, ktorý commituješ."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behåll tokenet i miljövariabeln 'ALARMIFY_TOKEN' i stället för i en fil du committar."
+            "value" : "Behåll tokenet i miljövariabeln 'SIGNALARM_TOKEN' i stället för i en fil du committar."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เก็บโทเค็นไว้ในตัวแปรสภาพแวดล้อม 'ALARMIFY_TOKEN' แทนที่จะเก็บไว้ในไฟล์ที่คุณ commit"
+            "value" : "เก็บโทเค็นไว้ในตัวแปรสภาพแวดล้อม 'SIGNALARM_TOKEN' แทนที่จะเก็บไว้ในไฟล์ที่คุณ commit"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token'ı 'ALARMIFY_TOKEN' ortam değişkeninde tut; commit ettiğin bir dosyaya koyma."
+            "value" : "Token'ı 'SIGNALARM_TOKEN' ortam değişkeninde tut; commit ettiğin bir dosyaya koyma."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Зберігайте токен у змінній середовища 'ALARMIFY_TOKEN', а не у файлі, який ви комітите."
+            "value" : "Зберігайте токен у змінній середовища 'SIGNALARM_TOKEN', а не у файлі, який ви комітите."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lưu token trong biến môi trường 'ALARMIFY_TOKEN' thay vì trong tệp bạn commit."
+            "value" : "Lưu token trong biến môi trường 'SIGNALARM_TOKEN' thay vì trong tệp bạn commit."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 放在環境變數 'ALARMIFY_TOKEN' 中，不要放在你提交的檔案裡。"
+            "value" : "將 token 放在環境變數 'SIGNALARM_TOKEN' 中，不要放在你提交的檔案裡。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将令牌放在环境变量 'ALARMIFY_TOKEN' 中，不要放在你提交的文件里。"
+            "value" : "将令牌放在环境变量 'SIGNALARM_TOKEN' 中，不要放在你提交的文件里。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 放在環境變數 'ALARMIFY_TOKEN' 中，不要放在你提交的檔案裡。"
+            "value" : "將 token 放在環境變數 'SIGNALARM_TOKEN' 中，不要放在你提交的檔案裡。"
           }
         }
       }
@@ -14227,12 +14207,32 @@
         }
       }
     },
-    "Paste it into the service that should wake you. It is shown only once." : {
+    "Request sent" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鳴らしたいサービスに貼り付けてください。表示されるのは今だけです。"
+            "value" : "リクエストを送りました"
+          }
+        }
+      }
+    },
+    "Rings %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に鳴ります"
+          }
+        }
+      }
+    },
+    "Run the curl command below and this iPhone's alarm rings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下記の curl コマンドで iPhone のアラームが鳴ります"
           }
         }
       }
@@ -17570,16 +17570,6 @@
         }
       }
     },
-    "Renews automatically until canceled in Settings. Prices shown in your local currency." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
-          }
-        }
-      }
-    },
     "Requests from services using this token will stop arriving. This cannot be undone." : {
       "localizations" : {
         "ja" : {
@@ -18129,7 +18119,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失効"
+            "value" : "失効する"
           }
         },
         "ko" : {
@@ -18930,16 +18920,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 分鐘後安排測試鬧鐘"
-          }
-        }
-      }
-    },
-    "Schedule a test alarm one minute from now. Lock the iPhone and wait. Real requests from your services work the same way." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 分後にテストアラームを登録します。iPhone をロックして待ってください。サービスからの本番の依頼も同じように鳴ります。"
           }
         }
       }
@@ -20940,22 +20920,12 @@
         }
       }
     },
-    "Shown only once" : {
+    "Saved on this iPhone" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "表示は今だけ"
-          }
-        }
-      }
-    },
-    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします"
+            "value" : "この iPhone に保存済み"
           }
         }
       }
@@ -21203,16 +21173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在登入"
-          }
-        }
-      }
-    },
-    "Skip" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スキップ"
           }
         }
       }
@@ -21655,216 +21615,216 @@
         }
       }
     },
-    "Store the token as the repository secret 'ALARMIFY_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history." : {
+    "Store the token as the repository secret 'SIGNALARM_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خزّن الرمز المميز باعتباره سر المستودع 'ALARMIFY_TOKEN'. يطلب 'gh secret set' القيمة، لذا لا يبقى الرمز المميز في سجل أوامر الصدفة لديك."
+            "value" : "خزّن الرمز المميز باعتباره سر المستودع 'SIGNALARM_TOKEN'. يطلب 'gh secret set' القيمة، لذا لا يبقى الرمز المميز في سجل أوامر الصدفة لديك."
           }
         },
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desa el token com a secret del repositori 'ALARMIFY_TOKEN'. 'gh secret set' demana el valor, de manera que el token no queda a l'historial del shell."
+            "value" : "Desa el token com a secret del repositori 'SIGNALARM_TOKEN'. 'gh secret set' demana el valor, de manera que el token no queda a l'historial del shell."
           }
         },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ulož token jako tajný údaj repozitáře 'ALARMIFY_TOKEN'. 'gh secret set' si vyžádá hodnotu, takže token nezůstane v historii shellu."
+            "value" : "Ulož token jako tajný údaj repozitáře 'SIGNALARM_TOKEN'. 'gh secret set' si vyžádá hodnotu, takže token nezůstane v historii shellu."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gem tokenet som repository-hemmeligheden 'ALARMIFY_TOKEN'. 'gh secret set' beder om værdien, så tokenet ikke gemmes i din shell-historik."
+            "value" : "Gem tokenet som repository-hemmeligheden 'SIGNALARM_TOKEN'. 'gh secret set' beder om værdien, så tokenet ikke gemmes i din shell-historik."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speichere das Token als Repository-Secret 'ALARMIFY_TOKEN'. 'gh secret set' fragt den Wert ab, sodass das Token nicht in deiner Shell-Historie landet."
+            "value" : "Speichere das Token als Repository-Secret 'SIGNALARM_TOKEN'. 'gh secret set' fragt den Wert ab, sodass das Token nicht in deiner Shell-Historie landet."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Αποθήκευσε το token ως μυστικό του repository 'ALARMIFY_TOKEN'. Το 'gh secret set' ζητά την τιμή, οπότε το token δεν παραμένει στο ιστορικό του shell σου."
+            "value" : "Αποθήκευσε το token ως μυστικό του repository 'SIGNALARM_TOKEN'. Το 'gh secret set' ζητά την τιμή, οπότε το token δεν παραμένει στο ιστορικό του shell σου."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token como el secreto del repositorio 'ALARMIFY_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
+            "value" : "Guarda el token como el secreto del repositorio 'SIGNALARM_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda el token como el secreto del repositorio 'ALARMIFY_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
+            "value" : "Guarda el token como el secreto del repositorio 'SIGNALARM_TOKEN'. 'gh secret set' solicita el valor, así que el token no queda en tu historial de shell."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tallenna tokeni repositorion salaisuutena 'ALARMIFY_TOKEN'. 'gh secret set' pyytää arvoa, joten token ei jää shell-historiaasi."
+            "value" : "Tallenna tokeni repositorion salaisuutena 'SIGNALARM_TOKEN'. 'gh secret set' pyytää arvoa, joten token ei jää shell-historiaasi."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrez le jeton en tant que secret du dépôt 'ALARMIFY_TOKEN'. 'gh secret set' vous demande la valeur, afin que le jeton ne reste pas dans l’historique de votre shell."
+            "value" : "Enregistrez le jeton en tant que secret du dépôt 'SIGNALARM_TOKEN'. 'gh secret set' vous demande la valeur, afin que le jeton ne reste pas dans l’historique de votre shell."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "שמור את הטוקן כסוד של המאגר 'ALARMIFY_TOKEN'. הפקודה 'gh secret set' מבקשת את הערך, כך שהטוקן לא יישאר בהיסטוריית ה־shell שלך."
+            "value" : "שמור את הטוקן כסוד של המאגר 'SIGNALARM_TOKEN'. הפקודה 'gh secret set' מבקשת את הערך, כך שהטוקן לא יישאר בהיסטוריית ה־shell שלך."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टोकन को रिपॉज़िटरी सीक्रेट 'ALARMIFY_TOKEN' के रूप में सेव करें। 'gh secret set' मान के लिए प्रॉम्प्ट करता है, इसलिए टोकन आपके शेल इतिहास में सेव नहीं होता।"
+            "value" : "टोकन को रिपॉज़िटरी सीक्रेट 'SIGNALARM_TOKEN' के रूप में सेव करें। 'gh secret set' मान के लिए प्रॉम्प्ट करता है, इसलिए टोकन आपके शेल इतिहास में सेव नहीं होता।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spremi token kao tajnu repozitorija 'ALARMIFY_TOKEN'. 'gh secret set' traži vrijednost, pa token ne ostaje u tvojoj povijesti shella."
+            "value" : "Spremi token kao tajnu repozitorija 'SIGNALARM_TOKEN'. 'gh secret set' traži vrijednost, pa token ne ostaje u tvojoj povijesti shella."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mentsd a tokent a repository 'ALARMIFY_TOKEN' nevű titkaként. A 'gh secret set' bekéri az értéket, így a token nem kerül a shell-előzményeidbe."
+            "value" : "Mentsd a tokent a repository 'SIGNALARM_TOKEN' nevű titkaként. A 'gh secret set' bekéri az értéket, így a token nem kerül a shell-előzményeidbe."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token sebagai rahasia repositori 'ALARMIFY_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak tersimpan dalam riwayat shell kamu."
+            "value" : "Simpan token sebagai rahasia repositori 'SIGNALARM_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak tersimpan dalam riwayat shell kamu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salva il token come segreto del repository 'ALARMIFY_TOKEN'. 'gh secret set' richiede il valore, quindi il token non rimane nella cronologia della shell."
+            "value" : "Salva il token come segreto del repository 'SIGNALARM_TOKEN'. 'gh secret set' richiede il valore, quindi il token non rimane nella cronologia della shell."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンをリポジトリの secret「ALARMIFY_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
+            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "토큰을 리포지토리 시크릿 'ALARMIFY_TOKEN'으로 저장하세요. 'gh secret set'이 값을 입력하도록 요청하므로 토큰이 셸 기록에 남지 않아요."
+            "value" : "토큰을 리포지토리 시크릿 'SIGNALARM_TOKEN'으로 저장하세요. 'gh secret set'이 값을 입력하도록 요청하므로 토큰이 셸 기록에 남지 않아요."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simpan token sebagai rahsia repositori 'ALARMIFY_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak kekal dalam sejarah shell anda."
+            "value" : "Simpan token sebagai rahsia repositori 'SIGNALARM_TOKEN'. 'gh secret set' meminta nilainya, jadi token tidak kekal dalam sejarah shell anda."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lagre tokenet som en repositoryhemmelighet 'ALARMIFY_TOKEN'. 'gh secret set' ber om verdien, så tokenet blir ikke liggende i shell-historikken din."
+            "value" : "Lagre tokenet som en repositoryhemmelighet 'SIGNALARM_TOKEN'. 'gh secret set' ber om verdien, så tokenet blir ikke liggende i shell-historikken din."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sla de token op als repositorygeheim 'ALARMIFY_TOKEN'. 'gh secret set' vraagt om de waarde, zodat de token niet in je shellgeschiedenis terechtkomt."
+            "value" : "Sla de token op als repositorygeheim 'SIGNALARM_TOKEN'. 'gh secret set' vraagt om de waarde, zodat de token niet in je shellgeschiedenis terechtkomt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zapisz token jako sekret repozytorium 'ALARMIFY_TOKEN'. 'gh secret set' prosi o podanie wartości, więc token nie pozostanie w historii powłoki."
+            "value" : "Zapisz token jako sekret repozytorium 'SIGNALARM_TOKEN'. 'gh secret set' prosi o podanie wartości, więc token nie pozostanie w historii powłoki."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Armazene o token como o segredo do repositório 'ALARMIFY_TOKEN'. O comando 'gh secret set' solicita o valor, então o token não fica no histórico do seu shell."
+            "value" : "Armazene o token como o segredo do repositório 'SIGNALARM_TOKEN'. O comando 'gh secret set' solicita o valor, então o token não fica no histórico do seu shell."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda o token como segredo do repositório 'ALARMIFY_TOKEN'. O comando 'gh secret set' pede o valor, por isso o token não fica no histórico da tua shell."
+            "value" : "Guarda o token como segredo do repositório 'SIGNALARM_TOKEN'. O comando 'gh secret set' pede o valor, por isso o token não fica no histórico da tua shell."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvează tokenul ca secret al depozitului 'ALARMIFY_TOKEN'. 'gh secret set' solicită valoarea, astfel încât tokenul nu rămâne în istoricul shell-ului tău."
+            "value" : "Salvează tokenul ca secret al depozitului 'SIGNALARM_TOKEN'. 'gh secret set' solicită valoarea, astfel încât tokenul nu rămâne în istoricul shell-ului tău."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохраните токен как секрет репозитория 'ALARMIFY_TOKEN'. 'gh secret set' запрашивает значение, поэтому токен не попадает в историю вашей оболочки."
+            "value" : "Сохраните токен как секрет репозитория 'SIGNALARM_TOKEN'. 'gh secret set' запрашивает значение, поэтому токен не попадает в историю вашей оболочки."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ulož token ako tajný údaj repozitára 'ALARMIFY_TOKEN'. 'gh secret set' si vyžiada hodnotu, takže token nezostane v histórii tvojho shellu."
+            "value" : "Ulož token ako tajný údaj repozitára 'SIGNALARM_TOKEN'. 'gh secret set' si vyžiada hodnotu, takže token nezostane v histórii tvojho shellu."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spara tokenet som repository-hemligheten 'ALARMIFY_TOKEN'. 'gh secret set' frågar efter värdet, så tokenet hamnar inte i din shellhistorik."
+            "value" : "Spara tokenet som repository-hemligheten 'SIGNALARM_TOKEN'. 'gh secret set' frågar efter värdet, så tokenet hamnar inte i din shellhistorik."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "บันทึกโทเคนเป็นข้อมูลลับของรีโพซิทอรี 'ALARMIFY_TOKEN' 'gh secret set' จะขอให้ป้อนค่า โทเคนจึงไม่อยู่ในประวัติ shell ของคุณ"
+            "value" : "บันทึกโทเคนเป็นข้อมูลลับของรีโพซิทอรี 'SIGNALARM_TOKEN' 'gh secret set' จะขอให้ป้อนค่า โทเคนจึงไม่อยู่ในประวัติ shell ของคุณ"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token'ı 'ALARMIFY_TOKEN' adlı repository secret olarak kaydet. 'gh secret set' değeri girmeni ister; böylece token shell geçmişinde kalmaz."
+            "value" : "Token'ı 'SIGNALARM_TOKEN' adlı repository secret olarak kaydet. 'gh secret set' değeri girmeni ister; böylece token shell geçmişinde kalmaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Збережіть токен як секрет репозиторію 'ALARMIFY_TOKEN'. 'gh secret set' запитує значення, тож токен не залишиться в історії вашої оболонки."
+            "value" : "Збережіть токен як секрет репозиторію 'SIGNALARM_TOKEN'. 'gh secret set' запитує значення, тож токен не залишиться в історії вашої оболонки."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lưu token dưới dạng secret của repository 'ALARMIFY_TOKEN'. 'gh secret set' sẽ yêu cầu nhập giá trị, nên token không nằm trong lịch sử shell của bạn."
+            "value" : "Lưu token dưới dạng secret của repository 'SIGNALARM_TOKEN'. 'gh secret set' sẽ yêu cầu nhập giá trị, nên token không nằm trong lịch sử shell của bạn."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 儲存為 repository secret 'ALARMIFY_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
+            "value" : "將 token 儲存為 repository secret 'SIGNALARM_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将令牌保存为仓库机密 'ALARMIFY_TOKEN'。'gh secret set' 会提示输入值，因此令牌不会留在你的 shell 历史记录中。"
+            "value" : "将令牌保存为仓库机密 'SIGNALARM_TOKEN'。'gh secret set' 会提示输入值，因此令牌不会留在你的 shell 历史记录中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將 token 儲存為儲存庫機密 'ALARMIFY_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
+            "value" : "將 token 儲存為儲存庫機密 'SIGNALARM_TOKEN'。'gh secret set' 會提示輸入值，因此 token 不會留在你的 shell 歷史記錄中。"
           }
         }
       }
@@ -23437,6 +23397,16 @@
         }
       }
     },
+    "Send the same request from this iPhone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone から同じリクエストを送る"
+          }
+        }
+      }
+    },
     "This iPhone rings" : {
       "localizations" : {
         "ja" : {
@@ -24129,22 +24099,22 @@
         }
       }
     },
+    "Try cancelling the remaining alarms again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残ったアラームの取り消しをやり直す"
+          }
+        }
+      }
+    },
     "Try issuing again" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "もう一度発行する"
-          }
-        }
-      }
-    },
-    "Turn any webhook into a real alarm" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "どんな Webhook も本物のアラームに"
           }
         }
       }
@@ -26031,12 +26001,12 @@
         }
       }
     },
-    "rings after you lock the iPhone" : {
+    "this iPhone's alarm rings at 0:00" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone をロックすると鳴ります"
+            "value" : "0:00 になるとこの iPhone のアラームが鳴ります"
           }
         }
       }
@@ -26197,6 +26167,819 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内容は %lld 文字以内にしてください"
+          }
+        }
+      }
+    },
+    "Number of alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件数"
+          }
+        }
+      }
+    },
+    "Schedule one minute apart" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 分おきに登録する"
+          }
+        }
+      }
+    },
+    "Schedule at the same time" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ時刻に登録する"
+          }
+        }
+      }
+    },
+    "Cancel all test alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用アラームをすべて取り消す"
+          }
+        }
+      }
+    },
+    "AlarmKit limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AlarmKit の件数上限"
+          }
+        }
+      }
+    },
+    "Schedules alarms one at a time and stops at the first failure to show how many AlarmKit accepted. Cancelling only removes alarms scheduled here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを 1 件ずつ登録し、最初に失敗したところで止めて、登録できた件数を表示します。取り消しはここで登録したアラームだけが対象です。"
+          }
+        }
+      }
+    },
+    "Scheduled %lld of %lld alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件を登録しました"
+          }
+        }
+      }
+    },
+    "Alarm %lld hit the limit (maximumLimitReached)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件目で件数上限 (maximumLimitReached) に達しました"
+          }
+        }
+      }
+    },
+    "Alarm %lld failed: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 件目で失敗しました: %2$@"
+          }
+        }
+      }
+    },
+    "Cancelled %lld test alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テスト用アラームを %lld 件取り消しました"
+          }
+        }
+      }
+    },
+    "Enter a number from 1 to %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1〜%lld の数を入力してください"
+          }
+        }
+      }
+    },
+    "Alarms registered in AlarmKit: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AlarmKit に登録済みのアラーム: %lld 件"
+          }
+        }
+      }
+    },
+    "Limit probe %lld/%lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件数上限の確認 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Skipped for quiet hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳴らさない時間帯のためスキップ"
+          }
+        }
+      }
+    },
+    "Quiet %@–%@ (%@)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@〜%2$@ は鳴らさない (%3$@)"
+          }
+        }
+      }
+    },
+    "Rings any time" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつでも鳴らす"
+          }
+        }
+      }
+    },
+    "Set quiet hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳴らさない時間帯を設ける"
+          }
+        }
+      }
+    },
+    "Starts" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始"
+          }
+        }
+      }
+    },
+    "Ends" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了"
+          }
+        }
+      }
+    },
+    "Time zone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムゾーン"
+          }
+        }
+      }
+    },
+    "Requests whose alarm time falls in this window are accepted but won't ring on your iPhone. History shows them as skipped for quiet hours." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームの時刻がこの時間帯に入るリクエストは受け付けますが、この iPhone では鳴らしません。履歴には「鳴らさない時間帯のためスキップ」と残ります。"
+          }
+        }
+      }
+    },
+    "Choose different start and end times" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始と終了に違う時刻を選んでください"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
+    "Quiet hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳴らさない時間帯"
+          }
+        }
+      }
+    },
+    "Alarm registered" : {
+      "comment" : "タイトル無しで登録したアラームの push 通知の本文。Functions の push.ts が APNs の loc-key で指定する",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを登録しました"
+          }
+        }
+      }
+    },
+    "Alarm canceled" : {
+      "comment" : "アラームを取り消した時の push 通知の本文。Functions の push.ts が APNs の loc-key で指定する",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを取り消しました"
+          }
+        }
+      }
+    },
+    "Alarm failed: %@" : {
+      "comment" : "Notification Service Extension がアラームの指示を AlarmKit に反映できなかった時の通知の副題。%@ はエラーの説明",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを反映できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Couldn't verify your sign-in. Please try again later." : {
+      "comment" : "サーバーが認証の失敗 (error.code が unauthenticated) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインインを確認できませんでした。時間をおいてもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn't verify this app. Please update to the latest version and try again." : {
+      "comment" : "サーバーが App Check の失敗 (error.code が app_check_required / app_check_invalid) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "You've reached the limit of your current plan." : {
+      "comment" : "サーバーがプランの上限 (error.code が plan_limit_exceeded) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のプランの上限に達しました。"
+          }
+        }
+      }
+    },
+    "You've reached the maximum number of devices." : {
+      "comment" : "サーバーが端末数の上限 (error.code が device_limit_exceeded) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録できる端末の数の上限に達しました。"
+          }
+        }
+      }
+    },
+    "The request contains an invalid value." : {
+      "comment" : "サーバーが入力の誤り (error.code が invalid_argument) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストに正しくない値が含まれています。"
+          }
+        }
+      }
+    },
+    "Too many requests. Please wait a moment and try again." : {
+      "comment" : "サーバーがレート制限 (error.code が rate_limited) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストが多すぎます。しばらく待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "This account has been deleted." : {
+      "comment" : "サーバーが削除済みのアカウント (error.code が account_deleted) を返した時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアカウントは削除されています。"
+          }
+        }
+      }
+    },
+    "Something went wrong on the server. Please try again later." : {
+      "comment" : "サーバーの内部エラー (error.code が internal) の時のエラー表示",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーでエラーが発生しました。時間をおいてもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Ring a real alarm with an HTTP request" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTP リクエストで本物のアラームを"
+          }
+        }
+      }
+    },
+    "Renews automatically until you cancel it in the iPhone Settings app under your name > Subscriptions. Prices shown in your local currency." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
+          }
+        }
+      }
+    },
+    "An alarm wasn't registered because this month's alarm limit was reached" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月のアラームの上限に達したため、アラームを登録できませんでした"
+          }
+        }
+      }
+    },
+    "Name (optional, e.g. GitHub Actions)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前 (任意。例: GitHub Actions)"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残す"
+          }
+        }
+      }
+    },
+    "There are %lld alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。"
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後に使われた日時: %@"
+          }
+        }
+      }
+    },
+    "Not used yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ使われていません"
+          }
+        }
+      }
+    },
+    "Set to failed from the developer menu" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発者メニューから失敗した状態にしました"
+          }
+        }
+      }
+    },
+    "See all alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての履歴を見る"
+          }
+        }
+      }
+    },
+    "Canceled on this iPhone, but couldn't record it on the server: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Revoked the token, but couldn't cancel its alarms: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トークンを失効させましたが、アラームを取り消せませんでした: %@"
+          }
+        }
+      }
+    },
+    "Revoked the token, but couldn't cancel %lld alarms. Please try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Alarms aren't allowed, so alarms from your services won't ring" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームが許可されていないため、サービスからのアラームが鳴りません"
+          }
+        }
+      }
+    },
+    "Notifications aren't allowed, so you won't see when alarms are registered or canceled, or when you reach the monthly limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知が許可されていないため、アラームの登録・取り消しや上限のお知らせが表示されません"
+          }
+        }
+      }
+    },
+    "This iPhone couldn't be registered to receive alarms: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone をアラームの配送先に登録できませんでした: %@"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可する"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を開く"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        }
+      }
+    },
+    "All alarms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての履歴"
+          }
+        }
+      }
+    },
+    "Mark device registration as failed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配送先の登録を失敗した状態にする"
+          }
+        }
+      }
+    },
+    "Show the Apple account switch confirmation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple アカウントへの切り替えの確認を出す"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "Manage Subscription" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購読を管理"
+          }
+        }
+      }
+    },
+    "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled. Your Pro subscription is not cancelled automatically and will keep billing; to stop it, cancel it from Manage Subscription." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。"
+          }
+        }
+      }
+    },
+    "Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください。"
+          }
+        }
+      }
+    },
+    "Alarms registered this month" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月のアラームの登録"
+          }
+        }
+      }
+    },
+    "%lld / %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld 件"
+          }
+        }
+      }
+    },
+    "Couldn't load" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得できませんでした"
+          }
+        }
+      }
+    },
+    "You've reached this month's limit, so new alarms from your services won't be registered until next month." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません。"
+          }
+        }
+      }
+    },
+    "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone added to this account most recently." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります。"
+          }
+        }
+      }
+    },
+    "Switch to your Apple account?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple アカウントに切り替えますか?"
+          }
+        }
+      }
+    },
+    "Switch" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替える"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。"
+          }
+        }
+      }
+    },
+    "This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。"
+          }
+        }
+      }
+    },
+    "Allow alarms in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定でアラームを許可"
+          }
+        }
+      }
+    },
+    "Allow notifications in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で通知を許可"
+          }
+        }
+      }
+    },
+    "Replace %@ with this token's value. It isn't saved on this iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はこのトークンの値に置き換えてください。この iPhone には値が保存されていません。"
+          }
+        }
+      }
+    },
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, it rings at %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ に鳴ります。"
+          }
+        }
+      }
+    },
+    "The request was accepted, but it couldn't reach this iPhone. Wait a moment and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストは受け付けられましたが、この iPhone に届けられませんでした。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "This command asks for an alarm %@ after you send it, but sent now, %@ falls in this token's quiet hours, so it won't ring." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドは %1$@後にアラームを鳴らす依頼ですが、今送ると %2$@ はこのトークンの鳴らさない時間帯に入るため鳴りません。"
+          }
+        }
+      }
+    },
+    "Send this command and this iPhone's alarm rings %@ later. Sent now, that's %@, unless it falls in this token's quiet hours." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドを送ると、%1$@後にこの iPhone のアラームが鳴ります。今送ると %2$@ です (このトークンの鳴らさない時間帯に入る時は鳴りません)。"
+          }
+        }
+      }
+    },
+    "This iPhone isn't registered yet, so the alarm can't be delivered. Wait a moment and try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この iPhone がまだ登録されていないため、アラームを届けられません。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "If an earlier version of this recipe is already set up, add 'signalarm_authorization' to 'secrets.yaml' and 'signalarm_alarm' under the existing 'rest_command:' key instead of adding a second one. Keep the 'alarmify_' entries until every automation that calls them is updated." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します。"
           }
         }
       }

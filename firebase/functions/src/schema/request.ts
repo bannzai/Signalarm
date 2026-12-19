@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deviceReportActionSchema, deviceReportResultSchema } from "./alarm.js";
+import { quietHoursSchema } from "./apiToken.js";
 import { contactInquiryTypeSchema } from "./contactInquiry.js";
 import { devicePlatformSchema } from "./device.js";
 
@@ -35,7 +36,7 @@ function isIsoDateTime(value: string): boolean {
 export const isoDateTimeSchema = z
   .string()
   .refine(isIsoDateTime, {
-    message: "ISO 8601 の日時 (例: 2026-09-03T07:00:00Z) を指定してください",
+    message: "Must be an ISO 8601 date-time (e.g. 2026-09-03T07:00:00Z)",
   })
   .transform((value) => new Date(Math.floor(Date.parse(value) / 1000) * 1000));
 
@@ -47,7 +48,7 @@ const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
  */
 export const canonicalUuidSchema = z
   .string()
-  .regex(uuidPattern, { message: "id は UUID で指定してください" })
+  .regex(uuidPattern, { message: "id must be a UUID" })
   .transform((value) => value.toLowerCase());
 
 /**
@@ -70,7 +71,7 @@ export const createAlarmRequestSchema = z
     title: z.string().min(1).max(200).optional(),
   })
   .refine((value) => (value.fire_at !== undefined) !== (value.fire_in !== undefined), {
-    message: "fire_at と fire_in のどちらか一方を指定してください",
+    message: "Specify exactly one of fire_at or fire_in",
     path: ["fire_at"],
   });
 export type CreateAlarmRequest = z.infer<typeof createAlarmRequestSchema>;
@@ -83,7 +84,7 @@ const deviceIdSchema = z
   .string()
   .min(1)
   .max(128)
-  .refine((value) => !value.includes("/"), { message: 'device_id に "/" は使えません' });
+  .refine((value) => !value.includes("/"), { message: 'device_id must not contain "/"' });
 
 /** アプリ向け: POST /v1/devices */
 export const registerDeviceRequestSchema = z.object({
@@ -110,7 +111,7 @@ export const reportDeviceResultRequestSchema = z
     if (value.action === "schedule" && value.fire_at === undefined) {
       ctx.addIssue({
         code: "custom",
-        message: "action が schedule の時は fire_at を指定してください",
+        message: "fire_at is required when action is schedule",
         path: ["fire_at"],
       });
     }
@@ -122,6 +123,28 @@ export const createApiTokenRequestSchema = z.object({
   name: z.string().min(1).max(64).default("default"),
 });
 export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>;
+
+/**
+ * アプリ向け: PATCH /v1/api-tokens/{tokenId}
+ * quiet_hours に null を送ると時間帯を外す (いつでも鳴らす)。値の検査は保存する形 (quietHoursSchema) で行う
+ */
+export const updateAPITokenRequestSchema = z.object({
+  quiet_hours: z
+    .object({
+      start_minute: z.number(),
+      end_minute: z.number(),
+      time_zone: z.string(),
+    })
+    .nullable()
+    .transform((value) =>
+      value === null
+        ? null
+        : { startMinute: value.start_minute, endMinute: value.end_minute, timeZone: value.time_zone },
+    )
+    .pipe(quietHoursSchema.nullable()),
+});
+/** PATCH /v1/api-tokens/{tokenId} の検査済みの本文 (quiet_hours は保存する形へ変換済み) */
+export type UpdateAPITokenRequest = z.infer<typeof updateAPITokenRequestSchema>;
 
 /**
  * アプリ向け: POST /v1/account/merge
@@ -143,6 +166,8 @@ export const createContactInquiryRequestSchema = z.object({
   content: z.string().trim().min(1).max(4000),
   email_address: z.string().trim().max(254).pipe(z.email()),
   app_version: z.string().min(1).max(32).optional(),
+  /** テスト用の引数。true の時は通知を共通のテスト用チャンネルに送る (アプリの DEBUG ビルドが付ける) */
+  test: z.boolean().optional(),
 });
 export type CreateContactInquiryRequest = z.infer<typeof createContactInquiryRequestSchema>;
 
@@ -151,3 +176,19 @@ export const alarmHistoryLimitSchema = z.coerce.number().int().min(1).max(100).d
 
 /** アプリ向け: 一覧の続きを示す cursor (直前のページの最後の要素をエンコードした文字列) */
 export const listCursorSchema = z.string().min(1).max(256).optional();
+
+/**
+ * アプリ向け: DELETE /v1/api-tokens/{tokenId} の query。
+ * cancel_alarms が "true" なら、そのトークンで登録してまだ鳴っていないアラームも取り消す。省略は取り消さない (残す)
+ */
+export const revokeAPITokenQuerySchema = z.object({
+  cancel_alarms: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
+});
+
+/**
+ * アプリ向け: POST /v1/alarms/{alarmId}/cancel。
+ * device_id は取り消しを行った端末。その端末へは取り消しの push を送らず、反映済みとして記録する。省略すると全配送先へ送る
+ */
+export const cancelAlarmFromAppRequestSchema = z.object({
+  device_id: deviceIdSchema.optional(),
+});

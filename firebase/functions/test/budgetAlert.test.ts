@@ -1,7 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BUDGET_SLACK_CHANNEL,
   budgetMessageSchema,
   budgetNotificationRef,
   formatBudgetSlackText,
@@ -118,7 +117,8 @@ describe("予算通知の転送", () => {
     expect(await notifyBudgetThreshold(deps, exceeded90)).toBe("already_notified");
     expect(await notifyBudgetThreshold(deps, exceeded50)).toBe("already_notified");
 
-    expect(posted.map((post) => post.channel)).toEqual([BUDGET_SLACK_CHANNEL, BUDGET_SLACK_CHANNEL]);
+    // 本番ではないプロジェクト (demo-alarmify) で動いても、Pub/Sub が起動する関数は本番の通知チャンネルへ投稿する
+    expect(posted.map((post) => post.channel)).toEqual(["#alarmify-notification", "#alarmify-notification"]);
     expect(posted[0].text).toContain("50%");
     expect(posted[1].text).toContain("90%");
     expect(await storedRecord()).toMatchObject({

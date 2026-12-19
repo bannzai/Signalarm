@@ -6,7 +6,7 @@ Define one `rest_command` and call it from any automation: a door sensor at nigh
 
 ```yaml
 # secrets.yaml
-alarmify_authorization: "Bearer <API_TOKEN>"
+signalarm_authorization: "Bearer <API_TOKEN>"
 ```
 
 ## 2. Define the command in `configuration.yaml`
@@ -15,17 +15,19 @@ alarmify_authorization: "Bearer <API_TOKEN>"
 ```yaml
 # configuration.yaml
 rest_command:
-  alarmify_alarm:
+  signalarm_alarm:
     url: "https://api.signalarm.app/v1/alarms"
     method: post
     headers:
-      authorization: !secret alarmify_authorization
+      authorization: !secret signalarm_authorization
     content_type: "application/json"
     payload: '{"fire_in": {{ fire_in | default(0) }}, "title": {{ title | default("Home Assistant") | to_json }}}'
 ```
 {% endraw %}
 
 `to_json` JSON-encodes the title (including the surrounding quotes), so a title containing a quote or a backslash still produces a valid request body. Restart Home Assistant (or reload the REST command integration) after editing.
+
+If you set up an earlier version of this recipe, `alarmify_authorization`, `alarmify_alarm` and `alarmify_alarm_at` are already defined. Add `signalarm_authorization` to `secrets.yaml`, and add `signalarm_alarm` (and `signalarm_alarm_at` from the section below) under your existing `rest_command:` key instead of pasting a second `rest_command:` key. Keep the `alarmify_` entries until every automation that calls `rest_command.alarmify_alarm` or `rest_command.alarmify_alarm_at` has been updated.
 
 ## 3. Call it from an automation
 
@@ -43,7 +45,7 @@ Ring (within a minute; the API's minimum lead time is 30 seconds) when the front
       after: "00:00:00"
       before: "06:00:00"
   actions:
-    - action: rest_command.alarmify_alarm
+    - action: rest_command.signalarm_alarm
       data:
         fire_in: 0
         title: "Front door opened"
@@ -52,7 +54,7 @@ Ring (within a minute; the API's minimum lead time is 30 seconds) when the front
 Ring 10 minutes after the dryer finishes, so you have time to get to it before the clothes wrinkle:
 
 ```yaml
-    - action: rest_command.alarmify_alarm
+    - action: rest_command.signalarm_alarm
       data:
         fire_in: 600
         title: "Dryer finished"
@@ -65,11 +67,11 @@ If you would rather send an absolute time, add a second command that takes `fire
 {% raw %}
 ```yaml
 rest_command:
-  alarmify_alarm_at:
+  signalarm_alarm_at:
     url: "https://api.signalarm.app/v1/alarms"
     method: post
     headers:
-      authorization: !secret alarmify_authorization
+      authorization: !secret signalarm_authorization
     content_type: "application/json"
     payload: '{"fire_at": {{ fire_at | to_json }}, "title": {{ title | to_json }}}'
 ```
@@ -77,7 +79,7 @@ rest_command:
 
 {% raw %}
 ```yaml
-    - action: rest_command.alarmify_alarm_at
+    - action: rest_command.signalarm_alarm_at
       data:
         fire_at: "{{ (utcnow() + timedelta(minutes=30)).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
         title: "Leave for the airport"

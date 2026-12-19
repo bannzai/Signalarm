@@ -1,3 +1,4 @@
+import AlarmKit
 import XCTest
 @testable import Alarmify
 
@@ -61,6 +62,20 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
         XCTAssertEqual(store.alarms[id]?.title, "second")
         XCTAssertEqual(AlarmTitleStore(userDefaults: userDefaults, lock: noLock).title(id: id), "second")
+    }
+
+    /// タイトルの無い登録は、アラーム画面には製品名を出しつつ、アプリの画面用のタイトルを記録しない。
+    /// 次に鳴るアラーム・登録済みの一覧は記録が無いと、履歴 (サーバーの title が null) と同じ「タイトルなし」を出す
+    func testSchedulingWithoutTitleRecordsNoTitleAndClearsThePreviousOne() async throws {
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), title: "first"), dependencies: dependencies)
+
+        try await AlarmKitScheduler.apply(
+            AlarmRequest(payload: ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(1200))])!,
+            dependencies: dependencies
+        )
+
+        XCTAssertEqual(store.alarms[id]?.title, AlarmKitScheduler.untitledAlertTitle)
+        XCTAssertNil(AlarmTitleStore(userDefaults: userDefaults, lock: noLock).title(id: id))
     }
 
     func testCancelRemovesTheAlarmAndItsTitle() async throws {
@@ -177,6 +192,8 @@ final class FakeAlarmStore: @unchecked Sendable {
     var alarms: [UUID: Entry] = [:]
     var alarmsError: Failure?
     var scheduleError: Failure?
+    /// AlarmKit の件数上限の代わり。登録済みがこの件数に達していると `AlarmManager.AlarmError.maximumLimitReached` を投げる
+    var maximumCount: Int?
     private(set) var scheduleCount = 0
 
     func registeredAlarms() throws -> [any RegisteredAlarm] {
@@ -187,6 +204,7 @@ final class FakeAlarmStore: @unchecked Sendable {
     func schedule(id: UUID, fireDate: Date, title: String) async throws {
         scheduleCount += 1
         if let scheduleError { throw scheduleError }
+        if let maximumCount, alarms.count >= maximumCount { throw AlarmManager.AlarmError.maximumLimitReached }
         alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false)
     }
 

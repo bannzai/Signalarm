@@ -1,5 +1,5 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   API_TOKEN_PREFIX,
   displayPrefix,
@@ -8,10 +8,15 @@ import {
   hashEquals,
   parseBearerToken,
 } from "../src/lib/apiToken.js";
+import { cancelPushFailed, devicePushesOf } from "../src/lib/alarmDelivery.js";
 import { parseAppCheckEnforcementMode } from "../src/lib/appCheck.js";
+import { crashlyticsNewFatalIssueToSlack } from "../src/lib/crashlyticsAlert.js";
 import { effectivePlan, monthKey } from "../src/lib/plan.js";
 import { buildAlarmMessage, parsePushDeliveryMode, toIso8601Seconds } from "../src/lib/push.js";
 import { createRateLimiter, createRecentKeys } from "../src/lib/rateLimit.js";
+import { isInQuietHours } from "../src/lib/quietHours.js";
+import { quietHoursSchema } from "../src/schema/index.js";
+import { contactInquirySlackChannel, NOTIFICATION_SLACK_CHANNEL } from "../src/lib/slackChannel.js";
 import {
   isAnonymousAppUserId,
   planUpdatesOf,
@@ -19,6 +24,40 @@ import {
   resolveUid,
   type RevenueCatEvent,
 } from "../src/lib/revenueCat.js";
+
+describe("お問い合わせの投稿先 Slack チャンネル", () => {
+  it("テスト用の引数が付いた時は共通のテスト用チャンネル", () => {
+    expect(contactInquirySlackChannel(true)).toBe("#test-notification");
+  });
+
+  it("テスト用の引数が無い時は本番の通知チャンネル", () => {
+    expect(contactInquirySlackChannel(false)).toBe("#alarmify-notification");
+  });
+});
+
+describe("Crashlytics のアラートの投稿先 Slack チャンネル", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("お問い合わせ・予算アラートと同じ本番の通知チャンネルへ投稿する", async () => {
+    vi.stubEnv("SLACK_BOT_TOKEN", "xoxb-test");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await crashlyticsNewFatalIssueToSlack.run({
+      id: "event-1",
+      appId: "1:000000000000:ios:0000000000000000",
+      data: { payload: { issue: { id: "issue-1", title: "Crash", subtitle: "main", appVersion: "1.0 (1)" } } },
+    } as unknown as Parameters<typeof crashlyticsNewFatalIssueToSlack.run>[0]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).channel,
+    ).toBe(NOTIFICATION_SLACK_CHANNEL);
+  });
+});
 
 describe("API トークン", () => {
   it("平文は接頭辞つきで、毎回異なる", () => {
@@ -305,5 +344,132 @@ describe("直近に見たキー", () => {
     known.add("third");
     expect(known.has("first")).toBe(false);
     expect(known.has("third")).toBe(true);
+  });
+});
+
+describe("鳴らさない時間帯", () => {
+  // 23:00〜07:00 (日本時間)。日付をまたぐ時間帯
+  const overnight = { startMinute: 23 * 60, endMinute: 7 * 60, timeZone: "Asia/Tokyo" };
+  // 09:00〜18:00 (日本時間)。日付をまたがない時間帯
+  const daytime = { startMinute: 9 * 60, endMinute: 18 * 60, timeZone: "Asia/Tokyo" };
+
+  it.each([
+    ["始まりの分は含む (23:00 JST)", "2026-09-02T14:00:00Z", true],
+    ["日付をまたいだ後 (03:00 JST)", "2026-09-02T18:00:00Z", true],
+    ["終わりの直前 (06:59 JST)", "2026-09-02T21:59:00Z", true],
+    ["終わりの分は含まない (07:00 JST)", "2026-09-02T22:00:00Z", false],
+    ["始まりの直前 (22:59 JST)", "2026-09-02T13:59:00Z", false],
+    ["昼 (12:00 JST)", "2026-09-02T03:00:00Z", false],
+  ])("日付をまたぐ時間帯: %s", (_label, fireAt, expected) => {
+    expect(isInQuietHours(new Date(fireAt), overnight)).toBe(expected);
+  });
+
+  it.each([
+    ["始まりの分は含む (09:00 JST)", "2026-09-02T00:00:00Z", true],
+    ["終わりの直前 (17:59 JST)", "2026-09-02T08:59:00Z", true],
+    ["終わりの分は含まない (18:00 JST)", "2026-09-02T09:00:00Z", false],
+    ["始まりの直前 (08:59 JST)", "2026-09-01T23:59:00Z", false],
+    ["夜中 (03:00 JST)", "2026-09-02T18:00:00Z", false],
+  ])("日付をまたがない時間帯: %s", (_label, fireAt, expected) => {
+    expect(isInQuietHours(new Date(fireAt), daytime)).toBe(expected);
+  });
+
+  it("同じ時刻でもタイムゾーンで判定が変わる (03:00 JST = 18:00 UTC)", () => {
+    const fireAt = new Date("2026-09-02T18:00:00Z");
+    expect(isInQuietHours(fireAt, overnight)).toBe(true);
+    expect(isInQuietHours(fireAt, { ...overnight, timeZone: "UTC" })).toBe(false);
+  });
+
+  it("夏時間のあるタイムゾーンは発火日の時差で判定する (America/New_York の 23:30)", () => {
+    const newYork = { ...overnight, timeZone: "America/New_York" };
+    // 7 月は EDT (UTC-4)、1 月は EST (UTC-5)。どちらも現地 23:30
+    expect(isInQuietHours(new Date("2026-07-02T03:30:00Z"), newYork)).toBe(true);
+    expect(isInQuietHours(new Date("2027-01-02T04:30:00Z"), newYork)).toBe(true);
+    // 現地 22:30 は時間帯の外
+    expect(isInQuietHours(new Date("2027-01-02T03:30:00Z"), newYork)).toBe(false);
+  });
+
+  it("時間帯が無ければ常に鳴らす", () => {
+    expect(isInQuietHours(new Date("2026-09-02T18:00:00Z"), null)).toBe(false);
+    expect(isInQuietHours(new Date("2026-09-02T18:00:00Z"), undefined)).toBe(false);
+  });
+
+  it("保存する形の検査: 始まりと終わりが同じ・範囲外の分・不明なタイムゾーンは受け付けない", () => {
+    expect(quietHoursSchema.safeParse(overnight).success).toBe(true);
+    expect(quietHoursSchema.safeParse({ ...overnight, endMinute: 23 * 60 }).success).toBe(false);
+    expect(quietHoursSchema.safeParse({ ...overnight, startMinute: 24 * 60 }).success).toBe(false);
+    expect(quietHoursSchema.safeParse({ ...overnight, endMinute: -1 }).success).toBe(false);
+    expect(quietHoursSchema.safeParse({ ...overnight, startMinute: 1.5 }).success).toBe(false);
+    expect(quietHoursSchema.safeParse({ ...overnight, timeZone: "Asia/Nowhere" }).success).toBe(false);
+    // 範囲の両端 (0 と 1439) は受け付ける
+    expect(quietHoursSchema.safeParse({ ...overnight, startMinute: 1439, endMinute: 0 }).success).toBe(true);
+  });
+});
+
+describe("cancelPushFailed", () => {
+  it("送った端末のすべてで失敗した時だけ未完了にする", () => {
+    expect(cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"] })).toBe(true);
+  });
+
+  it("一部の端末にだけ届かなかった時は完了とみなす", () => {
+    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"] })).toBe(false);
+  });
+
+  it("送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす", () => {
+    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [] })).toBe(false);
+  });
+});
+
+describe("devicePushesOf", () => {
+  const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old" };
+  const newDevice = { deviceId: "device-new", fcmToken: "fcm-new" };
+  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null };
+  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null };
+
+  /** 送り先の端末の id と指示の組 */
+  function actionsOf(pushes: ReturnType<typeof devicePushesOf>): [string, string][] {
+    return pushes.map(({ device, alarm }) => [device.deviceId, alarm.action]);
+  }
+
+  it("取り消しは取り消した端末を除く全端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, "device-new", true))).toEqual([
+      ["device-old", "cancel"],
+    ]);
+  });
+
+  it("取り消した端末からの記録でも、登録し直した状態の登録は全端末から選んだ配送先へ送り、外れた端末には取り消しを送る", () => {
+    // 取り消した端末 (最後に登録した端末) を除いてから配送先を選ぶと、古い端末へ登録が送られてしまう
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, "device-new", true))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "schedule"],
+    ]);
+  });
+
+  it("同じ id の登録し直しでは、登録を配送先へ、取り消しを外れた端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, true))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "schedule"],
+    ]);
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, true))).toEqual([
+      ["device-old", "schedule"],
+      ["device-new", "schedule"],
+    ]);
+  });
+
+  it("初めての登録では、外れた端末へは何も送らない (取り消しの通知を出さない)", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, false))).toEqual([
+      ["device-new", "schedule"],
+    ]);
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, false))).toEqual([
+      ["device-old", "schedule"],
+      ["device-new", "schedule"],
+    ]);
+  });
+
+  it("初めての登録の文書が無くても、取り消しは全端末へ送る", () => {
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, null, false))).toEqual([
+      ["device-old", "cancel"],
+      ["device-new", "cancel"],
+    ]);
   });
 });

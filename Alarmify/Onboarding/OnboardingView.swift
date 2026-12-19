@@ -8,29 +8,75 @@ extension String {
     static let onboardingCompleted = "onboardingCompleted"
 }
 
-/// 初回起動のオンボーディング (5 画面)。設計の根拠と確定コピーは design_handoff/onboarding-rationale.md、
+/// オンボーディングのトークンの画面で、この iPhone から例のリクエストを送る前に要る操作。
+/// 権限の画面は「あとで」で飛ばせるため、権限が揃っていないまま送ると、送信は成功するのにアラームが鳴らない
+enum UsageExamplePrerequisite: Equatable {
+    /// 送ってよい
+    case ready
+    /// AlarmKit の権限をまだ求めていない。求めるダイアログを出す
+    case requestAlarms
+    /// AlarmKit の権限を拒否済み。ダイアログは出ないため設定アプリへ誘導する
+    case openSettingsForAlarms
+    /// 通知の権限をまだ求めていない。求めるダイアログを出す
+    case requestNotifications
+    /// 通知の権限を拒否済み。ダイアログは出ないため設定アプリへ誘導する
+    case openSettingsForNotifications
+
+    /// 権限の状態から、送る前に要る操作を決める。AlarmKit の権限を先に確かめる (アラームの登録に必ず要るため)。
+    /// 通知は visible push で届ける経路に要る。Notification Service Extension はアラートを表示するよう設定された通知でだけ動く
+    /// ( https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications )。
+    /// 仮の許可 (provisional / ephemeral) は通知センターへ届くため送ってよいとする
+    /// - Parameters:
+    ///   - alarm: AlarmKit の権限の状態 (`AlarmKitScheduler.authorizationState`)
+    ///   - notification: 通知の権限の状態 (`UNNotificationSettings.authorizationStatus`)
+    static func evaluate(alarm: AlarmManager.AuthorizationState, notification: UNAuthorizationStatus) -> UsageExamplePrerequisite {
+        switch alarm {
+        case .authorized:
+            break
+        case .denied:
+            return .openSettingsForAlarms
+        default:
+            return .requestAlarms
+        }
+        switch notification {
+        case .denied:
+            return .openSettingsForNotifications
+        case .notDetermined:
+            return .requestNotifications
+        default:
+            return .ready
+        }
+    }
+}
+
+/// 初回起動のオンボーディング (4 画面)。設計の根拠と確定コピーは design_handoff/onboarding-rationale.md、
 /// 画面ごとの構成は design_handoff/screens/onboarding.md。
-/// 権限の要求・トークンの発行・テストアラームの登録は通常利用と同じ関数を呼び、専用の経路を作らない
+/// 権限の要求・トークンの発行は通常利用と同じ関数を呼び、専用の経路を作らない。
+/// 鳴るのを試す画面は置かず、トークンの画面で curl の例と同じリクエストをこの iPhone から送れるようにしている
+/// (owner の指摘 2026-12-15: トークンの画面で試せるなら、端末の中だけで鳴らす別の画面は要らない)
 struct OnboardingView: View {
-    /// 画面の順序。コンセプトは「Step n of 4」に数えない
+    /// 画面の順序。コンセプトは「Step n of 3」に数えない
     private enum Step: Int, CaseIterable {
         case concept
         case alarms
         case push
         case token
-        case test
     }
 
     @AppStorage(.onboardingCompleted) private var onboardingCompleted = false
+    /// 権限を拒否済みの時に、OS の設定アプリを開くのに使う
     @Environment(\.openURL) private var openURL
     @State private var step: Step = .concept
     @State private var tokenModel = APITokenModel()
+    /// AlarmKit の権限の状態。トークンの画面で、例のリクエストを送る前に確かめる
     @State private var alarmAuthorization = AlarmKitScheduler.authorizationState
-    /// 登録したテストアラームの発火日時。登録後はカードの数字をカウントダウンに切り替える
-    @State private var testAlarmFireDate: Date?
-    /// テストアラームの登録が進行中かどうか (連打による重複登録を防ぐ)
-    @State private var testAlarmScheduling = false
-    /// 権限の要求・テストアラームの登録に失敗した時のエラー。文言はそのまま表示する
+    /// 通知の権限の状態。`notificationSettings()` が非同期のため、初期値は未確認として扱い、トークンの画面に入った時に読み直す
+    @State private var notificationAuthorization: UNAuthorizationStatus = .notDetermined
+    /// この iPhone から送った例のリクエストでアラームが鳴る日時。送った後はカウントダウンのカードを出す
+    @State private var usageExampleFireDate: Date?
+    /// 例のリクエストの送信が進行中かどうか (連打による重複登録を防ぐ)
+    @State private var usageExampleSending = false
+    /// 権限の要求・例のリクエストの送信に失敗した時のエラー。文言はそのまま表示する
     @State private var errorMessage: String?
     /// トークンの発行が進行中かどうか。`APITokenModel.loading` は一覧の再取得も含むため、この画面の発行手順全体を 1 つの状態で持つ
     @State private var tokenPreparing = false
@@ -72,9 +118,12 @@ struct OnboardingView: View {
         }
         .screenBackground()
         .animation(.easeInOut(duration: 0.2), value: step)
+        .task(id: step) {
+            await refreshAuthorization()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            // OS の設定アプリで権限を変えて戻ってきた時に、テストアラームの画面のボタンを切り替える
-            alarmAuthorization = AlarmKitScheduler.authorizationState
+            // OS の設定アプリで権限を変えて戻ってきた時に、トークンの画面のボタンを切り替える
+            Task { await refreshAuthorization() }
         }
     }
 
@@ -87,8 +136,8 @@ struct OnboardingView: View {
             case .concept:
                 // 製品名。翻訳対象ではないため verbatim
                 Text(verbatim: "Signalarm").eyebrowStyle()
-                // ja: どんな Webhook も本物のアラームに
-                Text("Turn any webhook into a real alarm")
+                // ja: HTTP リクエストで本物のアラームを
+                Text("Ring a real alarm with an HTTP request")
                     .font(.largeTitle.bold())
                 // ja: サービスから HTTP リクエストを 1 つ送るだけで、この iPhone が鳴ります。通知ではなくアラームなので、サイレントモードや集中モードでも、アプリを閉じていても鳴ります。
                 lead(Text("Send one HTTP request from your service and this iPhone rings. Not a notification but an alarm that cuts through Silent mode and Focus even when the app is closed."))
@@ -111,22 +160,15 @@ struct OnboardingView: View {
                 // ja: 最初の API トークン
                 Text("Your first API token")
                     .font(.largeTitle.bold())
-                // ja: 鳴らしたいサービスに貼り付けてください。表示されるのは今だけです。
-                lead(Text("Paste it into the service that should wake you. It is shown only once."))
-            case .test:
-                stepEyebrow(4)
-                // ja: 鳴らしてみる
-                Text("Hear it ring")
-                    .font(.largeTitle.bold())
-                // ja: 1 分後にテストアラームを登録します。iPhone をロックして待ってください。サービスからの本番の依頼も同じように鳴ります。
-                lead(Text("Schedule a test alarm one minute from now. Lock the iPhone and wait. Real requests from your services work the same way."))
+                // ja: 下記の curl コマンドで iPhone のアラームが鳴ります
+                lead(Text("Run the curl command below and this iPhone's alarm rings."))
             }
         }
         .foregroundStyle(Color.paper)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 権限・トークン・テストの 4 画面に付ける「Step n of 4」。コンセプトの画面は数えない
+    /// 権限・トークンの 3 画面に付ける「Step n of 3」。コンセプトの画面は数えない
     private func stepEyebrow(_ index: Int) -> some View {
         // ja: ステップ %lld / %lld
         Text("Step \(index) of \(Step.allCases.count - 1)").eyebrowStyle()
@@ -176,8 +218,6 @@ struct OnboardingView: View {
             )
         case .token:
             tokenVisual
-        case .test:
-            testAlarmCard
         }
     }
 
@@ -276,7 +316,7 @@ struct OnboardingView: View {
     /// トークン画面のカードと curl。発行中はカードの位置に ProgressView、失敗時はエラー文と再試行ボタンを出す
     @ViewBuilder
     private var tokenVisual: some View {
-        if let issued = tokenModel.issued, let curlExample = tokenModel.curlExample {
+        if let issued = tokenModel.issued {
             VStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 10) {
                     // ja: トークン
@@ -288,26 +328,27 @@ struct OnboardingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("onboarding_token_secret")
                     HStack {
-                        // ja: 表示は今だけ
-                        Text("Shown only once")
-                            .font(.footnote)
-                            .foregroundStyle(Color.paperTertiary)
+                        IssuedSecretSavedNote(saved: tokenModel.issuedSecretSaved)
                         Spacer()
-                        Button {
-                            UIPasteboard.general.string = issued.secret
-                        } label: {
-                            // ja: コピー
-                            Label("Copy", systemImage: "doc.on.doc")
+                        // ja: コピー
+                        CopyButton(title: Text("Copy"), style: SoftAccentButtonStyle()) {
+                            issued.secret
                         }
-                        .buttonStyle(SoftAccentButtonStyle())
                         .accessibilityIdentifier("onboarding_token_copy")
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(border: .signalLine)
-                // 表示中の例の fire_at は body 評価時点のもの。コピーする瞬間に作り直して過去日時にならないようにする
-                CodeBlock(code: curlExample, copyIdentifier: "onboarding_curl_copy", copyText: { tokenModel.curlExample ?? curlExample })
+                CurlExampleWithFireTime(
+                    curl: tokenModel.curlExample(issued: issued),
+                    hasSecret: true,
+                    quietHours: issued.token.quietHours,
+                    copyIdentifier: "onboarding_curl_copy"
+                )
+                if let usageExampleFireDate {
+                    usageExampleCard(fireDate: usageExampleFireDate)
+                }
             }
         } else if tokenPreparing {
             ProgressView()
@@ -335,26 +376,19 @@ struct OnboardingView: View {
         }
     }
 
-    /// テストアラームのカード。登録前は 01:00、登録後は発火までのカウントダウンを出す
-    private var testAlarmCard: some View {
+    /// この iPhone から例のリクエストを送った後に出す、鳴るまでのカウントダウンのカード
+    private func usageExampleCard(fireDate: Date) -> some View {
         VStack(spacing: 10) {
-            // ja: テストアラーム
-            Text("Test alarm").eyebrowStyle(color: .paperTertiary)
-            Group {
-                if let testAlarmFireDate {
-                    // `Text(_:style: .timer)` は発火日時を過ぎるとカウントアップに転じるため、区間付きのタイマーで 0:00 に止める
-                    Text(timerInterval: testAlarmFireDate.addingTimeInterval(-TestAlarm.fireInterval)...testAlarmFireDate, countsDown: true)
-                } else {
-                    // 登録前の見本の数字 (1 分)。翻訳しない
-                    Text(verbatim: "01:00")
-                }
-            }
-            .font(.clockDigits)
-            .monospacedDigit()
-            .foregroundStyle(Color.signalText)
-            .accessibilityIdentifier("onboarding_test_alarm_time")
-            // ja: iPhone をロックすると鳴ります
-            Text("rings after you lock the iPhone")
+            // ja: リクエストを送りました
+            Text("Request sent").eyebrowStyle(color: .paperTertiary)
+            // `Text(_:style: .timer)` は発火日時を過ぎるとカウントアップに転じるため、区間付きのタイマーで 0:00 に止める
+            Text(timerInterval: fireDate.addingTimeInterval(-APITokenUsageExample.fireDelay)...fireDate, countsDown: true)
+                .font(.clockDigits)
+                .monospacedDigit()
+                .foregroundStyle(Color.signalText)
+                .accessibilityIdentifier("onboarding_usage_example_time")
+            // ja: 0:00 になるとこの iPhone のアラームが鳴ります
+            Text("this iPhone's alarm rings at 0:00")
                 .font(.subheadline)
                 .foregroundStyle(Color.paperTertiary)
         }
@@ -392,7 +426,7 @@ struct OnboardingView: View {
                 notNowButton(next: .push)
             case .push:
                 Button {
-                    Task { await requestNotificationAuthorization() }
+                    Task { await requestNotificationAuthorization(then: .token) }
                 } label: {
                     // ja: 通知を許可
                     Text("Allow notifications")
@@ -401,84 +435,91 @@ struct OnboardingView: View {
                 .accessibilityIdentifier("onboarding_allow_notifications")
                 notNowButton(next: .token)
             case .token:
-                Button {
-                    advance(to: .test)
-                } label: {
-                    // ja: 次へ
-                    Text("Continue")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(tokenPreparing)
-                .accessibilityIdentifier("onboarding_continue")
-                if tokenModel.issued == nil {
-                    Button {
-                        advance(to: .test)
-                    } label: {
-                        // ja: あとで発行する
-                        Text("Issue a token later")
-                    }
-                    .buttonStyle(TextButtonStyle())
-                    .disabled(tokenPreparing)
-                    .accessibilityIdentifier("onboarding_issue_later")
-                } else {
-                    Color.clear.frame(height: DesignMetrics.textButtonHeight)
-                }
-            case .test:
-                if alarmAuthorization == .denied {
-                    // 拒否済みだと requestAuthorization はダイアログを出さないため、設定アプリへ誘導する (戻ってきた時に willEnterForeground で状態を読み直す)
-                    Button {
-                        openSystemSettings()
-                    } label: {
-                        // ja: 設定でアラームを許可
-                        Text("Allow alarms in Settings")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("onboarding_open_settings")
-                } else if alarmAuthorization != .authorized {
-                    Button {
-                        Task { await requestAlarmAuthorization(then: nil) }
-                    } label: {
-                        // ja: アラームを許可
-                        Text("Allow alarms")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("onboarding_allow_alarms")
-                } else if testAlarmFireDate == nil {
-                    Button {
-                        Task { await scheduleTestAlarm() }
-                    } label: {
-                        // ja: 1 分後にテストアラームを鳴らす
-                        Label("Ring a test alarm in 1 minute", systemImage: "bell.and.waves.left.and.right")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(testAlarmScheduling)
-                    .accessibilityIdentifier("onboarding_ring_test")
-                } else {
+                if let issued = tokenModel.issued, usageExampleFireDate == nil {
+                    usageExampleButton(issued: issued)
                     Button {
                         complete()
                     } label: {
                         // ja: ホームへ
                         Text("Go to home")
                     }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(TextButtonStyle())
                     .accessibilityIdentifier("onboarding_go_home")
-                }
-                if testAlarmFireDate == nil {
+                } else {
                     Button {
                         complete()
                     } label: {
-                        // ja: スキップ
-                        Text("Skip")
+                        if tokenModel.issued == nil {
+                            // ja: あとで発行する
+                            Text("Issue a token later")
+                        } else {
+                            // ja: ホームへ
+                            Text("Go to home")
+                        }
                     }
-                    .buttonStyle(TextButtonStyle())
-                    .accessibilityIdentifier("onboarding_skip")
-                } else {
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(tokenPreparing)
+                    .accessibilityIdentifier(tokenModel.issued == nil ? "onboarding_issue_later" : "onboarding_go_home")
                     Color.clear.frame(height: DesignMetrics.textButtonHeight)
                 }
             }
         }
     }
 
+    /// トークンの画面の主ボタン。権限が揃っていれば例のリクエストを送り、揃っていなければ先に権限を求めるか設定アプリへ誘導する
+    @ViewBuilder
+    private func usageExampleButton(issued: IssuedAPIToken) -> some View {
+        switch UsageExamplePrerequisite.evaluate(alarm: alarmAuthorization, notification: notificationAuthorization) {
+        case .ready:
+            Button {
+                Task { await sendUsageExample(issued: issued) }
+            } label: {
+                // ja: この iPhone から同じリクエストを送る
+                Label("Send the same request from this iPhone", systemImage: "bell.and.waves.left.and.right")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(usageExampleSending)
+            .accessibilityIdentifier("onboarding_send_usage_example")
+        case .requestAlarms:
+            Button {
+                Task { await requestAlarmAuthorization(then: nil) }
+            } label: {
+                // ja: アラームを許可
+                Text("Allow alarms")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_allow_alarms")
+        case .openSettingsForAlarms:
+            Button {
+                openSystemSettings()
+            } label: {
+                // ja: 設定でアラームを許可
+                Text("Allow alarms in Settings")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_open_settings")
+        case .requestNotifications:
+            Button {
+                Task { await requestNotificationAuthorization(then: nil) }
+            } label: {
+                // ja: 通知を許可
+                Text("Allow notifications")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_allow_notifications")
+        case .openSettingsForNotifications:
+            Button {
+                openSystemSettings()
+            } label: {
+                // ja: 設定で通知を許可
+                Text("Allow notifications in Settings")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("onboarding_open_notification_settings")
+        }
+    }
+
+    /// 権限の画面の「あとで」ボタン。権限を求めずに `next` の画面へ進む (権限は後から設定 > Permissions で許可できる)
     private func notNowButton(next: Step) -> some View {
         Button {
             advance(to: next)
@@ -504,28 +545,38 @@ struct OnboardingView: View {
         onboardingCompleted = true
     }
 
+    /// AlarmKit と通知の権限の状態を読み直す (トークンの画面に入った時と、設定アプリから戻ってきた時)
+    private func refreshAuthorization() async {
+        alarmAuthorization = AlarmKitScheduler.authorizationState
+        notificationAuthorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// OS の設定アプリのこのアプリの画面を開く。拒否済みの権限は requestAuthorization がダイアログを出さないため、ここから許可してもらう
     private func openSystemSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         openURL(url)
     }
 
     /// AlarmKit の権限を要求する。結果にかかわらず `next` へ進む (拒否時の再要求は設定 > Permissions から)。
-    /// `next` が nil (テストアラームの画面からの要求) なら同じ画面に留まり、許可されればテストアラームのボタンに切り替わる
+    /// `next` が nil (トークンの画面からの要求) なら同じ画面に留まり、権限の状態を読み直して主ボタンを切り替える
     private func requestAlarmAuthorization(then next: Step?) async {
         do {
-            alarmAuthorization = try await AlarmKitScheduler.requestAuthorization()
+            _ = try await AlarmKitScheduler.requestAuthorization()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
         if let next {
             advance(to: next)
+        } else {
+            await refreshAuthorization()
         }
     }
 
-    /// 通知の権限を要求し、結果にかかわらず APNs へ登録して次へ進む
-    /// (許可の有無に関わらずデバイストークンは取得できる。AppDelegate は起動時に登録だけを行い、権限の要求はここと設定に任せる)
-    private func requestNotificationAuthorization() async {
+    /// 通知の権限を要求し、結果にかかわらず APNs へ登録して `next` へ進む
+    /// (許可の有無に関わらずデバイストークンは取得できる。AppDelegate は起動時に登録だけを行い、権限の要求はここと設定に任せる)。
+    /// `next` が nil (トークンの画面からの要求) なら同じ画面に留まり、権限の状態を読み直して主ボタンを切り替える
+    private func requestNotificationAuthorization(then next: Step?) async {
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             errorMessage = nil
@@ -533,7 +584,11 @@ struct OnboardingView: View {
             errorMessage = error.localizedDescription
         }
         UIApplication.shared.registerForRemoteNotifications()
-        advance(to: .token)
+        if let next {
+            advance(to: next)
+        } else {
+            await refreshAuthorization()
+        }
     }
 
     /// 最初のトークンを発行する。既にトークンがある (再オンボーディング) 場合は発行せず、この画面を飛ばす。
@@ -549,23 +604,32 @@ struct OnboardingView: View {
         }
         await tokenModel.load()
         guard tokenModel.errorMessage == nil else { return }
+        // 発行済みのトークンがある (同じ端末への入れ直し等) なら、この画面で見せる平文が無いためホームへ進む
         guard tokenModel.tokens.isEmpty else {
-            advance(to: .test)
+            complete()
             return
         }
-        await tokenModel.issue()
+        await tokenModel.issue(name: "")
     }
 
-    /// テストアラームを登録する。await の間に連打されると別 UUID のアラームが重複登録されるため、登録中はボタンを無効にして再入を防ぐ
-    private func scheduleTestAlarm() async {
-        guard !testAlarmScheduling else { return }
-        testAlarmScheduling = true
-        defer { testAlarmScheduling = false }
+    /// curl の例と同じリクエストをこの iPhone から送る。await の間に連打されると別 id のアラームが重複登録されるため、送信中はボタンを無効にして再入を防ぐ
+    private func sendUsageExample(issued: IssuedAPIToken) async {
+        guard !usageExampleSending else { return }
+        usageExampleSending = true
+        defer { usageExampleSending = false }
         do {
-            testAlarmFireDate = try await TestAlarm.schedule()
+            usageExampleFireDate = try await tokenModel.sendUsageExample(issued: issued)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+            // 端末の登録が無い・届けられなかった時は、案内のとおり待って押し直せば通るよう、ここで端末の登録をやり直す
+            // (オンボーディングの間は、ホームの前面復帰による登録のやり直しが走らないため)
+            switch error {
+            case AlarmifyAPIError.server(_, "no_device_registered"?, _), AlarmifyAPIError.notDelivered:
+                await AccountSession.shared.retryDeviceRegistration()
+            default:
+                break
+            }
         }
     }
 }

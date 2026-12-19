@@ -36,8 +36,8 @@ function clientBodyFailure(error: unknown): ApiError | null {
     return null;
   }
   return type === "entity.too.large"
-    ? new ApiError(status, "payload_too_large", "リクエストボディが大きすぎます")
-    : new ApiError(status, "invalid_argument", "リクエストボディの形式が不正です");
+    ? new ApiError(status, "payload_too_large", "Request body is too large")
+    : new ApiError(status, "invalid_argument", "Request body is malformed");
 }
 
 /** Express のエラーハンドラ。ApiError 以外は 500 に丸め、詳細はログにだけ残す */
@@ -59,9 +59,9 @@ export function errorHandler(
     return;
   }
   console.error("unexpected error", error);
-  res.status(500).json({ error: { code: "internal", message: "内部エラーが発生しました" } });
+  res.status(500).json({ error: { code: "internal", message: "Internal error" } });
 }
 
 export function notFoundHandler(_req: Request, res: Response): void {
-  res.status(404).json({ error: { code: "not_found", message: "エンドポイントが見つかりません" } });
+  res.status(404).json({ error: { code: "not_found", message: "Endpoint not found" } });
 }
