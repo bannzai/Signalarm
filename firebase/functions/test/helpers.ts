@@ -7,6 +7,7 @@ import type { Message, TokenMessage } from "firebase-admin/messaging";
 import { deleteUserAccount } from "../src/account/deleteAccount.js";
 import type { AppCheckEnforcementMode } from "../src/lib/appCheck.js";
 import type { Deps } from "../src/lib/deps.js";
+import { FCM_UNREGISTERED_ERROR_CODE } from "../src/lib/push.js";
 
 /** ローカルは demo-alarmify のエミュレータで動かす (.claude/rules/firestore-db-rules.md) */
 export const PROJECT_ID = "demo-alarmify";
@@ -53,6 +54,11 @@ export interface TestContext {
   /** 次の 1 回の送信で、指定した FCM トークン宛てのメッセージだけを失敗させる (端末別の配送結果の確認用) */
   failNextPushForToken(fcmToken: string): void;
   throwNextPush(): void;
+  /**
+   * 以後のすべての送信で、指定した FCM トークン宛てのメッセージを、FCM が登録されていないと返した失敗にする
+   * (アプリの削除などでトークンが恒久的に無効になった端末の再現用)
+   */
+  unregisterFcmToken(fcmToken: string): void;
   /** Firebase Auth にユーザーが存在するかの応答を差し替える (既定は存在する) */
   setAuthUserExists(exists: boolean): void;
   /** VALID_ID_TOKEN のサインイン方法を差し替える (既定はアプリの初回起動と同じ匿名認証) */
@@ -77,6 +83,7 @@ export function createTestContext(uid = "test-uid"): TestContext {
   let failNext = false;
   let failNextToken: string | null = null;
   let throwNext = false;
+  const unregisteredFcmTokens = new Set<string>();
   let authUserExists = true;
   // アプリは初回起動で匿名認証するため、既存のテストが前提にしてきた状態 (匿名アカウント) を既定にする
   let signInProvider = "anonymous";
@@ -96,7 +103,23 @@ export function createTestContext(uid = "test-uid"): TestContext {
       }
       if (failNext) {
         failNext = false;
-        return { successCount: 0, failureCount: messages.length, errors: ["messaging/invalid-registration-token"] };
+        return {
+          successCount: 0,
+          failureCount: messages.length,
+          errors: ["messaging/invalid-registration-token"],
+          unregisteredFcmTokens: [],
+        };
+      }
+      const unregistered = messages
+        .map((message) => (message as TokenMessage).token)
+        .filter((token) => unregisteredFcmTokens.has(token));
+      if (unregistered.length > 0) {
+        return {
+          successCount: messages.length - unregistered.length,
+          failureCount: unregistered.length,
+          errors: unregistered.map(() => FCM_UNREGISTERED_ERROR_CODE),
+          unregisteredFcmTokens: unregistered,
+        };
       }
       // 本番の sendEach はメッセージごとに成否を返すため、宛先を絞った失敗も同じ形で再現する
       if (failNextToken !== null) {
@@ -106,9 +129,10 @@ export function createTestContext(uid = "test-uid"): TestContext {
           successCount: messages.length - failed.length,
           failureCount: failed.length,
           errors: failed.map(() => "messaging/invalid-registration-token"),
+          unregisteredFcmTokens: [],
         };
       }
-      return { successCount: messages.length, failureCount: 0, errors: [] };
+      return { successCount: messages.length, failureCount: 0, errors: [], unregisteredFcmTokens: [] };
     },
     verifyIdToken: async (idToken) => {
       if (idToken === ANONYMOUS_ID_TOKEN) {
@@ -174,6 +198,9 @@ export function createTestContext(uid = "test-uid"): TestContext {
     },
     throwNextPush: () => {
       throwNext = true;
+    },
+    unregisterFcmToken: (fcmToken) => {
+      unregisteredFcmTokens.add(fcmToken);
     },
     setAuthUserExists: (exists) => {
       authUserExists = exists;

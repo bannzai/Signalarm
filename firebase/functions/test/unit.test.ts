@@ -12,7 +12,7 @@ import { cancelPushFailed, devicePushesOf } from "../src/lib/alarmDelivery.js";
 import { parseAppCheckEnforcementMode } from "../src/lib/appCheck.js";
 import { crashlyticsNewFatalIssueToSlack } from "../src/lib/crashlyticsAlert.js";
 import { effectivePlan, monthKey } from "../src/lib/plan.js";
-import { buildAlarmMessage, parsePushDeliveryMode, toIso8601Seconds } from "../src/lib/push.js";
+import { buildAlarmMessage, FCM_UNREGISTERED_ERROR_CODE, parsePushDeliveryMode, toIso8601Seconds } from "../src/lib/push.js";
 import { createRateLimiter, createRecentKeys } from "../src/lib/rateLimit.js";
 import { isInQuietHours } from "../src/lib/quietHours.js";
 import { quietHoursSchema } from "../src/schema/index.js";
@@ -408,15 +408,41 @@ describe("鳴らさない時間帯", () => {
 
 describe("cancelPushFailed", () => {
   it("送った端末のすべてで失敗した時だけ未完了にする", () => {
-    expect(cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"] })).toBe(true);
+    expect(
+      cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFcmTokens: [] }),
+    ).toBe(true);
   });
 
   it("一部の端末にだけ届かなかった時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"] })).toBe(false);
+    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFcmTokens: [] })).toBe(
+      false,
+    );
   });
 
   it("送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [] })).toBe(false);
+    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFcmTokens: [] })).toBe(false);
+  });
+
+  it("届かなかった端末がすべて FCM に登録されていないと返された時は、送り直しても届かないため完了とみなす", () => {
+    expect(
+      cancelPushFailed({
+        successCount: 0,
+        failureCount: 2,
+        errors: [FCM_UNREGISTERED_ERROR_CODE, FCM_UNREGISTERED_ERROR_CODE],
+        unregisteredFcmTokens: ["fcm-a", "fcm-b"],
+      }),
+    ).toBe(false);
+  });
+
+  it("登録されていない端末のほかに、一時的な失敗で届かなかった端末が残る時は未完了にする", () => {
+    expect(
+      cancelPushFailed({
+        successCount: 0,
+        failureCount: 2,
+        errors: [FCM_UNREGISTERED_ERROR_CODE, "messaging/server-unavailable"],
+        unregisteredFcmTokens: ["fcm-a"],
+      }),
+    ).toBe(true);
   });
 });
 

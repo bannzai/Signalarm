@@ -116,3 +116,30 @@ export async function listDevices(firestore: Firestore, uid: string): Promise<Re
       : [];
   });
 }
+
+/**
+ * FCM が登録されていないと返したトークン (PushResult の unregisteredFcmTokens) の端末を、ユーザー uid の devices から消す。
+ * 送った後に同じ端末がアプリから新しいトークンで登録し直していた時は消さない (トランザクションの中で、文書の fcmToken が
+ * 送った時のトークンのままの時だけ消す)。消した端末も、アプリが次に起動して登録し直せば devices に戻る。
+ * 既に消えている端末は何もしない (冪等)
+ */
+export async function removeUnregisteredDevices(
+  firestore: Firestore,
+  uid: string,
+  devices: RegisteredDevice[],
+  unregisteredFcmTokens: string[],
+): Promise<void> {
+  await Promise.all(
+    devices
+      .filter((device) => unregisteredFcmTokens.includes(device.fcmToken))
+      .map((device) =>
+        firestore.runTransaction(async (transaction) => {
+          const deviceRef = userRef(firestore, uid).collection(collections.devices).doc(device.deviceId);
+          const snapshot = await transaction.get(deviceRef);
+          if (snapshot.exists && snapshot.get("fcmToken") === device.fcmToken) {
+            transaction.delete(deviceRef);
+          }
+        }),
+      ),
+  );
+}

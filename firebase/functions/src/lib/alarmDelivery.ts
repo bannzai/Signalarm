@@ -4,7 +4,14 @@ import { collections, type AlarmStatus, type DeviceReport, type Plan } from "../
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
 import { alarmActionOf, buildAlarmMessage, type PushResult } from "./push.js";
-import { currentPlan, expiresAfter, listDevices, userRef, type RegisteredDevice } from "./store.js";
+import {
+  currentPlan,
+  expiresAfter,
+  listDevices,
+  removeUnregisteredDevices,
+  userRef,
+  type RegisteredDevice,
+} from "./store.js";
 
 /**
  * そのプランで配送先にする端末。
@@ -58,11 +65,12 @@ export function devicePushesOf(
 }
 
 /**
- * 端末へ push を送る。
+ * ユーザー uid の端末へ push を送り、FCM が登録されていないと返した端末を devices から消す (removeUnregisteredDevices)。
+ * 消さないと、届かない端末へ送り続け、その端末しか無い利用者では取り消しの未達 (cancelPushPending) がいつまでも残るため。
  * 配送の失敗で登録そのものを失敗させると、呼び出し側が id を受け取れないまま再試行して二重登録になるため、
  * 例外は結果として持ち帰る
  */
-export async function deliver(deps: Deps, pushes: DevicePush[]): Promise<PushResult> {
+export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Promise<PushResult> {
   const mode = deps.pushDeliveryMode();
   const messages = pushes.map(({ device, alarm }) =>
     buildAlarmMessage({
@@ -74,16 +82,23 @@ export async function deliver(deps: Deps, pushes: DevicePush[]): Promise<PushRes
       mode,
     }),
   );
-  try {
-    return await deps.sendPush(messages);
-  } catch (error) {
+  const result = await deps.sendPush(messages).catch((error: unknown): PushResult => {
     console.error("push delivery failed", error);
     return {
       successCount: 0,
       failureCount: pushes.length,
       errors: [error instanceof Error ? error.message : "unknown"],
+      unregisteredFcmTokens: [],
     };
-  }
+  });
+  // 消せなくても配送の結果は変わらない。消し残した端末は次の配送でまた登録されていないと返り、その時に消す
+  await removeUnregisteredDevices(
+    deps.firestore,
+    uid,
+    pushes.map(({ device }) => device),
+    result.unregisteredFcmTokens,
+  ).catch((error: unknown) => console.error("failed to remove unregistered devices", error));
+  return result;
 }
 
 /** 端末へ送る指示を決めるのに要る、アラームの状態 */
@@ -168,6 +183,7 @@ export async function deliverCurrentState(
 ): Promise<{ state: AlarmState; delivery: PushResult }> {
   const delivery = await deliver(
     deps,
+    uid,
     devicePushesOf(devices, plan, alarmPushOf(alarmID, state), reportingDeviceID, alarmExistedBefore),
   );
   const latest = await currentAlarmState(deps, uid, alarmID, state);
@@ -181,7 +197,7 @@ export async function deliverCurrentState(
   }
   return {
     state: latest,
-    delivery: await deliver(deps, devicePushesOf(devices, plan, alarmPushOf(alarmID, latest), reportingDeviceID, true)),
+    delivery: await deliver(deps, uid, devicePushesOf(devices, plan, alarmPushOf(alarmID, latest), reportingDeviceID, true)),
   };
 }
 
@@ -221,12 +237,14 @@ export async function recordDelivery(
 }
 
 /**
- * 取り消しの push を送った結果、どの端末にも届かなかったか (送った先が 1 台以上あり、成功が 0)。
+ * 取り消しの push を送った結果、どの端末にも届かなかったか (送った先のうち、FCM が登録されていないと返した端末を除いた先が 1 台以上あり、成功が 0)。
  * 一部の端末にだけ届かなかった時は含めない。無効になった FCM トークンのように送り直しても届かない端末が 1 台あるだけで、
- * 取り消しをいつまでも未完了として数え続けないため。送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす
+ * 取り消しをいつまでも未完了として数え続けないため。送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす。
+ * 登録されていないと返した端末 (unregisteredFcmTokens) は deliver が devices から消し、送り直しても届かないため、送った先に数えない。
+ * 届かない端末しか無い利用者で、取り消しをいつまでも未完了として数え続けないため (https://github.com/bannzai/Signalarm/issues/265 )
  */
 export function cancelPushFailed(delivery: PushResult): boolean {
-  return delivery.successCount === 0 && delivery.failureCount > 0;
+  return delivery.successCount === 0 && delivery.failureCount > delivery.unregisteredFcmTokens.length;
 }
 
 /** 取り消しを確定させて配送した結果 (`cancelAlarm` の戻り値) */
