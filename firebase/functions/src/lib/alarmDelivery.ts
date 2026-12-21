@@ -380,7 +380,8 @@ export const PENDING_ALARM_PAGE_SIZE = 100;
 /**
  * トークン tokenID で登録して、まだ鳴る時刻を過ぎていないアラームのうち、端末から消えていない可能性があるものの問い合わせ 2 つ。
  * 1 つ目は取り消し前のアラーム。鳴らさない時間帯で端末へ届けていない登録も status は scheduled のため含む (時間帯が明けると鳴るため)。
- * 2 つ目は取り消したが、どの端末にも取り消しの push が届いたと記録していないアラーム (cancelPushPending。送っている途中と、届かなかったもの)。
+ * 2 つ目は取り消したが、取り消しの未達が残っているアラーム (cancelPushPending。送っている途中と、devices に残っている端末のどれにも届かなかったもの。
+ * 届かなかった端末がすべて devices から消えたものは含まない)。
  * 複合インデックス (tokenId, status, fireAt) と (tokenId, cancelPushPending, fireAt) を firestore.indexes.json に置く
  */
 function pendingAlarmsQueries(deps: Deps, uid: string, tokenID: string, now: Date) {
@@ -409,9 +410,9 @@ export async function countPendingAlarms(deps: Deps, uid: string, tokenID: strin
 }
 
 /**
- * トークン tokenID で登録して、まだ鳴っていないアラームのうち取り消しが端末へ届いていないものを、取り消し前のものを先に、
+ * トークン tokenID で登録して、まだ鳴っていないアラームのうち取り消し前のものと取り消しの未達が残っているもの (pendingAlarmsQueries) を、取り消し前のものを先に、
  * それぞれ鳴る時刻の早い順に合わせて最大 PENDING_ALARM_PAGE_SIZE 件取り消し、端末へ取り消しの push を送る。対象にした件数を返す。
- * 取り消しが届いたアラームは問い合わせに出なくなるため、何度呼んでも残りだけを取り消す (冪等)。
+ * 取り消しの未達が無くなったアラームは問い合わせに出なくなるため、何度呼んでも残りだけを取り消す (冪等)。
  * 取り消しを確定する時に、アラームを今登録しているトークンが tokenID であることを確かめる (cancelAlarm の expectedTokenID)
  */
 export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
