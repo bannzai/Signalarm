@@ -436,7 +436,7 @@ describe("createFcmPushSender", () => {
     return buildAlarmMessage({ fcmToken: token, id: "alarm-1", action: "cancel", fireAt: null, title: null, mode: "notification-service" });
   }
 
-  it("登録されていないと返した送り先のトークンだけを、送った順に合わせて unregisteredFcmTokens に集める", async () => {
+  it("登録されていないと返した送り先のトークンだけを、送った順に合わせて unregisteredFCMTokens に集める", async () => {
     expect(
       await createFcmPushSender(
         fakeMessaging({
@@ -450,7 +450,7 @@ describe("createFcmPushSender", () => {
       successCount: 1,
       failureCount: 3,
       errors: [FCM_UNREGISTERED_ERROR_CODE, "messaging/invalid-registration-token", "messaging/server-unavailable"],
-      unregisteredFcmTokens: ["fcm-gone"],
+      unregisteredFCMTokens: ["fcm-gone"],
     });
   });
 
@@ -459,7 +459,7 @@ describe("createFcmPushSender", () => {
       successCount: 0,
       failureCount: 0,
       errors: [],
-      unregisteredFcmTokens: [],
+      unregisteredFCMTokens: [],
     });
   });
 });
@@ -467,18 +467,18 @@ describe("createFcmPushSender", () => {
 describe("cancelPushFailed", () => {
   it("送った端末のすべてで失敗した時だけ未完了にする", () => {
     expect(
-      cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFcmTokens: [] }),
+      cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFCMTokens: [] }),
     ).toBe(true);
   });
 
   it("一部の端末にだけ届かなかった時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFcmTokens: [] })).toBe(
+    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] })).toBe(
       false,
     );
   });
 
   it("送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFcmTokens: [] })).toBe(false);
+    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] })).toBe(false);
   });
 
   it("届かなかった端末がすべて FCM に登録されていないと返された時は、送り直しても届かないため完了とみなす", () => {
@@ -487,7 +487,7 @@ describe("cancelPushFailed", () => {
         successCount: 0,
         failureCount: 2,
         errors: [FCM_UNREGISTERED_ERROR_CODE, FCM_UNREGISTERED_ERROR_CODE],
-        unregisteredFcmTokens: ["fcm-a", "fcm-b"],
+        unregisteredFCMTokens: ["fcm-a", "fcm-b"],
       }),
     ).toBe(false);
   });
@@ -498,7 +498,7 @@ describe("cancelPushFailed", () => {
         successCount: 0,
         failureCount: 2,
         errors: [FCM_UNREGISTERED_ERROR_CODE, "messaging/server-unavailable"],
-        unregisteredFcmTokens: ["fcm-a"],
+        unregisteredFCMTokens: ["fcm-a"],
       }),
     ).toBe(true);
   });

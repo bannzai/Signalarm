@@ -317,7 +317,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     if (state.suppressedByQuietHours && !state.deliveredToDevices) {
       res
         .status(created ? 201 : 200)
-        .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [], unregisteredFcmTokens: [] }));
+        .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }));
       return;
     }
     const { state: deliveredState, delivery } = await deliverCurrentState(

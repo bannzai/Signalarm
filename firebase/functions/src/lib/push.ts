@@ -46,7 +46,7 @@ export interface PushResult {
    * 届かなかった送信のうち、FCM が登録されていないと返した送り先の FCM トークン (FCM_UNREGISTERED_ERROR_CODE)。
    * 送り直しても届かないため、呼び出し側はこのトークンの端末を送り先から外す
    */
-  unregisteredFcmTokens: string[];
+  unregisteredFCMTokens: string[];
 }
 
 /**
@@ -144,22 +144,21 @@ export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
 export function createFcmPushSender(messaging: Messaging): PushSender {
   return async (messages) => {
     if (messages.length === 0) {
-      return { successCount: 0, failureCount: 0, errors: [], unregisteredFcmTokens: [] };
+      return { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] };
     }
     const response = await messaging.sendEach(messages);
     const errors = response.responses
       .filter((each) => !each.success)
       .map((each) => each.error?.code ?? "unknown");
     // sendEach の responses は messages と同じ順に並ぶ (https://firebase.google.com/docs/cloud-messaging/send/admin-sdk )
-    const unregisteredFcmTokens = response.responses.flatMap((each, index) => {
-      const message = messages[index];
-      return !each.success && each.error?.code === FCM_UNREGISTERED_ERROR_CODE && "token" in message ? [message.token] : [];
-    });
     return {
       successCount: response.successCount,
       failureCount: response.failureCount,
       errors,
-      unregisteredFcmTokens,
+      unregisteredFCMTokens: response.responses.flatMap((each, index) => {
+        const message = messages[index];
+        return !each.success && each.error?.code === FCM_UNREGISTERED_ERROR_CODE && "token" in message ? [message.token] : [];
+      }),
     };
   };
 }

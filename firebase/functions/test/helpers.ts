@@ -58,7 +58,7 @@ export interface TestContext {
    * 以後のすべての送信で、指定した FCM トークン宛てのメッセージを、FCM が登録されていないと返した失敗にする
    * (アプリの削除などでトークンが恒久的に無効になった端末の再現用)
    */
-  unregisterFcmToken(fcmToken: string): void;
+  unregisterFCMToken(fcmToken: string): void;
   /** Firebase Auth にユーザーが存在するかの応答を差し替える (既定は存在する) */
   setAuthUserExists(exists: boolean): void;
   /** VALID_ID_TOKEN のサインイン方法を差し替える (既定はアプリの初回起動と同じ匿名認証) */
@@ -83,7 +83,7 @@ export function createTestContext(uid = "test-uid"): TestContext {
   let failNext = false;
   let failNextToken: string | null = null;
   let throwNext = false;
-  const unregisteredFcmTokens = new Set<string>();
+  const unregisteredFCMTokens = new Set<string>();
   let authUserExists = true;
   // アプリは初回起動で匿名認証するため、既存のテストが前提にしてきた状態 (匿名アカウント) を既定にする
   let signInProvider = "anonymous";
@@ -107,13 +107,13 @@ export function createTestContext(uid = "test-uid"): TestContext {
           successCount: 0,
           failureCount: messages.length,
           errors: ["messaging/invalid-registration-token"],
-          unregisteredFcmTokens: [],
+          unregisteredFCMTokens: [],
         };
       }
       // 本番の sendEach はメッセージごとに成否を返すため、恒久的に無効なトークンと、宛先を絞った 1 回の失敗も同じ形で再現する
       const errors = messages.flatMap((message) => {
         const token = (message as TokenMessage).token;
-        if (unregisteredFcmTokens.has(token)) {
+        if (unregisteredFCMTokens.has(token)) {
           return [{ token, code: FCM_UNREGISTERED_ERROR_CODE }];
         }
         return token === failNextToken ? [{ token, code: "messaging/invalid-registration-token" }] : [];
@@ -123,7 +123,7 @@ export function createTestContext(uid = "test-uid"): TestContext {
         successCount: messages.length - errors.length,
         failureCount: errors.length,
         errors: errors.map(({ code }) => code),
-        unregisteredFcmTokens: errors.filter(({ code }) => code === FCM_UNREGISTERED_ERROR_CODE).map(({ token }) => token),
+        unregisteredFCMTokens: errors.filter(({ code }) => code === FCM_UNREGISTERED_ERROR_CODE).map(({ token }) => token),
       };
     },
     verifyIdToken: async (idToken) => {
@@ -191,8 +191,8 @@ export function createTestContext(uid = "test-uid"): TestContext {
     throwNextPush: () => {
       throwNext = true;
     },
-    unregisterFcmToken: (fcmToken) => {
-      unregisteredFcmTokens.add(fcmToken);
+    unregisterFCMToken: (fcmToken) => {
+      unregisteredFCMTokens.add(fcmToken);
     },
     setAuthUserExists: (exists) => {
       authUserExists = exists;
