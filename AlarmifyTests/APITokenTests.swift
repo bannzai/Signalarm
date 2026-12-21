@@ -951,6 +951,9 @@ final class APITokenTests: XCTestCase {
 
         XCTAssertEqual(client.revokeRequestCount, 2)
         XCTAssertNil(model.errorMessage)
+        // 残りが 0 になったトークンは、やり直しのボタンの対象に残さない
+        // (取り消しの通知が届かない iPhone しか無い時も、サーバーが残りを 0 にすれば終わる。https://github.com/bannzai/Signalarm/issues/265 )
+        XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
     }
 
     /// 送り直しても残りが減らなくなったら送り直しをやめ、取り消せなかったことを出す (同じ要求を送り続けない)
