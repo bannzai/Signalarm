@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import { Timestamp } from "firebase-admin/firestore";
+import { DocumentReference, Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -2491,6 +2491,23 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(await registeredDeviceIDs()).toEqual([]);
   });
 
+  it("鳴る前のアラームが複数あり、届かない端末しか無くても、1 回の失効で残りが 0 になる (並列の取り消しが同じ端末を消し合っても未達に数えない)", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmIDs = [
+      await postAlarm(issued.token, FIRE_AT),
+      await postAlarm(issued.token, FIRE_AT),
+      await postAlarm(issued.token, FIRE_AT),
+    ];
+    context.unregisterFCMToken("fcm-token-a");
+
+    await revoke(issued.id, true).expect(204);
+
+    expect(await Promise.all(alarmIDs.map(alarmStatus))).toEqual(["canceled", "canceled", "canceled"]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    expect(await registeredDeviceIDs()).toEqual([]);
+  });
+
   it("登録されていない端末のほかに一時的な失敗で届かなかった端末が残る時は、残りに数え、その端末は devices に残す", async () => {
     await registerDevice("device-a", "fcm-token-a");
     await registerDevice("device-b", "fcm-token-b");
@@ -2532,12 +2549,12 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     context.unregisterFCMToken("fcm-token-a");
     const originalSendPush = context.deps.sendPush;
-    const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction");
-    // 送った直後のトランザクション (端末の削除) だけを失敗させる
+    const deviceReadSpy = vi.spyOn(DocumentReference.prototype, "get");
+    // 送った直後の文書の読み取り (端末の削除の前の読み取り) だけを失敗させる
     const sendSpy = vi
       .spyOn(context.deps, "sendPush")
       .mockImplementationOnce((messages) =>
-        originalSendPush(messages).finally(() => transactionSpy.mockRejectedValueOnce(new Error("transaction failed"))),
+        originalSendPush(messages).finally(() => deviceReadSpy.mockRejectedValueOnce(new Error("read failed"))),
       );
     try {
       expect(
@@ -2551,7 +2568,7 @@ describe("トークンの失効とアラームの取り消し", () => {
       ).toEqual({ success_count: 0, failure_count: 1 });
     } finally {
       sendSpy.mockRestore();
-      transactionSpy.mockRestore();
+      deviceReadSpy.mockRestore();
     }
     expect(await registeredDeviceIDs()).toEqual(["device-a"]);
 
@@ -2566,18 +2583,18 @@ describe("トークンの失効とアラームの取り消し", () => {
     await postAlarm(issued.token, FIRE_AT);
     context.unregisterFCMToken("fcm-token-a");
     const originalSendPush = context.deps.sendPush;
-    const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction");
-    // 送った直後のトランザクション (端末の削除) だけを失敗させる
+    const deviceReadSpy = vi.spyOn(DocumentReference.prototype, "get");
+    // 送った直後の文書の読み取り (端末の削除の前の読み取り) だけを失敗させる
     const sendSpy = vi
       .spyOn(context.deps, "sendPush")
       .mockImplementationOnce((messages) =>
-        originalSendPush(messages).finally(() => transactionSpy.mockRejectedValueOnce(new Error("transaction failed"))),
+        originalSendPush(messages).finally(() => deviceReadSpy.mockRejectedValueOnce(new Error("read failed"))),
       );
     try {
       await revoke(issued.id, true).expect(204);
     } finally {
       sendSpy.mockRestore();
-      transactionSpy.mockRestore();
+      deviceReadSpy.mockRestore();
     }
 
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
