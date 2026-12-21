@@ -110,29 +110,21 @@ export function createTestContext(uid = "test-uid"): TestContext {
           unregisteredFcmTokens: [],
         };
       }
-      const unregistered = messages
-        .map((message) => (message as TokenMessage).token)
-        .filter((token) => unregisteredFcmTokens.has(token));
-      if (unregistered.length > 0) {
-        return {
-          successCount: messages.length - unregistered.length,
-          failureCount: unregistered.length,
-          errors: unregistered.map(() => FCM_UNREGISTERED_ERROR_CODE),
-          unregisteredFcmTokens: unregistered,
-        };
-      }
-      // 本番の sendEach はメッセージごとに成否を返すため、宛先を絞った失敗も同じ形で再現する
-      if (failNextToken !== null) {
-        const failed = messages.filter((message) => (message as TokenMessage).token === failNextToken);
-        failNextToken = null;
-        return {
-          successCount: messages.length - failed.length,
-          failureCount: failed.length,
-          errors: failed.map(() => "messaging/invalid-registration-token"),
-          unregisteredFcmTokens: [],
-        };
-      }
-      return { successCount: messages.length, failureCount: 0, errors: [], unregisteredFcmTokens: [] };
+      // 本番の sendEach はメッセージごとに成否を返すため、恒久的に無効なトークンと、宛先を絞った 1 回の失敗も同じ形で再現する
+      const errors = messages.flatMap((message) => {
+        const token = (message as TokenMessage).token;
+        if (unregisteredFcmTokens.has(token)) {
+          return [{ token, code: FCM_UNREGISTERED_ERROR_CODE }];
+        }
+        return token === failNextToken ? [{ token, code: "messaging/invalid-registration-token" }] : [];
+      });
+      failNextToken = null;
+      return {
+        successCount: messages.length - errors.length,
+        failureCount: errors.length,
+        errors: errors.map(({ code }) => code),
+        unregisteredFcmTokens: errors.filter(({ code }) => code === FCM_UNREGISTERED_ERROR_CODE).map(({ token }) => token),
+      };
     },
     verifyIdToken: async (idToken) => {
       if (idToken === ANONYMOUS_ID_TOKEN) {
