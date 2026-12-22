@@ -142,5 +142,6 @@ On the Free plan, alarms go only to the iPhone most recently registered to the a
 ## Delivery and timing
 
 - The alarm is registered on the iPhone as soon as the push arrives, usually within a few seconds; the alarm time itself is at least 30 seconds after the request (see the lead time above). A `201` means the server accepted the request and queued the push, not that the phone has registered the alarm yet.
+- Notifications must be allowed for Signalarm on the iPhone. While they are off, alarms from the API are not registered and do not ring, even though the response is still `201` and `delivery` counts the iPhone in `success_count` (observed on an iOS 27.1 simulator on 2026-12-22). The app registers alarms through a notification service extension, which iOS does not run when alerts are disabled for the app ([Apple's documentation](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications)).
 - If the iPhone is offline, the push is delivered when it reconnects. An alarm whose `fire_at` has already passed by then is dropped.
 - AlarmKit alarms ring through Silent mode and Focus and show on the lock screen. They require iOS 26 or later.

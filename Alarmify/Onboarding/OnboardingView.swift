@@ -153,8 +153,8 @@ struct OnboardingView: View {
                 // ja: 通知を許可
                 Text("Allow notifications")
                     .font(.largeTitle.bold())
-                // ja: サービスからの依頼は push でこの iPhone に届きます。アプリを閉じている間もアラームの依頼を受け取れます。
-                lead(Text("Your services reach this iPhone through push. That is how an alarm request arrives while the app is closed."))
+                // ja: サービスからのアラームの依頼は、通知としてこの iPhone に届きます。通知を許可しないと、サービスからのアラームは鳴りません。
+                lead(Text("Alarm requests from your services reach this iPhone as notifications. If you don't allow them, alarms from your services won't ring."))
             case .token:
                 stepEyebrow(3)
                 // ja: 最初の API トークン
