@@ -135,35 +135,41 @@ export async function listDevices(
  * FCM が登録されていないと返したトークン (PushResult の unregisteredFCMTokens) の端末を、ユーザー uid の送り先から外す。
  * 端末の文書は残して fcmToken だけを null にし、アプリが登録し直した時に createdAt (登録順) が変わらないようにする。
  * 送った後に同じ端末がアプリから新しいトークンで登録し直していた時は変えない (読んだ文書の fcmToken が送った時のトークンのままで、
- * 読んだ後に書き換わっていない時だけ null にする)。既に外した端末と、文書が消えた端末には何もしない (冪等)
+ * 読んだ後に書き換わっていない時だけ null にする)。既に外した端末と、文書が消えた端末には何もしない (冪等)。
+ * 送り先に残っていないことを確かめたトークン (外した端末・既に外れていた端末・文書が消えた端末のもの) を返す。
+ * 新しいトークンで登録し直していた端末のトークンは返さない
  */
 export async function clearUnregisteredFCMTokens(
   firestore: Firestore,
   uid: string,
   devices: RegisteredDevice[],
   unregisteredFCMTokens: string[],
-): Promise<void> {
-  await Promise.all(
-    devices
-      .filter((device) => unregisteredFCMTokens.includes(device.fcmToken))
-      .map(async (device) => {
-        const deviceRef = userRef(firestore, uid).collection(collections.devices).doc(device.deviceId);
-        const snapshot = await deviceRef.get();
-        if (snapshot.get("fcmToken") !== device.fcmToken) {
-          return;
-        }
-        // トランザクションにせず、読んだ時の更新時刻を条件に書く。失効では同じ端末へ送ったアラームを並列に取り消すため、
-        // 同じ文書を読むトランザクションが重なって競合し、再試行しても通らないことがある
-        // (https://firebase.google.com/docs/firestore/transaction-data-contention )
-        await deviceRef
-          .update({ fcmToken: null } satisfies Partial<Device>, { lastUpdateTime: snapshot.updateTime })
-          .catch((error: unknown) => {
-            // 読んだ後に、登録し直された・並列の取り消しが先に外した (FAILED_PRECONDITION)、文書が消された (NOT_FOUND) 時は、外すものが無い
-            const code = (error as { code?: unknown }).code;
-            if (code !== GrpcStatus.FAILED_PRECONDITION && code !== GrpcStatus.NOT_FOUND) {
-              throw error;
-            }
-          });
-      }),
-  );
+): Promise<string[]> {
+  return (
+    await Promise.all(
+      devices
+        .filter((device) => unregisteredFCMTokens.includes(device.fcmToken))
+        .map(async (device): Promise<string[]> => {
+          const deviceRef = userRef(firestore, uid).collection(collections.devices).doc(device.deviceId);
+          const snapshot = await deviceRef.get();
+          if (snapshot.get("fcmToken") !== device.fcmToken) {
+            return typeof snapshot.get("fcmToken") === "string" ? [] : [device.fcmToken];
+          }
+          // トランザクションにせず、読んだ時の更新時刻を条件に書く。失効では同じ端末へ送ったアラームを並列に取り消すため、
+          // 同じ文書を読むトランザクションが重なって競合し、再試行しても通らないことがある
+          // (https://firebase.google.com/docs/firestore/transaction-data-contention )
+          return deviceRef
+            .update({ fcmToken: null } satisfies Partial<Device>, { lastUpdateTime: snapshot.updateTime })
+            .then(() => [device.fcmToken])
+            .catch(async (error: unknown) => {
+              // 読んだ後に、登録し直された・並列の取り消しが先に外した (FAILED_PRECONDITION)、文書が消された (NOT_FOUND) 時は、外すものが無い
+              const code = (error as { code?: unknown }).code;
+              if (code !== GrpcStatus.FAILED_PRECONDITION && code !== GrpcStatus.NOT_FOUND) {
+                throw error;
+              }
+              return typeof (await deviceRef.get()).get("fcmToken") === "string" ? [] : [device.fcmToken];
+            });
+        }),
+    )
+  ).flat();
 }

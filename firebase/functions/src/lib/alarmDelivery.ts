@@ -92,16 +92,19 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
       unregisteredFCMTokens: [],
     };
   });
-  // 外せなくても配送の結果は変わらない。外し残した端末は次の配送でまた登録されていないと返り、その時に外す
-  await clearUnregisteredFCMTokens(
-    deps.firestore,
-    uid,
-    pushes.map(({ device }) => device),
-    result.unregisteredFCMTokens,
-  ).catch((error: unknown) => {
-    console.error("failed to clear unregistered FCM tokens", error);
-  });
-  return result;
+  return {
+    ...result,
+    // 外せなくても配送の件数は変わらない。外し残した端末は次の配送でまた登録されていないと返り、その時に外す
+    unregisteredFCMTokens: await clearUnregisteredFCMTokens(
+      deps.firestore,
+      uid,
+      pushes.map(({ device }) => device),
+      result.unregisteredFCMTokens,
+    ).catch((error: unknown): string[] => {
+      console.error("failed to clear unregistered FCM tokens", error);
+      return [];
+    }),
+  };
 }
 
 /** 端末へ送る指示を決めるのに要る、アラームの状態 */
@@ -246,7 +249,8 @@ export async function recordDelivery(
  * 送れる端末が 1 台も無い時は届かなかったとみなす。FCM の登録が無効になった端末にアラームが残っていることがあり、
  * 登録し直された後に送り直せるようにするため (登録し直されるまでは countPendingAlarms が数えない)。
  * canceledOnDevice は、登録済みの端末で取り消したか。その端末では取り消しが済んでいるため、送る先が無い時と、
- * 送った端末がすべて FCM に登録されていないと返された時は完了とみなす
+ * 送った端末がすべて FCM に登録されていないと返された時は完了とみなす。送っている間に新しいトークンで登録し直した端末は
+ * delivery の unregisteredFCMTokens に含まれず (clearUnregisteredFCMTokens)、送り直せば届くため届かなかったとみなす
  */
 export function cancelPushFailed(
   delivery: PushResult,
@@ -448,12 +452,12 @@ export async function countPendingAlarms(deps: Deps, uid: string, tokenID: strin
   // 取り消し前の問い合わせにも取り消しの未達の問い合わせにも出ない時や、間に端末が登録し直された時に、0 件と数えられる
   return deps.firestore.runTransaction(
     async (transaction) => {
-      const [devices, scheduledCount, cancelPushPending] = await Promise.all([
+      const [devices, scheduledCountSnapshot, cancelPushPendingSnapshot] = await Promise.all([
         listDevices(deps.firestore, uid, transaction),
         transaction.get(scheduledQuery.count()),
         transaction.get(cancelPushPendingQuery.limit(PENDING_CANCEL_READ_LIMIT)),
       ]);
-      return scheduledCount.data().count + resendableCancels(cancelPushPending.docs, devices).length;
+      return scheduledCountSnapshot.data().count + resendableCancels(cancelPushPendingSnapshot.docs, devices).length;
     },
     { readOnly: true },
   );
