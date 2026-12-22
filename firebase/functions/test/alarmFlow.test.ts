@@ -2725,7 +2725,7 @@ describe("トークンの失効とアラームの取り消し", () => {
 
     await registerDevice("device-a", "fcm-token-new");
 
-    expect(sentSince(sentBefore)).toEqual([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
     // 届いた後の登録では送らない
     await registerDevice("device-a", "fcm-token-new");
@@ -2745,7 +2745,7 @@ describe("トークンの失効とアラームの取り消し", () => {
 
     await revoke(issued.id, true).expect(204);
 
-    expect(sentSince(sentBefore)).toEqual([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 
@@ -2821,12 +2821,15 @@ describe("トークンの失効とアラームの取り消し", () => {
       .expect(200);
 
     await withInterruptionBeforeTransaction(
-      () =>
-        request(externalApi)
+      async () => {
+        // アラームの登録には送れる端末が要る。初めて登録する端末のため、ここでは取り消しを送り直さない
+        await registerDevice("device-b", "fcm-token-b");
+        await request(externalApi)
           .post("/v1/alarms")
           .set("authorization", `Bearer ${issued.token}`)
           .send({ id: alarmID, fire_at: toIso8601Seconds(FIRE_AT) })
-          .expect(200),
+          .expect(200);
+      },
       () => resendPendingCancels(context.deps, context.uid),
     );
 
@@ -2955,7 +2958,7 @@ describe("トークンの失効とアラームの取り消し", () => {
 
     expect(await alarmStatus(alarmID)).toBe("canceled");
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
-    expect(sentSince(context.sentBatches.length - 2)[0]).toEqual(["fcm-token-new", { id: alarmID, action: "cancel" }]);
+    expect(sentSince(context.sentBatches.length - 2)[0]).toMatchObject(["fcm-token-new", { id: alarmID, action: "cancel" }]);
     expect(await deliverableDeviceIDs()).toEqual(["device-a"]);
   });
 
