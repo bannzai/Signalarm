@@ -34,11 +34,28 @@ export interface AlarmPushInput {
   mode: PushDeliveryMode;
 }
 
+/** 端末へ送った push の結果 */
 export interface PushResult {
+  /** 届いた件数 */
   successCount: number;
+  /** 届かなかった件数 */
   failureCount: number;
+  /** 届かなかった送信ごとの FCM のエラーコード */
   errors: string[];
+  /**
+   * 届かなかった送信のうち、FCM が登録されていないと返した送り先の FCM トークン (FCM_UNREGISTERED_ERROR_CODE)。
+   * 送り直しても届かないため、呼び出し側はこのトークンの端末を送り先から外す
+   */
+  unregisteredFCMTokens: string[];
 }
+
+/**
+ * FCM が、送り先のトークンが登録されていない (アプリの削除などで無効になった) と返す時のエラーコード。
+ * Firebase の文書がこのコードについてだけ「トークンを消して送るのをやめる」と案内している
+ * (https://firebase.google.com/docs/cloud-messaging/error-codes )。
+ * messaging/invalid-registration-token は文書の案内がトークンの形式の確認で、削除ではないため含めない
+ */
+export const FCM_UNREGISTERED_ERROR_CODE = "messaging/registration-token-not-registered";
 
 /**
  * タイトル無しの登録と取り消しの通知の本文を、端末に引かせる Alarmify/Localizable.xcstrings のキー。
@@ -127,16 +144,21 @@ export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
 export function createFcmPushSender(messaging: Messaging): PushSender {
   return async (messages) => {
     if (messages.length === 0) {
-      return { successCount: 0, failureCount: 0, errors: [] };
+      return { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] };
     }
     const response = await messaging.sendEach(messages);
     const errors = response.responses
       .filter((each) => !each.success)
       .map((each) => each.error?.code ?? "unknown");
+    // sendEach の responses は messages と同じ順に並ぶ (https://firebase.google.com/docs/cloud-messaging/send/admin-sdk )
     return {
       successCount: response.successCount,
       failureCount: response.failureCount,
       errors,
+      unregisteredFCMTokens: response.responses.flatMap((each, index) => {
+        const message = messages[index];
+        return !each.success && each.error?.code === FCM_UNREGISTERED_ERROR_CODE && "token" in message ? [message.token] : [];
+      }),
     };
   };
 }
