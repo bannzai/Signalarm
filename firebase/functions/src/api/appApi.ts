@@ -16,7 +16,7 @@ import { createRateLimiter, type RateLimit } from "../lib/rateLimit.js";
 import { contactInquirySlackChannel } from "../lib/slackChannel.js";
 import type { Deps, VerifiedIdToken } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
-import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms } from "../lib/alarmDelivery.js";
+import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms, resendPendingCancels } from "../lib/alarmDelivery.js";
 import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
 import { decodeCursor, encodeCursor, type ListCursor } from "../lib/cursor.js";
 import {
@@ -216,13 +216,18 @@ export function createAppApi(deps: Deps): Express {
       // 無料プランでも 2 台目以降の登録は受け付ける (アプリが起動時に自動登録するため、拒否すると 2 台目で使えなく見える)。
       // Pro の配送は登録済みの全端末に行うため、取りこぼしが出ないよう配送で見る上限と同じ数で登録を止める
       if (!deviceSnapshot.exists) {
-        const registered = await transaction.get(devicesRef.limit(MAX_DEVICES_PER_USER));
+        const registered = await transaction.get(devicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER));
         if (registered.size >= MAX_DEVICES_PER_USER) {
-          throw new ApiError(
-            403,
-            "device_limit_exceeded",
-            `Up to ${MAX_DEVICES_PER_USER} devices can be registered`,
-          );
+          // FCM が登録されていないと返した端末は push を送れないため、上限に達していたら登録の古いものから場所を譲らせる
+          const unregisteredDevice = registered.docs.find((doc) => doc.get("fcmToken") === null);
+          if (!unregisteredDevice) {
+            throw new ApiError(
+              403,
+              "device_limit_exceeded",
+              `Up to ${MAX_DEVICES_PER_USER} devices can be registered`,
+            );
+          }
+          transaction.delete(unregisteredDevice.ref);
         }
       }
       if (!userSnapshot.exists) {
@@ -234,6 +239,11 @@ export function createAppApi(deps: Deps): Express {
         createdAt: deviceSnapshot.exists ? deviceSnapshot.get("createdAt") : Timestamp.fromDate(now),
         updatedAt: Timestamp.fromDate(now),
       });
+    });
+    // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す。
+    // 端末数の上限で文書を消された端末は、初めて登録する端末と見分けられないため、登録し直しても送り直さない
+    await resendPendingCancels(deps, uid).catch((error: unknown) => {
+      console.error("failed to resend pending cancels", error);
     });
     res.status(200).json({ device_id: parsed.data.device_id, platform: parsed.data.platform });
   });
@@ -247,7 +257,8 @@ export function createAppApi(deps: Deps): Express {
       .limit(MAX_DEVICES_PER_USER)
       .get();
     res.status(200).json({
-      devices: snapshot.docs.map((doc) => ({
+      // FCM が登録されていないと返した端末は、アプリが登録し直すまで登録済みの端末として見せない
+      devices: snapshot.docs.filter((doc) => doc.get("fcmToken") !== null).map((doc) => ({
         device_id: doc.id,
         platform: doc.get("platform"),
         created_at: (doc.get("createdAt") as Timestamp).toDate().toISOString(),
@@ -309,20 +320,33 @@ export function createAppApi(deps: Deps): Express {
       const anonymousDevices = await transaction.get(
         anonymousDevicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER),
       );
-      const registered = await transaction.get(devicesRef.limit(MAX_DEVICES_PER_USER));
+      const registered = await transaction.get(devicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER));
       const registeredById = new Map(registered.docs.map((doc) => [doc.id, doc]));
       // 端末登録と同じ上限を超えて移さない。超えた分は移さずに匿名アカウントと一緒に消える
       // (匿名アカウントは端末ごとに作られるため、実際に移るのはサインインした端末の 1 台だけになる)
       let remaining = MAX_DEVICES_PER_USER - registered.size;
+      // 送り先から外れた端末は push を送れないため移さない。アプリが登録し直した時に Apple 側へ登録される
+      const movingDevices = anonymousDevices.docs.filter((doc) => doc.get("fcmToken") !== null);
+      const movingDeviceIDs = new Set(movingDevices.map((doc) => doc.id));
+      // 端末登録と同じく、上限に達していたら push を送れない端末に登録の古いものから場所を譲らせる。統合元から移す端末は上書きするため除く
+      const replaceableDevices = registered.docs.filter(
+        (doc) => doc.get("fcmToken") === null && !movingDeviceIDs.has(doc.id),
+      );
       let moved = 0;
-      for (const device of anonymousDevices.docs) {
+      for (const device of movingDevices) {
         const existing = registeredById.get(device.id);
         if (!existing) {
-          if (remaining <= 0) {
-            continue;
+          if (remaining > 0) {
+            remaining -= 1;
+          } else {
+            const replaceableDevice = replaceableDevices.shift();
+            if (!replaceableDevice) {
+              continue;
+            }
+            transaction.delete(replaceableDevice.ref);
           }
-          remaining -= 1;
         } else if (
+          existing.get("fcmToken") !== null &&
           (existing.get("updatedAt") as Timestamp).toMillis() >= (device.get("updatedAt") as Timestamp).toMillis()
         ) {
           // 同じ端末が Apple 側で登録し直した値の方が新しい (FCM トークンのローテーション後) なら上書きしない
@@ -349,6 +373,9 @@ export function createAppApi(deps: Deps): Express {
       });
       return moved;
     });
+    // 届かなかった取り消しは、ここでは送り直さない。アプリは統合の後に続けて端末を登録し (AccountSession の registerDeviceAndLinkPurchases)、
+    // その登録が送り直す。Apple 側に同じ端末の文書があれば createdAt を引き継ぐため、統合の前から登録していた端末として扱われる。
+    // 無ければ今登録した端末になり、Apple 側のアラームは残っていないため送り直しの対象にならない
     await deps.deleteUserAccount(anonymous.uid);
     await accountMergeRef.delete();
     res.status(200).json({ moved_devices: movedDevices });

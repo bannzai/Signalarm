@@ -56,8 +56,8 @@ export const alarmSchema = z.object({
    */
   deliveredToDevices: z.boolean().optional(),
   /**
-   * 取り消したが、どの端末にも取り消しの push が届いたと記録していないか (取り消しの確定と同時に立て、届いたら下ろす)。
-   * トークンの失効の送り直しで、取り消しの push を送り直す対象にする。
+   * 取り消したが、取り消しの push の未達が残っているか (立てる・下ろす条件は cancelAlarm)。
+   * トークンの失効の送り直しと、端末の登録し直しで、取り消しの push を送り直す対象にする。
    * 既存ドキュメントには無いフィールドのため optional。無い時は false と同じ (届かなかったことを記録する前の取り消し)
    */
   cancelPushPending: z.boolean().optional(),

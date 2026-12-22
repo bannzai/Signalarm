@@ -1,11 +1,12 @@
-import type { DocumentData, DocumentReference, Firestore } from "firebase-admin/firestore";
-import { Timestamp } from "firebase-admin/firestore";
+import type { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
+import { GrpcStatus, Timestamp } from "firebase-admin/firestore";
 import { hashApiToken, hashEquals } from "./apiToken.js";
 import { effectivePlan, monthKey } from "./plan.js";
 import {
   apiTokenSchema,
   collections,
   userSchema,
+  type Device,
   type Plan,
   type QuietHours,
   type User,
@@ -97,34 +98,48 @@ export async function findUserByApiToken(
   return null;
 }
 
+/** push を送れる登録済みの端末 */
 export interface RegisteredDevice {
+  /** 端末の識別子 (devices の文書の id) */
   deviceId: string;
+  /** push の送り先の FCM トークン */
   fcmToken: string;
+  /** 初めて登録した時刻。登録し直しても変わらない */
+  createdAt: Timestamp;
 }
 
-/** 一覧取得には必ず limit を付ける (.claude/rules/firestore-db-rules.md) */
-export async function listDevices(firestore: Firestore, uid: string): Promise<RegisteredDevice[]> {
-  const snapshot = await userRef(firestore, uid)
+/**
+ * push を送れる端末 (FCM トークンを持つ端末) を登録順 (createdAt の昇順) で返す。
+ * FCM が登録されていないと返した端末 (fcmToken が null) は、アプリが登録し直すまで含めない。
+ * transaction を渡すと、その中の他の読み取りと同じ時点の端末を返す。既定の null はトランザクションの外で読む。
+ * 一覧取得には必ず limit を付ける (.claude/rules/firestore-db-rules.md)
+ */
+export async function listDevices(
+  firestore: Firestore,
+  uid: string,
+  transaction: Transaction | null = null,
+): Promise<RegisteredDevice[]> {
+  const query = userRef(firestore, uid)
     .collection(collections.devices)
     .orderBy("createdAt", "asc")
-    .limit(MAX_DEVICES_PER_USER)
-    .get();
-  return snapshot.docs.flatMap((doc) => {
+    .limit(MAX_DEVICES_PER_USER);
+  return (await (transaction ? transaction.get(query) : query.get())).docs.flatMap((doc) => {
     const fcmToken = doc.get("fcmToken");
     return typeof fcmToken === "string" && fcmToken.length > 0
-      ? [{ deviceId: doc.id, fcmToken }]
+      ? [{ deviceId: doc.id, fcmToken, createdAt: doc.get("createdAt") as Timestamp }]
       : [];
   });
 }
 
 /**
- * FCM が登録されていないと返したトークン (PushResult の unregisteredFCMTokens) の端末を、ユーザー uid の devices から消し、
- * devices に残っていないことを確かめたトークン (消した端末と、既に消えていた端末のトークン) を返す。
- * 送った後に同じ端末がアプリから新しいトークンで登録し直していた時は消さず、そのトークンを返さない (読んだ文書の fcmToken が
- * 送った時のトークンのままで、読んだ後に書き換わっていない時だけ消す。新しいトークンへ送り直せば届くため)。
- * 消した端末も、アプリが次に起動して登録し直せば devices に戻る。既に消えている端末は何もしない (冪等)
+ * FCM が登録されていないと返したトークン (PushResult の unregisteredFCMTokens) の端末を、ユーザー uid の送り先から外す。
+ * 端末の文書は残して fcmToken だけを null にし、アプリが登録し直した時に createdAt (登録順) が変わらないようにする。
+ * 送った後に同じ端末がアプリから新しいトークンで登録し直していた時は変えない (読んだ文書の fcmToken が送った時のトークンのままで、
+ * 読んだ後に書き換わっていない時だけ null にする)。既に外した端末と、文書が消えた端末には何もしない (冪等)。
+ * 送り先に残っていないことを確かめたトークン (外した端末・既に外れていた端末・文書が消えた端末のもの) を返す。
+ * 新しいトークンで登録し直していた端末のトークンは返さない
  */
-export async function removeUnregisteredDevices(
+export async function clearUnregisteredFCMTokens(
   firestore: Firestore,
   uid: string,
   devices: RegisteredDevice[],
@@ -137,20 +152,23 @@ export async function removeUnregisteredDevices(
         .map(async (device): Promise<string[]> => {
           const deviceRef = userRef(firestore, uid).collection(collections.devices).doc(device.deviceId);
           const snapshot = await deviceRef.get();
-          if (!snapshot.exists) {
-            return [device.fcmToken];
-          }
           if (snapshot.get("fcmToken") !== device.fcmToken) {
-            return [];
+            return typeof snapshot.get("fcmToken") === "string" ? [] : [device.fcmToken];
           }
-          // トランザクションにせず、読んだ時の更新時刻を条件に消す。失効では同じ端末へ送ったアラームを並列に取り消すため、
+          // トランザクションにせず、読んだ時の更新時刻を条件に書く。失効では同じ端末へ送ったアラームを並列に取り消すため、
           // 同じ文書を読むトランザクションが重なって競合し、再試行しても通らないことがある
-          // (https://firebase.google.com/docs/firestore/transaction-data-contention )。
-          // 条件が外れた (読んだ後に登録し直された・先に消された) 時は読み直し、文書が無ければ消し終えたものとして返す
+          // (https://firebase.google.com/docs/firestore/transaction-data-contention )
           return deviceRef
-            .delete({ lastUpdateTime: snapshot.updateTime })
+            .update({ fcmToken: null } satisfies Partial<Device>, { lastUpdateTime: snapshot.updateTime })
             .then(() => [device.fcmToken])
-            .catch(async () => ((await deviceRef.get()).exists ? [] : [device.fcmToken]));
+            .catch(async (error: unknown) => {
+              // 読んだ後に、登録し直された・並列の取り消しが先に外した (FAILED_PRECONDITION)、文書が消された (NOT_FOUND) 時は、外すものが無い
+              const code = (error as { code?: unknown }).code;
+              if (code !== GrpcStatus.FAILED_PRECONDITION && code !== GrpcStatus.NOT_FOUND) {
+                throw error;
+              }
+              return typeof (await deviceRef.get()).get("fcmToken") === "string" ? [] : [device.fcmToken];
+            });
         }),
     )
   ).flat();

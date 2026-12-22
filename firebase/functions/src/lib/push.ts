@@ -40,11 +40,14 @@ export interface PushResult {
   successCount: number;
   /** 届かなかった件数 */
   failureCount: number;
-  /** 届かなかった送信ごとの FCM のエラーコード */
+  /**
+   * 届かなかった理由。FCM が送信ごとの結果を返した時は、届かなかった送信ごとの FCM のエラーコード (コードが無ければ "unknown")。
+   * 送信の呼び出し自体が例外になった時は、件数によらず例外のメッセージ (Error でなければ "unknown") の 1 件だけ
+   */
   errors: string[];
   /**
    * 届かなかった送信のうち、FCM が登録されていないと返した送り先の FCM トークン (FCM_UNREGISTERED_ERROR_CODE)。
-   * 送り直しても届かないため、呼び出し側はこのトークンの端末を送り先から外す
+   * 送り直しても届かないため、呼び出し側は、アプリが登録し直すまでこのトークンの端末を送り先から外す
    */
   unregisteredFCMTokens: string[];
 }
