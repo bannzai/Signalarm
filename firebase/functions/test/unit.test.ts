@@ -475,24 +475,51 @@ describe("cancelPushFailed", () => {
       cancelPushFailed(
         { successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFCMTokens: [] },
         devices,
+        false,
       ),
     ).toBe(true);
   });
 
   it("一部の端末にだけ届かなかった時は完了とみなす", () => {
     expect(
-      cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] }, devices),
+      cancelPushFailed(
+        { successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] },
+        devices,
+        false,
+      ),
     ).toBe(false);
   });
 
   it("送れる端末が取り消した端末だけで、送る先が無い時は完了とみなす", () => {
     expect(
-      cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, devices.slice(0, 1)),
+      cancelPushFailed(
+        { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] },
+        devices.slice(0, 1),
+        true,
+      ),
     ).toBe(false);
   });
 
   it("送れる端末が 1 台も無い時は未完了にする (登録し直された後に送り直す)", () => {
-    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, [])).toBe(true);
+    expect(
+      cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, [], false),
+    ).toBe(true);
+  });
+
+  it("登録済みの端末で取り消し、送れる端末が 1 台も無い時は完了とみなす", () => {
+    expect(
+      cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, [], true),
+    ).toBe(false);
+  });
+
+  it("登録済みの端末で取り消しても、ほかの端末への送信がすべて失敗した時は未完了にする", () => {
+    expect(
+      cancelPushFailed(
+        { successCount: 0, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] },
+        devices,
+        true,
+      ),
+    ).toBe(true);
   });
 
   it("すべての端末が FCM に登録されていないと返された時は未完了にする (登録し直された後に送り直す)", () => {
@@ -505,6 +532,7 @@ describe("cancelPushFailed", () => {
           unregisteredFCMTokens: ["fcm-a", "fcm-b"],
         },
         devices,
+        false,
       ),
     ).toBe(true);
   });

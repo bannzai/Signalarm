@@ -243,10 +243,16 @@ export async function recordDelivery(
  * 一部の端末にだけ届かなかった時は含めない。送り直しても届かない端末が 1 台あるだけで、取り消しをいつまでも未完了として数え続けないため。
  * 送れる端末が 1 台も無い時は届かなかったとみなす。FCM の登録が無効になった端末にアラームが残っていることがあり、
  * 登録し直された後に送り直せるようにするため (登録し直されるまでは countPendingAlarms が数えない)。
- * 送れる端末が取り消した端末だけで、送る先が無い時は完了とみなす
+ * canceledOnDevice は、登録済みの端末で取り消したか。その端末では取り消しが済んでいるため、送る先が無い時は完了とみなす
  */
-export function cancelPushFailed(delivery: PushResult, devices: RegisteredDevice[]): boolean {
-  return delivery.successCount === 0 && (delivery.failureCount > 0 || devices.length === 0);
+export function cancelPushFailed(
+  delivery: PushResult,
+  devices: RegisteredDevice[],
+  canceledOnDevice: boolean,
+): boolean {
+  return (
+    delivery.successCount === 0 && (delivery.failureCount > 0 || (devices.length === 0 && !canceledOnDevice))
+  );
 }
 
 /** 取り消しを確定させて配送した結果 (`cancelAlarm` の戻り値) */
@@ -267,8 +273,8 @@ export interface CanceledAlarm {
  * expectedTokenID は、トークンの失効から取り消す時のそのトークン。取り消しを確定するトランザクションの中で、アラームを今登録している
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
- * cancelPushPending は取り消しの確定と同時に立て、どれかの端末に取り消しの push が届いた時と、送れる端末が取り消した端末だけで
- * 送る先が無い時に下ろす (cancelPushFailed)。それ以外で届かなかった時と、配送結果を書く前に処理が止まった時は立ったまま残り、
+ * cancelPushPending は取り消しの確定と同時に立て、どれかの端末に取り消しの push が届いた時と、登録済みの端末で取り消して
+ * ほかに送る先が無い時に下ろす (cancelPushFailed)。一度下ろしたら、取り消し済みのアラームへの送り直しが届かなくても立て直さない。それ以外で届かなかった時と、配送結果を書く前に処理が止まった時は立ったまま残り、
  * トークンの失効の送り直し (cancelPendingAlarms) で送り直す。送っている途中のアラームも送り直しの対象と
  * 失効の確認の件数に入り、取り消しの push が 2 回届くことがあるが、取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
  * 配送結果と cancelPushPending は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
@@ -319,6 +325,7 @@ export async function cancelAlarm(
     }
     return {
       snapshot: alarmSnapshot,
+      canceledOnDevice: reportsDevice,
       // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
       generation:
         alarmSnapshot.get("status") !== "canceled" ? Timestamp.fromDate(now) : (alarmSnapshot.get("updatedAt") as Timestamp),
@@ -327,7 +334,7 @@ export async function cancelAlarm(
   if (!canceled) {
     return null;
   }
-  const { snapshot, generation } = canceled;
+  const { snapshot, canceledOnDevice, generation } = canceled;
   const state = await currentAlarmState(deps, uid, alarmID, {
     status: "canceled",
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
@@ -356,7 +363,8 @@ export async function cancelAlarm(
     }
     transaction.update(alarmRef, {
       delivery: deliveryRecordOf(deps, delivered.delivery),
-      cancelPushPending: cancelPushFailed(delivered.delivery, devices),
+      cancelPushPending:
+        current.get("cancelPushPending") !== false && cancelPushFailed(delivered.delivery, devices, canceledOnDevice),
     });
   });
   return delivered;

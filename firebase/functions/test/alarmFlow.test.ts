@@ -40,6 +40,33 @@ async function registerDevice(deviceId = "device-1", fcmToken = "fcm-token-1"): 
     .expect(200);
 }
 
+/** ユーザー uid の端末のうち、FCM トークンが fcmTokens にあるものを、FCM が登録されていないと返した端末として送り先から外す */
+async function clearFCMTokens(uid: string, fcmTokens: string[]): Promise<void> {
+  await clearUnregisteredFCMTokens(
+    context.deps.firestore,
+    uid,
+    await listDevices(context.deps.firestore, uid),
+    fcmTokens,
+  );
+}
+
+/**
+ * テストのユーザーに端末を上限まで登録し、device-3 と device-5 を送り先から外す。
+ * device-5 の方が登録が古くなるよう、番号の大きい端末から 1 秒ずつずらして登録する (id の順と登録順を逆にする)
+ */
+async function registerMaxDevicesWithTwoCleared(): Promise<void> {
+  for (let index = MAX_DEVICES_PER_USER - 1; index >= 0; index -= 1) {
+    context.setNow(new Date(TEST_NOW.getTime() + (MAX_DEVICES_PER_USER - index) * 1000));
+    await registerDevice(`device-${index}`, `fcm-token-${index}`);
+  }
+  await clearFCMTokens(context.uid, ["fcm-token-3", "fcm-token-5"]);
+}
+
+/** ユーザー uid の devices にある端末の id (送り先から外れた端末を含む) */
+async function deviceIds(uid: string): Promise<string[]> {
+  return (await userRef(context.deps.firestore, uid).collection(collections.devices).get()).docs.map((doc) => doc.id);
+}
+
 async function issueApiToken(name = "github-actions"): Promise<{ id: string; token: string }> {
   const response = await request(appApi)
     .post("/v1/api-tokens")
@@ -153,25 +180,16 @@ describe("アプリ向け API", () => {
     await registerDevice("device-0", "fcm-token-updated");
   });
 
-  it("端末数の上限に達していても、FCM が登録されていないと返した端末があれば、その端末と入れ替えて登録できる", async () => {
-    for (let index = 0; index < MAX_DEVICES_PER_USER; index += 1) {
-      await registerDevice(`device-${index}`, `fcm-token-${index}`);
-    }
-    await clearUnregisteredFCMTokens(
-      context.deps.firestore,
-      context.uid,
-      await listDevices(context.deps.firestore, context.uid),
-      ["fcm-token-3"],
-    );
+  it("端末数の上限に達していても、送り先から外れた端末があれば、そのうち登録の最も古い端末と入れ替えて登録できる", async () => {
+    await registerMaxDevicesWithTwoCleared();
 
     await registerDevice("device-over", "fcm-token-over");
 
-    const deviceIDs = (
-      await userRef(context.deps.firestore, context.uid).collection(collections.devices).get()
-    ).docs.map((doc) => doc.id);
+    const deviceIDs = await deviceIds(context.uid);
     expect(deviceIDs).toHaveLength(MAX_DEVICES_PER_USER);
     expect(deviceIDs).toContain("device-over");
-    expect(deviceIDs).not.toContain("device-3");
+    expect(deviceIDs).toContain("device-3");
+    expect(deviceIDs).not.toContain("device-5");
   });
 
   it('device_id に "/" を含む登録は 400', async () => {
@@ -1891,12 +1909,6 @@ describe("匿名アカウントの統合", () => {
       .send({ anonymous_id_token: anonymousIdToken });
   }
 
-  /** ユーザーに登録されている端末の device_id (昇順) */
-  async function deviceIds(uid: string): Promise<string[]> {
-    const snapshot = await userRef(context.deps.firestore, uid).collection(collections.devices).get();
-    return snapshot.docs.map((doc) => doc.id).sort();
-  }
-
   beforeEach(() => {
     context.setSignInProvider("apple.com");
   });
@@ -1904,12 +1916,7 @@ describe("匿名アカウントの統合", () => {
   it("匿名側の端末が送り先から外れていたら、Apple 側へ移さない", async () => {
     await registerDevice("device-shared", "fcm-token-apple");
     await seedAnonymousAccount("device-shared", new Date(TEST_NOW.getTime() + 1000));
-    await clearUnregisteredFCMTokens(
-      context.deps.firestore,
-      ANONYMOUS_UID,
-      await listDevices(context.deps.firestore, ANONYMOUS_UID),
-      ["fcm-token-anonymous"],
-    );
+    await clearFCMTokens(ANONYMOUS_UID, ["fcm-token-anonymous"]);
 
     await merge().expect(200);
 
@@ -1921,12 +1928,7 @@ describe("匿名アカウントの統合", () => {
   it("Apple 側の同じ端末が送り先から外れていたら、匿名側の値が古くても匿名側のトークンで送れるようにする", async () => {
     await registerDevice("device-shared", "fcm-token-apple");
     await seedAnonymousAccount("device-shared", new Date(TEST_NOW.getTime() - 1000));
-    await clearUnregisteredFCMTokens(
-      context.deps.firestore,
-      context.uid,
-      await listDevices(context.deps.firestore, context.uid),
-      ["fcm-token-apple"],
-    );
+    await clearFCMTokens(context.uid, ["fcm-token-apple"]);
 
     await merge().expect(200);
 
@@ -1935,16 +1937,19 @@ describe("匿名アカウントの統合", () => {
     ]);
   });
 
-  it("Apple 側が端末数の上限に達していても、送り先から外れた端末があれば、その端末と入れ替えて匿名側の端末を移す", async () => {
-    for (let index = 0; index < MAX_DEVICES_PER_USER; index += 1) {
-      await registerDevice(`device-${index}`, `fcm-token-${index}`);
-    }
-    await clearUnregisteredFCMTokens(
-      context.deps.firestore,
-      context.uid,
-      await listDevices(context.deps.firestore, context.uid),
-      ["fcm-token-3"],
-    );
+  it("Apple 側の同じ端末がトークンを持っていても、匿名側の値の方が新しければ匿名側のトークンで上書きする", async () => {
+    await registerDevice("device-shared", "fcm-token-apple");
+    await seedAnonymousAccount("device-shared", new Date(TEST_NOW.getTime() + 1000));
+
+    await merge().expect(200);
+
+    expect(await listDevices(context.deps.firestore, context.uid)).toEqual([
+      { deviceId: "device-shared", fcmToken: "fcm-token-anonymous" },
+    ]);
+  });
+
+  it("Apple 側が端末数の上限に達していても、送り先から外れた端末があれば、そのうち登録の最も古い端末と入れ替えて匿名側の端末を移す", async () => {
+    await registerMaxDevicesWithTwoCleared();
     await seedAnonymousAccount();
 
     await merge().expect(200);
@@ -1952,7 +1957,41 @@ describe("匿名アカウントの統合", () => {
     const deviceIDs = await deviceIds(context.uid);
     expect(deviceIDs).toHaveLength(MAX_DEVICES_PER_USER);
     expect(deviceIDs).toContain("device-anonymous");
-    expect(deviceIDs).not.toContain("device-3");
+    expect(deviceIDs).toContain("device-3");
+    expect(deviceIDs).not.toContain("device-5");
+  });
+
+  it("Apple 側の上限で、送り先から外れた端末が匿名側から上書きされる時は、その端末を入れ替えに使わない", async () => {
+    await registerMaxDevicesWithTwoCleared();
+    await registerDevice("device-3", "fcm-token-3-new");
+    await seedAnonymousAccount("device-5");
+    // 入れ替えの候補が無いため、上書きではないこの端末は移らない
+    await seedAnonymousAccount("device-anonymous");
+
+    await merge().expect(200);
+
+    const deviceIDs = await deviceIds(context.uid);
+    expect(deviceIDs).toHaveLength(MAX_DEVICES_PER_USER);
+    expect(deviceIDs).not.toContain("device-anonymous");
+    expect(await listDevices(context.deps.firestore, context.uid)).toContainEqual({
+      deviceId: "device-5",
+      fcmToken: "fcm-token-anonymous",
+    });
+  });
+
+  it("Apple 側の上限で、匿名側でも同じ端末が送り先から外れていたら、その端末と入れ替えて匿名側の別の端末を移す", async () => {
+    await registerMaxDevicesWithTwoCleared();
+    await registerDevice("device-3", "fcm-token-3-new");
+    await seedAnonymousAccount("device-5");
+    await clearFCMTokens(ANONYMOUS_UID, ["fcm-token-anonymous"]);
+    await seedAnonymousAccount("device-anonymous");
+
+    await merge().expect(200);
+
+    const deviceIDs = await deviceIds(context.uid);
+    expect(deviceIDs).toHaveLength(MAX_DEVICES_PER_USER);
+    expect(deviceIDs).toContain("device-anonymous");
+    expect(deviceIDs).not.toContain("device-5");
   });
 
   it("匿名側の端末を Apple 側へ移し、API トークンと利用数は Apple 側のまま残して匿名アカウントを消す", async () => {
@@ -2662,6 +2701,40 @@ describe("トークンの失効とアラームの取り消し", () => {
     const retried = context.sentBatches.slice(sentBeforeRetry).flat();
     expect(retried.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-new"]);
     expect(retried[0].apns?.payload?.alarm).toMatchObject({ id: alarmID, action: "cancel" });
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("届いた取り消しをもう一度取り消した時に送れる端末が無くても、端末が登録し直した後に残りに数えない", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    const cancel = () =>
+      request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${issued.token}`).expect(200);
+    await cancel();
+    context.unregisterFCMToken("fcm-token-old");
+    // 1 回目は送った端末が登録されていないと返り、2 回目は送れる端末が無い
+    await cancel();
+    await cancel();
+
+    await registerDevice("device-a", "fcm-token-new");
+
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("送り先から外れた端末のアプリで取り消したら、その端末が登録し直した後に残りに数えない", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+    await request(appApi)
+      .post(`/v1/alarms/${alarmID}/cancel`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send({ device_id: "device-a" })
+      .expect(200);
+
+    await registerDevice("device-a", "fcm-token-new");
+
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 

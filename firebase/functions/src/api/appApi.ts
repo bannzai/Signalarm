@@ -319,17 +319,15 @@ export function createAppApi(deps: Deps): Express {
       // 端末登録と同じ上限を超えて移さない。超えた分は移さずに匿名アカウントと一緒に消える
       // (匿名アカウントは端末ごとに作られるため、実際に移るのはサインインした端末の 1 台だけになる)
       let remaining = MAX_DEVICES_PER_USER - registered.size;
-      const movingDeviceIDs = new Set(anonymousDevices.docs.map((doc) => doc.id));
-      // 端末登録と同じく、上限に達していたら push を送れない端末に登録の古いものから場所を譲らせる。統合元にもある端末は上書きするため除く
+      // 送り先から外れた端末は push を送れないため移さない。アプリが登録し直した時に Apple 側へ登録される
+      const movingDevices = anonymousDevices.docs.filter((doc) => doc.get("fcmToken") !== null);
+      const movingDeviceIDs = new Set(movingDevices.map((doc) => doc.id));
+      // 端末登録と同じく、上限に達していたら push を送れない端末に登録の古いものから場所を譲らせる。統合元から移す端末は上書きするため除く
       const replaceableDevices = registered.docs.filter(
         (doc) => doc.get("fcmToken") === null && !movingDeviceIDs.has(doc.id),
       );
       let moved = 0;
-      for (const device of anonymousDevices.docs) {
-        // 送り先から外れた端末は push を送れないため移さない。アプリが登録し直した時に Apple 側へ登録される
-        if (device.get("fcmToken") === null) {
-          continue;
-        }
+      for (const device of movingDevices) {
         const existing = registeredById.get(device.id);
         if (!existing) {
           if (remaining > 0) {
