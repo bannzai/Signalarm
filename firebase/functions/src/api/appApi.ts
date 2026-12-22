@@ -314,20 +314,35 @@ export function createAppApi(deps: Deps): Express {
       const anonymousDevices = await transaction.get(
         anonymousDevicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER),
       );
-      const registered = await transaction.get(devicesRef.limit(MAX_DEVICES_PER_USER));
+      const registered = await transaction.get(devicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER));
       const registeredById = new Map(registered.docs.map((doc) => [doc.id, doc]));
       // 端末登録と同じ上限を超えて移さない。超えた分は移さずに匿名アカウントと一緒に消える
       // (匿名アカウントは端末ごとに作られるため、実際に移るのはサインインした端末の 1 台だけになる)
       let remaining = MAX_DEVICES_PER_USER - registered.size;
+      const movingDeviceIDs = new Set(anonymousDevices.docs.map((doc) => doc.id));
+      // 端末登録と同じく、上限に達していたら push を送れない端末に登録の古いものから場所を譲らせる。統合元にもある端末は上書きするため除く
+      const replaceableDevices = registered.docs.filter(
+        (doc) => doc.get("fcmToken") === null && !movingDeviceIDs.has(doc.id),
+      );
       let moved = 0;
       for (const device of anonymousDevices.docs) {
+        // 送り先から外れた端末は push を送れないため移さない。アプリが登録し直した時に Apple 側へ登録される
+        if (device.get("fcmToken") === null) {
+          continue;
+        }
         const existing = registeredById.get(device.id);
         if (!existing) {
-          if (remaining <= 0) {
-            continue;
+          if (remaining > 0) {
+            remaining -= 1;
+          } else {
+            const replaceableDevice = replaceableDevices.shift();
+            if (!replaceableDevice) {
+              continue;
+            }
+            transaction.delete(replaceableDevice.ref);
           }
-          remaining -= 1;
         } else if (
+          existing.get("fcmToken") !== null &&
           (existing.get("updatedAt") as Timestamp).toMillis() >= (device.get("updatedAt") as Timestamp).toMillis()
         ) {
           // 同じ端末が Apple 側で登録し直した値の方が新しい (FCM トークンのローテーション後) なら上書きしない

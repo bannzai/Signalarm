@@ -1901,6 +1901,60 @@ describe("匿名アカウントの統合", () => {
     context.setSignInProvider("apple.com");
   });
 
+  it("匿名側の端末が送り先から外れていたら、Apple 側へ移さない", async () => {
+    await registerDevice("device-shared", "fcm-token-apple");
+    await seedAnonymousAccount("device-shared", new Date(TEST_NOW.getTime() + 1000));
+    await clearUnregisteredFCMTokens(
+      context.deps.firestore,
+      ANONYMOUS_UID,
+      await listDevices(context.deps.firestore, ANONYMOUS_UID),
+      ["fcm-token-anonymous"],
+    );
+
+    await merge().expect(200);
+
+    expect(await listDevices(context.deps.firestore, context.uid)).toEqual([
+      { deviceId: "device-shared", fcmToken: "fcm-token-apple" },
+    ]);
+  });
+
+  it("Apple 側の同じ端末が送り先から外れていたら、匿名側の値が古くても匿名側のトークンで送れるようにする", async () => {
+    await registerDevice("device-shared", "fcm-token-apple");
+    await seedAnonymousAccount("device-shared", new Date(TEST_NOW.getTime() - 1000));
+    await clearUnregisteredFCMTokens(
+      context.deps.firestore,
+      context.uid,
+      await listDevices(context.deps.firestore, context.uid),
+      ["fcm-token-apple"],
+    );
+
+    await merge().expect(200);
+
+    expect(await listDevices(context.deps.firestore, context.uid)).toEqual([
+      { deviceId: "device-shared", fcmToken: "fcm-token-anonymous" },
+    ]);
+  });
+
+  it("Apple 側が端末数の上限に達していても、送り先から外れた端末があれば、その端末と入れ替えて匿名側の端末を移す", async () => {
+    for (let index = 0; index < MAX_DEVICES_PER_USER; index += 1) {
+      await registerDevice(`device-${index}`, `fcm-token-${index}`);
+    }
+    await clearUnregisteredFCMTokens(
+      context.deps.firestore,
+      context.uid,
+      await listDevices(context.deps.firestore, context.uid),
+      ["fcm-token-3"],
+    );
+    await seedAnonymousAccount();
+
+    await merge().expect(200);
+
+    const deviceIDs = await deviceIds(context.uid);
+    expect(deviceIDs).toHaveLength(MAX_DEVICES_PER_USER);
+    expect(deviceIDs).toContain("device-anonymous");
+    expect(deviceIDs).not.toContain("device-3");
+  });
+
   it("匿名側の端末を Apple 側へ移し、API トークンと利用数は Apple 側のまま残して匿名アカウントを消す", async () => {
     await registerDevice("device-apple", "fcm-token-apple");
     const issued = await issueApiToken("apple-token");
