@@ -209,7 +209,7 @@ export function createAppApi(deps: Deps): Express {
     const devicesRef = userDocRef.collection(collections.devices);
     const deviceRef = devicesRef.doc(parsed.data.device_id);
 
-    const registersAgain = await deps.firestore.runTransaction(async (transaction) => {
+    await deps.firestore.runTransaction(async (transaction) => {
       await rejectIfAccountDeleted(transaction, deps, uid);
       const userSnapshot = await transaction.get(userDocRef);
       const deviceSnapshot = await transaction.get(deviceRef);
@@ -239,15 +239,12 @@ export function createAppApi(deps: Deps): Express {
         createdAt: deviceSnapshot.exists ? deviceSnapshot.get("createdAt") : Timestamp.fromDate(now),
         updatedAt: Timestamp.fromDate(now),
       });
-      return deviceSnapshot.exists;
     });
-    if (registersAgain) {
-      // 初めて登録する端末にはアラームが残っていないため、登録し直した時だけ送り直す。
-      // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す
-      await resendPendingCancels(deps, uid).catch((error: unknown) => {
-        console.error("failed to resend pending cancels", error);
-      });
-    }
+    // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す。
+    // 端末数の上限で文書を消された端末は、初めて登録する端末と見分けられないため、登録し直しても送り直さない
+    await resendPendingCancels(deps, uid, parsed.data.device_id).catch((error: unknown) => {
+      console.error("failed to resend pending cancels", error);
+    });
     res.status(200).json({ device_id: parsed.data.device_id, platform: parsed.data.platform });
   });
 
@@ -376,6 +373,8 @@ export function createAppApi(deps: Deps): Express {
       });
       return moved;
     });
+    // 届かなかった取り消しは、ここでは送り直さない。アプリは統合の後に続けて端末を登録し (AccountSession の registerDeviceAndLinkPurchases)、
+    // その登録が送り直す (createdAt を引き継ぐため、統合の前に登録していた端末として扱われる)
     await deps.deleteUserAccount(anonymous.uid);
     await accountMergeRef.delete();
     res.status(200).json({ moved_devices: movedDevices });

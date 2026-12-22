@@ -450,24 +450,41 @@ export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: stri
   return docs.length;
 }
 
+/** アラームの文書 alarmSnapshot の鳴らす時刻 (fireAt)。1970-01-01 (UTC) からのミリ秒 */
+function fireAtMillis(alarmSnapshot: DocumentSnapshot): number {
+  return (alarmSnapshot.get("fireAt") as Timestamp).toMillis();
+}
+
 /**
  * ユーザー uid のアラームのうち、取り消しの未達が残っていて (cancelPushPending)、まだ鳴る時刻を過ぎていないものの取り消しの push を、
- * 鳴る時刻の早い順に最大 PENDING_ALARM_PAGE_SIZE 件送り直す。端末が登録し直された時に呼ぶ。
+ * 鳴る時刻の早い順に最大 PENDING_ALARM_PAGE_SIZE 件送り直す。端末 deviceID が登録された時に呼ぶ。
+ * 対象は、その端末を初めて登録した時刻 (createdAt) 以後に取り消したアラームだけにする。取り消しより後に初めて登録した端末には
+ * アラームが残っておらず、そこへ送ると、覚えのない取り消しの通知が出る上に、届いたとみなして未達が下り、アラームが残っている端末へ送り直せなくなるため。
+ * 端末の文書が無ければ何も送らない。
  * 送れる端末が無い間の失効は、残りを 0 件と数えてアプリのやり直しを終わらせる (countPendingAlarms) ため、ここで送り直さないと取り消しが届かない。
  * 届いたアラームは対象から外れるため、何度呼んでも残りだけを送り直す (冪等)
  */
-export async function resendPendingCancels(deps: Deps, uid: string): Promise<void> {
+export async function resendPendingCancels(deps: Deps, uid: string, deviceID: string): Promise<void> {
+  const device = await userRef(deps.firestore, uid).collection(collections.devices).doc(deviceID).get();
+  if (!device.exists) {
+    return;
+  }
   // 時刻での絞り込みは読んだ後に行う (クエリに入れると新しい複合インデックスが要るため)。
   // 上限は Pro が 1 か月に登録できる件数。取り消したアラームは 30 日で消えるため、過ぎたものを含めてもほぼ収まる
-  const pending = await userRef(deps.firestore, uid)
-    .collection(collections.alarms)
-    .where("cancelPushPending", "==", true)
-    .limit(planLimits.pro.alarmsPerMonth)
-    .get();
-  const fireAtMillis = (doc: DocumentSnapshot) => (doc.get("fireAt") as Timestamp).toMillis();
   await Promise.all(
-    pending.docs
-      .filter((doc) => fireAtMillis(doc) > deps.now().getTime())
+    (
+      await userRef(deps.firestore, uid)
+        .collection(collections.alarms)
+        .where("cancelPushPending", "==", true)
+        .limit(planLimits.pro.alarmsPerMonth)
+        .get()
+    ).docs
+      .filter(
+        (doc) =>
+          fireAtMillis(doc) > deps.now().getTime() &&
+          // 取り消し済みのアラームの updatedAt は、取り消した時刻
+          (doc.get("updatedAt") as Timestamp).toMillis() >= (device.get("createdAt") as Timestamp).toMillis(),
+      )
       .sort((a, b) => fireAtMillis(a) - fireAtMillis(b))
       .slice(0, PENDING_ALARM_PAGE_SIZE)
       .map((doc) => cancelAlarm(deps, uid, doc.id, null, null, true)),
