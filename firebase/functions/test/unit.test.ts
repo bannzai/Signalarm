@@ -512,7 +512,22 @@ describe("cancelPushFailed", () => {
     ).toBe(false);
   });
 
-  it("登録済みの端末で取り消しても、ほかの端末への送信がすべて失敗した時は未完了にする", () => {
+  it("登録済みの端末で取り消し、ほかの端末がすべて FCM に登録されていないと返された時は完了とみなす", () => {
+    expect(
+      cancelPushFailed(
+        {
+          successCount: 0,
+          failureCount: 1,
+          errors: [FCM_UNREGISTERED_ERROR_CODE],
+          unregisteredFCMTokens: ["fcm-b"],
+        },
+        devices,
+        true,
+      ),
+    ).toBe(false);
+  });
+
+  it("登録済みの端末で取り消しても、ほかの端末への送信がすべて一時的に失敗した時は未完了にする", () => {
     expect(
       cancelPushFailed(
         { successCount: 0, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] },

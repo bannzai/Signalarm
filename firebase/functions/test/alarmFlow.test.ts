@@ -1,12 +1,12 @@
 import type { Server } from "node:http";
-import { DocumentReference, Timestamp } from "firebase-admin/firestore";
+import { DocumentReference, GrpcStatus, Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppApi } from "../src/api/appApi.js";
 import { createExternalApi } from "../src/api/externalApi.js";
 import { APP_CHECK_HEADER } from "../src/lib/appCheck.js";
-import { cancelAlarm, PENDING_ALARM_PAGE_SIZE } from "../src/lib/alarmDelivery.js";
+import { cancelAlarm, countPendingAlarms, PENDING_ALARM_PAGE_SIZE, resendPendingCancels } from "../src/lib/alarmDelivery.js";
 import { toIso8601Seconds } from "../src/lib/push.js";
 import { clearUnregisteredFCMTokens, listDevices, MAX_DEVICES_PER_USER } from "../src/lib/store.js";
 import { MAX_FIRE_AT_AHEAD_DAYS, MIN_FIRE_AT_LEAD_SECONDS } from "../src/api/externalApi.js";
@@ -213,6 +213,25 @@ describe("アプリ向け API", () => {
       "device-1",
       "device-2",
     ]);
+  });
+
+  it("送り先から外れた端末は、アプリが登録し直すまで一覧に出さない", async () => {
+    const listedDeviceIDs = async () =>
+      (
+        await request(appApi)
+          .get("/v1/devices")
+          .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+          .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+          .expect(200)
+      ).body.devices.map((device: { device_id: string }) => device.device_id);
+    await registerDevice("device-1", "fcm-token-1");
+    await registerDevice("device-2", "fcm-token-2");
+    await clearFCMTokens(context.uid, ["fcm-token-1"]);
+    expect(await listedDeviceIDs()).toEqual(["device-2"]);
+
+    await registerDevice("device-1", "fcm-token-1-new");
+
+    expect(await listedDeviceIDs()).toEqual(["device-1", "device-2"]);
   });
 
   it("平文のトークンは保存せず、ハッシュとプレフィックスだけを持つ", async () => {
@@ -1235,23 +1254,25 @@ describe("プラン別の配送先端末", () => {
     expect((await deviceRef.get()).exists).toBe(false);
   });
 
-  it("条件の不一致ではない理由で書き込みに失敗したら、外せたことにせず例外を返す", async () => {
+  /** 端末の文書の書き込みを error で 1 回失敗させて、device-a を送り先から外す */
+  async function clearOldTokenWithUpdateError(error: Error): Promise<void> {
     await registerDevice("device-a", "fcm-token-old");
-    const deviceUpdateSpy = vi
-      .spyOn(DocumentReference.prototype, "update")
-      .mockRejectedValueOnce(new Error("write failed"));
+    const deviceUpdateSpy = vi.spyOn(DocumentReference.prototype, "update").mockRejectedValueOnce(error);
     try {
-      await expect(
-        clearUnregisteredFCMTokens(
-          context.deps.firestore,
-          context.uid,
-          await listDevices(context.deps.firestore, context.uid),
-          ["fcm-token-old"],
-        ),
-      ).rejects.toThrow("write failed");
+      await clearFCMTokens(context.uid, ["fcm-token-old"]);
     } finally {
       deviceUpdateSpy.mockRestore();
     }
+  }
+
+  it("端末の文書が無いという理由 (NOT_FOUND) で書き込みに失敗したら、外すものが無いため例外にしない", async () => {
+    await expect(
+      clearOldTokenWithUpdateError(Object.assign(new Error("no document"), { code: GrpcStatus.NOT_FOUND })),
+    ).resolves.toBeUndefined();
+  });
+
+  it("条件の不一致でも文書の不在でもない理由で書き込みに失敗したら、外せたことにせず例外を返す", async () => {
+    await expect(clearOldTokenWithUpdateError(new Error("write failed"))).rejects.toThrow("write failed");
   });
 
   it("FCM が登録されていないと返したトークンの端末だけを送り先から外し、文書は残す。繰り返しても同じ結果になる (冪等)", async () => {
@@ -2683,7 +2704,15 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(await deliverableDeviceIDs()).toEqual([]);
   });
 
-  it("失効の後に、届かなかった端末が新しいトークンで登録し直したら残りに数え、失効の送り直しで新しいトークンへ取り消しを送る", async () => {
+  /** sentBatches の from 番目以降に送った push の、送り先の FCM トークンと指示 */
+  function sentSince(from: number): unknown[] {
+    return context.sentBatches
+      .slice(from)
+      .flat()
+      .map((message) => [(message as TokenMessage).token, message.apns?.payload?.alarm]);
+  }
+
+  it("失効の後に、届かなかった端末が新しいトークンで登録し直したら、その登録で新しいトークンへ取り消しを送る", async () => {
     await registerDevice("device-a", "fcm-token-old");
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
@@ -2692,15 +2721,151 @@ describe("トークンの失効とアラームの取り消し", () => {
     // 送れる端末が無い間の送り直しで、未達の記録を消さない
     await revoke(issued.id, true).expect(204);
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    const sentBefore = context.sentBatches.length;
 
     await registerDevice("device-a", "fcm-token-new");
+
+    expect(sentSince(sentBefore)).toEqual([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    // 届いた後の登録では送らない
+    await registerDevice("device-a", "fcm-token-new");
+    expect(context.sentBatches).toHaveLength(sentBefore + 1);
+  });
+
+  it("登録し直した時の取り消しの送り直しが失敗しても、登録は成功して残りに数え、失効の送り直しで取り消しを送る", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.unregisterFCMToken("fcm-token-old");
+    await revoke(issued.id, true).expect(204);
+    context.failNextPush();
+    await registerDevice("device-a", "fcm-token-new");
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
-    const sentBeforeRetry = context.sentBatches.length;
+    const sentBefore = context.sentBatches.length;
+
     await revoke(issued.id, true).expect(204);
 
-    const retried = context.sentBatches.slice(sentBeforeRetry).flat();
-    expect(retried.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-new"]);
-    expect(retried[0].apns?.payload?.alarm).toMatchObject({ id: alarmID, action: "cancel" });
+    expect(sentSince(sentBefore)).toEqual([["fcm-token-new", { id: alarmID, action: "cancel" }]]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("登録し直した時の取り消しの送り直しが例外になっても、登録は成功する", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+    await revoke(issued.id, true).expect(204);
+    // 送り直しの配送結果の記録より前にある、プランの読み取りを失敗させる
+    const planReadSpy = vi.spyOn(DocumentReference.prototype, "get").mockRejectedValue(new Error("read failed"));
+    try {
+      await registerDevice("device-a", "fcm-token-new");
+    } finally {
+      planReadSpy.mockRestore();
+    }
+
+    expect(await deliverableDeviceIDs()).toEqual(["device-a"]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+  });
+
+  it("初めて登録する端末には、届かなかった取り消しを送らない", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+    await revoke(issued.id, true).expect(204);
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-b", "fcm-token-b");
+
+    expect(sentSince(sentBefore)).toEqual([]);
+  });
+
+  it("鳴る時刻を過ぎたアラームの取り消しは、端末が登録し直しても送らない", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+    await revoke(issued.id, true).expect(204);
+    const sentBefore = context.sentBatches.length;
+    context.setNow(FIRE_AT);
+
+    await registerDevice("device-a", "fcm-token-new");
+
+    expect(sentSince(sentBefore)).toEqual([]);
+  });
+
+  /** 次に始まるトランザクションの直前に operation を割り込ませて、run を実行する */
+  async function withInterruptionBeforeTransaction<T>(operation: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+    const firestore = context.deps.firestore;
+    const originalRunTransaction = firestore.runTransaction.bind(firestore);
+    firestore.runTransaction = async (...args) => {
+      firestore.runTransaction = originalRunTransaction;
+      await operation();
+      return originalRunTransaction(...args);
+    };
+    try {
+      return await run();
+    } finally {
+      firestore.runTransaction = originalRunTransaction;
+    }
+  }
+
+  it("取り消しを送り直す直前に同じ id で登録し直されたアラームは、取り消さない", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+    await request(externalApi)
+      .delete(`/v1/alarms/${alarmID}`)
+      .set("authorization", `Bearer ${issued.token}`)
+      .expect(200);
+
+    await withInterruptionBeforeTransaction(
+      () =>
+        request(externalApi)
+          .post("/v1/alarms")
+          .set("authorization", `Bearer ${issued.token}`)
+          .send({ id: alarmID, fire_at: toIso8601Seconds(FIRE_AT) })
+          .expect(200),
+      () => resendPendingCancels(context.deps, context.uid),
+    );
+
+    expect(await alarmStatus(alarmID)).toBe("scheduled");
+  });
+
+  it("数え始めた後に端末が登録し直されて取り消しが未達になっても、0 件と数えない (端末と件数を同じ時点で読む)", async () => {
+    await registerDevice("device-a", "fcm-token-old");
+    const issued = await issueApiToken();
+    await postAlarm(issued.token, FIRE_AT);
+    await clearFCMTokens(context.uid, ["fcm-token-old"]);
+
+    expect(
+      await withInterruptionBeforeTransaction(
+        async () => {
+          await registerDevice("device-a", "fcm-token-new");
+          context.failNextPush();
+          await revoke(issued.id, true).expect(204);
+        },
+        () => countPendingAlarms(context.deps, context.uid, issued.id),
+      ),
+    ).toBe(1);
+  });
+
+  it("使える端末のアプリで取り消した時に、もう 1 台が FCM に登録されていないと返されても、残りに数えない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    await registerDevice("device-b", "fcm-token-b");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.unregisterFCMToken("fcm-token-a");
+
+    await request(appApi)
+      .post(`/v1/alarms/${alarmID}/cancel`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send({ device_id: "device-b" })
+      .expect(200);
+
+    expect(await deliverableDeviceIDs()).toEqual(["device-b"]);
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 
@@ -2715,10 +2880,12 @@ describe("トークンの失効とアラームの取り消し", () => {
     // 1 回目は送った端末が登録されていないと返り、2 回目は送れる端末が無い
     await cancel();
     await cancel();
+    const sentBefore = context.sentBatches.length;
 
     await registerDevice("device-a", "fcm-token-new");
 
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    expect(sentSince(sentBefore)).toEqual([]);
   });
 
   it("送り先から外れた端末のアプリで取り消したら、その端末が登録し直した後に残りに数えない", async () => {
@@ -2770,7 +2937,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(await deliverableDeviceIDs()).toEqual(["device-b"]);
   });
 
-  it("取り消しの push を送っている間に同じ端末が新しいトークンで登録し直したら、古いトークンが登録されていないと返されても残りに数える", async () => {
+  it("取り消しの push を送っている間に同じ端末が新しいトークンで登録し直したら、その登録で新しいトークンへ取り消しを送り、古いトークンが登録されていないと返されても残りに数えない", async () => {
     await registerDevice("device-a", "fcm-token-old");
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
@@ -2787,7 +2954,8 @@ describe("トークンの失効とアラームの取り消し", () => {
     }
 
     expect(await alarmStatus(alarmID)).toBe("canceled");
-    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    expect(sentSince(context.sentBatches.length - 2)[0]).toEqual(["fcm-token-new", { id: alarmID, action: "cancel" }]);
     expect(await deliverableDeviceIDs()).toEqual(["device-a"]);
   });
 

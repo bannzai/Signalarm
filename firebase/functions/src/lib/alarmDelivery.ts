@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { FieldPath } from "firebase-admin/firestore";
 import { collections, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
@@ -243,7 +244,8 @@ export async function recordDelivery(
  * 一部の端末にだけ届かなかった時は含めない。送り直しても届かない端末が 1 台あるだけで、取り消しをいつまでも未完了として数え続けないため。
  * 送れる端末が 1 台も無い時は届かなかったとみなす。FCM の登録が無効になった端末にアラームが残っていることがあり、
  * 登録し直された後に送り直せるようにするため (登録し直されるまでは countPendingAlarms が数えない)。
- * canceledOnDevice は、登録済みの端末で取り消したか。その端末では取り消しが済んでいるため、送る先が無い時は完了とみなす
+ * canceledOnDevice は、登録済みの端末で取り消したか。その端末では取り消しが済んでいるため、送る先が無い時と、
+ * 送った端末がすべて FCM に登録されていないと返された時は完了とみなす
  */
 export function cancelPushFailed(
   delivery: PushResult,
@@ -251,7 +253,10 @@ export function cancelPushFailed(
   canceledOnDevice: boolean,
 ): boolean {
   return (
-    delivery.successCount === 0 && (delivery.failureCount > 0 || (devices.length === 0 && !canceledOnDevice))
+    delivery.successCount === 0 &&
+    (canceledOnDevice
+      ? delivery.failureCount > delivery.unregisteredFCMTokens.length
+      : delivery.failureCount > 0 || devices.length === 0)
   );
 }
 
@@ -273,9 +278,12 @@ export interface CanceledAlarm {
  * expectedTokenID は、トークンの失効から取り消す時のそのトークン。取り消しを確定するトランザクションの中で、アラームを今登録している
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
- * cancelPushPending は取り消しの確定と同時に立て、どれかの端末に取り消しの push が届いた時と、登録済みの端末で取り消して
- * ほかに送る先が無い時に下ろす (cancelPushFailed)。一度下ろしたら、取り消し済みのアラームへの送り直しが届かなくても立て直さない。それ以外で届かなかった時と、配送結果を書く前に処理が止まった時は立ったまま残り、
- * トークンの失効の送り直し (cancelPendingAlarms) で送り直す。送っている途中のアラームも送り直しの対象と
+ * resendOnly が true なら、取り消し済みのアラームへの push の送り直しだけを行い、取り消し済みでなければ (同じ id で登録し直された時を含む)
+ * 取り消さずに null を返す。既定の false は、取り消し前のアラームも取り消す。
+ * cancelPushPending は取り消しの確定と同時に立て、取り消しの push が届いたとみなせる時 (cancelPushFailed が false) に下ろす。
+ * 一度下ろしたら、取り消し済みのアラームへの送り直しが届かなくても立て直さない。
+ * 届かなかった時と、配送結果を書く前に処理が止まった時は立ったまま残り、
+ * トークンの失効の送り直し (cancelPendingAlarms) と端末の登録し直し (resendPendingCancels) で送り直す。送っている途中のアラームも送り直しの対象と
  * 失効の確認の件数に入り、取り消しの push が 2 回届くことがあるが、取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
  * 配送結果と cancelPushPending は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * アラームが無ければ null を返す
@@ -286,6 +294,7 @@ export async function cancelAlarm(
   alarmID: string,
   reportingDeviceID: string | null = null,
   expectedTokenID: string | null = null,
+  resendOnly = false,
 ): Promise<CanceledAlarm | null> {
   const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
   const now = deps.now();
@@ -295,6 +304,9 @@ export async function cancelAlarm(
       return null;
     }
     if (expectedTokenID !== null && alarmSnapshot.get("tokenId") !== expectedTokenID) {
+      return null;
+    }
+    if (resendOnly && alarmSnapshot.get("status") !== "canceled") {
       return null;
     }
     // 報告の API と同じく、登録済みの端末の分だけを書く (任意の device_id でキーを増やさせない)
@@ -400,19 +412,22 @@ function pendingAlarmsQueries(deps: Deps, uid: string, tokenID: string, now: Dat
  * (https://github.com/bannzai/Signalarm/issues/265 )。端末が登録し直されれば、また数える
  */
 export async function countPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
-  const devices = await listDevices(deps.firestore, uid);
-  // 2 つの問い合わせを同じ時点の読み取りにする。別々に読むと、間に取り消しが確定したアラームが
-  // 取り消し前の問い合わせにも取り消しの未達の問い合わせにも出ず、0 件と数えられる
-  const [scheduledCount, cancelPushPendingCount] = await deps.firestore.runTransaction(
-    (transaction) =>
-      Promise.all(
-        pendingAlarmsQueries(deps, uid, tokenID, deps.now()).map(
-          async (query) => (await transaction.get(query.count())).data().count,
+  // 2 つの問い合わせと端末を同じ時点の読み取りにする。別々に読むと、間に取り消しが確定したアラームが
+  // 取り消し前の問い合わせにも取り消しの未達の問い合わせにも出ない時や、間に端末が登録し直された時に、0 件と数えられる
+  return deps.firestore.runTransaction(
+    async (transaction) => {
+      const [devices, [scheduledCount, cancelPushPendingCount]] = await Promise.all([
+        listDevices(deps.firestore, uid, transaction),
+        Promise.all(
+          pendingAlarmsQueries(deps, uid, tokenID, deps.now()).map(
+            async (query) => (await transaction.get(query.count())).data().count,
+          ),
         ),
-      ),
+      ]);
+      return scheduledCount + (devices.length === 0 ? 0 : cancelPushPendingCount);
+    },
     { readOnly: true },
   );
-  return scheduledCount + (devices.length === 0 ? 0 : cancelPushPendingCount);
 }
 
 /**
@@ -433,4 +448,28 @@ export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: stri
   ];
   await Promise.all(docs.map((doc) => cancelAlarm(deps, uid, doc.id, null, tokenID)));
   return docs.length;
+}
+
+/**
+ * ユーザー uid のアラームのうち、取り消しの未達が残っていて (cancelPushPending)、まだ鳴る時刻を過ぎていないものの取り消しの push を、
+ * 鳴る時刻の早い順に最大 PENDING_ALARM_PAGE_SIZE 件送り直す。端末が登録し直された時に呼ぶ。
+ * 送れる端末が無い間の失効は、残りを 0 件と数えてアプリのやり直しを終わらせる (countPendingAlarms) ため、ここで送り直さないと取り消しが届かない。
+ * 届いたアラームは対象から外れるため、何度呼んでも残りだけを送り直す (冪等)
+ */
+export async function resendPendingCancels(deps: Deps, uid: string): Promise<void> {
+  // 時刻での絞り込みは読んだ後に行う (クエリに入れると新しい複合インデックスが要るため)。
+  // 上限は Pro が 1 か月に登録できる件数。取り消したアラームは 30 日で消えるため、過ぎたものを含めてもほぼ収まる
+  const pending = await userRef(deps.firestore, uid)
+    .collection(collections.alarms)
+    .where("cancelPushPending", "==", true)
+    .limit(planLimits.pro.alarmsPerMonth)
+    .get();
+  const fireAtMillis = (doc: DocumentSnapshot) => (doc.get("fireAt") as Timestamp).toMillis();
+  await Promise.all(
+    pending.docs
+      .filter((doc) => fireAtMillis(doc) > deps.now().getTime())
+      .sort((a, b) => fireAtMillis(a) - fireAtMillis(b))
+      .slice(0, PENDING_ALARM_PAGE_SIZE)
+      .map((doc) => cancelAlarm(deps, uid, doc.id, null, null, true)),
+  );
 }

@@ -16,7 +16,7 @@ import { createRateLimiter, type RateLimit } from "../lib/rateLimit.js";
 import { contactInquirySlackChannel } from "../lib/slackChannel.js";
 import type { Deps, VerifiedIdToken } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
-import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms } from "../lib/alarmDelivery.js";
+import { alarmResponse, cancelAlarm, cancelPendingAlarms, countPendingAlarms, resendPendingCancels } from "../lib/alarmDelivery.js";
 import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
 import { decodeCursor, encodeCursor, type ListCursor } from "../lib/cursor.js";
 import {
@@ -209,7 +209,7 @@ export function createAppApi(deps: Deps): Express {
     const devicesRef = userDocRef.collection(collections.devices);
     const deviceRef = devicesRef.doc(parsed.data.device_id);
 
-    await deps.firestore.runTransaction(async (transaction) => {
+    const registersAgain = await deps.firestore.runTransaction(async (transaction) => {
       await rejectIfAccountDeleted(transaction, deps, uid);
       const userSnapshot = await transaction.get(userDocRef);
       const deviceSnapshot = await transaction.get(deviceRef);
@@ -239,7 +239,15 @@ export function createAppApi(deps: Deps): Express {
         createdAt: deviceSnapshot.exists ? deviceSnapshot.get("createdAt") : Timestamp.fromDate(now),
         updatedAt: Timestamp.fromDate(now),
       });
+      return deviceSnapshot.exists;
     });
+    if (registersAgain) {
+      // 初めて登録する端末にはアラームが残っていないため、登録し直した時だけ送り直す。
+      // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す
+      await resendPendingCancels(deps, uid).catch((error: unknown) => {
+        console.error("failed to resend pending cancels", error);
+      });
+    }
     res.status(200).json({ device_id: parsed.data.device_id, platform: parsed.data.platform });
   });
 
@@ -252,7 +260,8 @@ export function createAppApi(deps: Deps): Express {
       .limit(MAX_DEVICES_PER_USER)
       .get();
     res.status(200).json({
-      devices: snapshot.docs.map((doc) => ({
+      // FCM が登録されていないと返した端末は、アプリが登録し直すまで登録済みの端末として見せない
+      devices: snapshot.docs.filter((doc) => doc.get("fcmToken") !== null).map((doc) => ({
         device_id: doc.id,
         platform: doc.get("platform"),
         created_at: (doc.get("createdAt") as Timestamp).toDate().toISOString(),

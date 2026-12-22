@@ -1,4 +1,4 @@
-import type { DocumentData, DocumentReference, Firestore } from "firebase-admin/firestore";
+import type { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import { GrpcStatus, Timestamp } from "firebase-admin/firestore";
 import { hashApiToken, hashEquals } from "./apiToken.js";
 import { effectivePlan, monthKey } from "./plan.js";
@@ -106,15 +106,19 @@ export interface RegisteredDevice {
 /**
  * push を送れる端末 (FCM トークンを持つ端末) を登録順 (createdAt の昇順) で返す。
  * FCM が登録されていないと返した端末 (fcmToken が null) は、アプリが登録し直すまで含めない。
+ * transaction を渡すと、その中の他の読み取りと同じ時点の端末を返す。既定の null はトランザクションの外で読む。
  * 一覧取得には必ず limit を付ける (.claude/rules/firestore-db-rules.md)
  */
-export async function listDevices(firestore: Firestore, uid: string): Promise<RegisteredDevice[]> {
-  const snapshot = await userRef(firestore, uid)
+export async function listDevices(
+  firestore: Firestore,
+  uid: string,
+  transaction: Transaction | null = null,
+): Promise<RegisteredDevice[]> {
+  const query = userRef(firestore, uid)
     .collection(collections.devices)
     .orderBy("createdAt", "asc")
-    .limit(MAX_DEVICES_PER_USER)
-    .get();
-  return snapshot.docs.flatMap((doc) => {
+    .limit(MAX_DEVICES_PER_USER);
+  return (await (transaction ? transaction.get(query) : query.get())).docs.flatMap((doc) => {
     const fcmToken = doc.get("fcmToken");
     return typeof fcmToken === "string" && fcmToken.length > 0
       ? [{ deviceId: doc.id, fcmToken }]
