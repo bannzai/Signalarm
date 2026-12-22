@@ -242,7 +242,7 @@ export function createAppApi(deps: Deps): Express {
     });
     // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す。
     // 端末数の上限で文書を消された端末は、初めて登録する端末と見分けられないため、登録し直しても送り直さない
-    await resendPendingCancels(deps, uid, parsed.data.device_id).catch((error: unknown) => {
+    await resendPendingCancels(deps, uid).catch((error: unknown) => {
       console.error("failed to resend pending cancels", error);
     });
     res.status(200).json({ device_id: parsed.data.device_id, platform: parsed.data.platform });
@@ -374,7 +374,8 @@ export function createAppApi(deps: Deps): Express {
       return moved;
     });
     // 届かなかった取り消しは、ここでは送り直さない。アプリは統合の後に続けて端末を登録し (AccountSession の registerDeviceAndLinkPurchases)、
-    // その登録が送り直す (createdAt を引き継ぐため、統合の前に登録していた端末として扱われる)
+    // その登録が送り直す。Apple 側に同じ端末の文書があれば createdAt を引き継ぐため、統合の前から登録していた端末として扱われる。
+    // 無ければ今登録した端末になり、Apple 側のアラームは残っていないため送り直しの対象にならない
     await deps.deleteUserAccount(anonymous.uid);
     await accountMergeRef.delete();
     res.status(200).json({ moved_devices: movedDevices });

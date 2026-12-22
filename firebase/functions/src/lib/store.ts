@@ -98,9 +98,14 @@ export async function findUserByApiToken(
   return null;
 }
 
+/** push を送れる登録済みの端末 */
 export interface RegisteredDevice {
+  /** 端末の識別子 (devices の文書の id) */
   deviceId: string;
+  /** push の送り先の FCM トークン */
   fcmToken: string;
+  /** 初めて登録した時刻。登録し直しても変わらない */
+  createdAt: Timestamp;
 }
 
 /**
@@ -121,7 +126,7 @@ export async function listDevices(
   return (await (transaction ? transaction.get(query) : query.get())).docs.flatMap((doc) => {
     const fcmToken = doc.get("fcmToken");
     return typeof fcmToken === "string" && fcmToken.length > 0
-      ? [{ deviceId: doc.id, fcmToken }]
+      ? [{ deviceId: doc.id, fcmToken, createdAt: doc.get("createdAt") as Timestamp }]
       : [];
   });
 }

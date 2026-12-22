@@ -466,8 +466,8 @@ describe("createFcmPushSender", () => {
 
 describe("cancelPushFailed", () => {
   const devices = [
-    { deviceId: "device-a", fcmToken: "fcm-a" },
-    { deviceId: "device-b", fcmToken: "fcm-b" },
+    { deviceId: "device-a", fcmToken: "fcm-a", createdAt: Timestamp.fromMillis(0) },
+    { deviceId: "device-b", fcmToken: "fcm-b", createdAt: Timestamp.fromMillis(0) },
   ];
 
   it("送った端末のすべてで失敗した時は未完了にする", () => {
@@ -554,8 +554,8 @@ describe("cancelPushFailed", () => {
 });
 
 describe("devicePushesOf", () => {
-  const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old" };
-  const newDevice = { deviceId: "device-new", fcmToken: "fcm-new" };
+  const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old", createdAt: Timestamp.fromMillis(0) };
+  const newDevice = { deviceId: "device-new", fcmToken: "fcm-new", createdAt: Timestamp.fromMillis(0) };
   const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null };
   const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null };
 
@@ -565,42 +565,42 @@ describe("devicePushesOf", () => {
   }
 
   it("取り消しは取り消した端末を除く全端末へ送る", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, "device-new", true))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, ["device-new"], true))).toEqual([
       ["device-old", "cancel"],
     ]);
   });
 
   it("取り消した端末からの記録でも、登録し直した状態の登録は全端末から選んだ配送先へ送り、外れた端末には取り消しを送る", () => {
     // 取り消した端末 (最後に登録した端末) を除いてから配送先を選ぶと、古い端末へ登録が送られてしまう
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, "device-new", true))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, ["device-new"], true))).toEqual([
       ["device-old", "cancel"],
       ["device-new", "schedule"],
     ]);
   });
 
   it("同じ id の登録し直しでは、登録を配送先へ、取り消しを外れた端末へ送る", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, true))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, [], true))).toEqual([
       ["device-old", "cancel"],
       ["device-new", "schedule"],
     ]);
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, true))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, [], true))).toEqual([
       ["device-old", "schedule"],
       ["device-new", "schedule"],
     ]);
   });
 
   it("初めての登録では、外れた端末へは何も送らない (取り消しの通知を出さない)", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, null, false))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", schedulePush, [], false))).toEqual([
       ["device-new", "schedule"],
     ]);
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, null, false))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "pro", schedulePush, [], false))).toEqual([
       ["device-old", "schedule"],
       ["device-new", "schedule"],
     ]);
   });
 
   it("初めての登録の文書が無くても、取り消しは全端末へ送る", () => {
-    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, null, false))).toEqual([
+    expect(actionsOf(devicePushesOf([oldDevice, newDevice], "free", cancelPush, [], false))).toEqual([
       ["device-old", "cancel"],
       ["device-new", "cancel"],
     ]);
