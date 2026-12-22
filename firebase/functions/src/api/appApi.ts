@@ -216,13 +216,18 @@ export function createAppApi(deps: Deps): Express {
       // 無料プランでも 2 台目以降の登録は受け付ける (アプリが起動時に自動登録するため、拒否すると 2 台目で使えなく見える)。
       // Pro の配送は登録済みの全端末に行うため、取りこぼしが出ないよう配送で見る上限と同じ数で登録を止める
       if (!deviceSnapshot.exists) {
-        const registered = await transaction.get(devicesRef.limit(MAX_DEVICES_PER_USER));
+        const registered = await transaction.get(devicesRef.orderBy("createdAt", "asc").limit(MAX_DEVICES_PER_USER));
         if (registered.size >= MAX_DEVICES_PER_USER) {
-          throw new ApiError(
-            403,
-            "device_limit_exceeded",
-            `Up to ${MAX_DEVICES_PER_USER} devices can be registered`,
-          );
+          // FCM が登録されていないと返した端末は push を送れないため、上限に達していたら登録の古いものから場所を譲らせる
+          const unregisteredDevice = registered.docs.find((doc) => doc.get("fcmToken") === null);
+          if (!unregisteredDevice) {
+            throw new ApiError(
+              403,
+              "device_limit_exceeded",
+              `Up to ${MAX_DEVICES_PER_USER} devices can be registered`,
+            );
+          }
+          transaction.delete(unregisteredDevice.ref);
         }
       }
       if (!userSnapshot.exists) {

@@ -465,41 +465,47 @@ describe("createFcmPushSender", () => {
 });
 
 describe("cancelPushFailed", () => {
-  it("送った端末のすべてで失敗した時だけ未完了にする", () => {
+  const devices = [
+    { deviceId: "device-a", fcmToken: "fcm-a" },
+    { deviceId: "device-b", fcmToken: "fcm-b" },
+  ];
+
+  it("送った端末のすべてで失敗した時は未完了にする", () => {
     expect(
-      cancelPushFailed({ successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFCMTokens: [] }),
+      cancelPushFailed(
+        { successCount: 0, failureCount: 2, errors: ["unavailable", "unavailable"], unregisteredFCMTokens: [] },
+        devices,
+      ),
     ).toBe(true);
   });
 
   it("一部の端末にだけ届かなかった時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] })).toBe(
-      false,
-    );
-  });
-
-  it("送る先が無い (端末が 0 台・取り消した端末だけ) 時は完了とみなす", () => {
-    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] })).toBe(false);
-  });
-
-  it("届かなかった端末がすべて FCM に登録されていないと返された時は、送り直しても届かないため完了とみなす", () => {
     expect(
-      cancelPushFailed({
-        successCount: 0,
-        failureCount: 2,
-        errors: [FCM_UNREGISTERED_ERROR_CODE, FCM_UNREGISTERED_ERROR_CODE],
-        unregisteredFCMTokens: ["fcm-a", "fcm-b"],
-      }),
+      cancelPushFailed({ successCount: 1, failureCount: 1, errors: ["unavailable"], unregisteredFCMTokens: [] }, devices),
     ).toBe(false);
   });
 
-  it("登録されていない端末のほかに、一時的な失敗で届かなかった端末が残る時は未完了にする", () => {
+  it("送れる端末が取り消した端末だけで、送る先が無い時は完了とみなす", () => {
     expect(
-      cancelPushFailed({
-        successCount: 0,
-        failureCount: 2,
-        errors: [FCM_UNREGISTERED_ERROR_CODE, "messaging/server-unavailable"],
-        unregisteredFCMTokens: ["fcm-a"],
-      }),
+      cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, devices.slice(0, 1)),
+    ).toBe(false);
+  });
+
+  it("送れる端末が 1 台も無い時は未完了にする (登録し直された後に送り直す)", () => {
+    expect(cancelPushFailed({ successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }, [])).toBe(true);
+  });
+
+  it("すべての端末が FCM に登録されていないと返された時は未完了にする (登録し直された後に送り直す)", () => {
+    expect(
+      cancelPushFailed(
+        {
+          successCount: 0,
+          failureCount: 2,
+          errors: [FCM_UNREGISTERED_ERROR_CODE, FCM_UNREGISTERED_ERROR_CODE],
+          unregisteredFCMTokens: ["fcm-a", "fcm-b"],
+        },
+        devices,
+      ),
     ).toBe(true);
   });
 });
