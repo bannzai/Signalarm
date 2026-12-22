@@ -49,6 +49,11 @@ function cancelFromApp(alarmID: string, body: Record<string, unknown>) {
     .send(body);
 }
 
+/** API トークン token で外部サービス向け API の取り消しを呼ぶ。応答を確かめられるよう supertest の Test を返す */
+function cancelFromService(token: string, alarmID: string) {
+  return request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${token}`);
+}
+
 /** ユーザー uid の端末のうち、FCM トークンが fcmTokens にあるものを、FCM が登録されていないと返した端末として送り先から外す */
 async function clearFCMTokens(uid: string, fcmTokens: string[]): Promise<void> {
   await clearUnregisteredFCMTokens(
@@ -1199,10 +1204,7 @@ describe("プラン別の配送先端末", () => {
     const alarmID = await postAlarm();
     context.unregisterFCMToken("fcm-token-first");
     // 取り消しは全端末へ送るため、古い端末のトークンが登録されていないと返る
-    await request(externalApi)
-      .delete(`/v1/alarms/${alarmID}`)
-      .set("authorization", `Bearer ${issued.token}`)
-      .expect(200);
+    await cancelFromService(issued.token, alarmID).expect(200);
     context.setNow(new Date(TEST_NOW.getTime() + 2000));
     await registerDevice("device-b", "fcm-token-first-new");
 
@@ -2785,7 +2787,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     await postAlarm(issued.token, FIRE_AT);
     await clearFCMTokens(context.uid, ["fcm-token-old"]);
     await revoke(issued.id, true).expect(204);
-    // 登録のトランザクションの後にある、送り直しの中の文書の読み取りを失敗させる
+    // 登録のトランザクションの後に送り直しが呼ぶ、cancelAlarm の中の文書の読み取りを失敗させる
     const documentReadSpy = vi.spyOn(DocumentReference.prototype, "get").mockRejectedValue(new Error("read failed"));
     try {
       await registerDevice("device-a", "fcm-token-new");
@@ -2819,16 +2821,13 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     context.unregisterFCMToken("fcm-token-old");
-    /** 外部サービス向け API でこのアラームを取り消す (200 でなければテストを落とす) */
-    const cancel = () =>
-      request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${issued.token}`).expect(200);
-    await cancel();
+    await cancelFromService(issued.token, alarmID).expect(200);
     const sentBefore = context.sentBatches.length;
     context.setNow(new Date(TEST_NOW.getTime() + 1000));
     await registerDevice("device-b", "fcm-token-b");
 
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
-    await cancel();
+    await cancelFromService(issued.token, alarmID).expect(200);
     await revoke(issued.id, true).expect(204);
     expect(sentSince(sentBefore)).toEqual([]);
 
@@ -2930,10 +2929,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     await clearFCMTokens(context.uid, ["fcm-token-old"]);
-    await request(externalApi)
-      .delete(`/v1/alarms/${alarmID}`)
-      .set("authorization", `Bearer ${issued.token}`)
-      .expect(200);
+    await cancelFromService(issued.token, alarmID).expect(200);
 
     // 端末登録の API は送り直しまで行うため、送り直す前の状態を直接書く
     await userRef(context.deps.firestore, context.uid)
@@ -2989,14 +2985,11 @@ describe("トークンの失効とアラームの取り消し", () => {
     await registerDevice("device-a", "fcm-token-old");
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
-    /** 外部サービス向け API でこのアラームを取り消す (200 でなければテストを落とす) */
-    const cancel = () =>
-      request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${issued.token}`).expect(200);
-    await cancel();
+    await cancelFromService(issued.token, alarmID).expect(200);
     context.unregisterFCMToken("fcm-token-old");
     // 1 回目は送った端末が登録されていないと返り、2 回目は送れる端末が無い
-    await cancel();
-    await cancel();
+    await cancelFromService(issued.token, alarmID).expect(200);
+    await cancelFromService(issued.token, alarmID).expect(200);
     const sentBefore = context.sentBatches.length;
 
     await registerDevice("device-a", "fcm-token-new");
@@ -3209,7 +3202,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     context.failNextPush();
-    await request(externalApi).delete(`/v1/alarms/${alarmID}`).set("authorization", `Bearer ${issued.token}`).expect(200);
+    await cancelFromService(issued.token, alarmID).expect(200);
     await request(externalApi)
       .post("/v1/alarms")
       .set("authorization", `Bearer ${issued.token}`)
