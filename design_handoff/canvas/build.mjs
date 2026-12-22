@@ -270,7 +270,7 @@ const onboarding3 = (t) =>
   onboardingShell(t, 3, {
     eyebrowText: "Step 2 of 4",
     title: "Allow notifications",
-    lead: "Your services reach this iPhone through push. That is how an alarm request arrives while the app is closed.",
+    lead: "Alarm requests from your services reach this iPhone as notifications. If you don't allow them, alarms from your services won't ring.",
     visual: permissionCard(t, "phone", "What push is used for", [
       "Deliver alarm requests from your services",
       "Schedule the alarm in the background",

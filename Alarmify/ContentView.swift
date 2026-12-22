@@ -506,8 +506,8 @@ struct ContentView: View {
                     // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
                     Text("Alarms aren't allowed, so alarms from your services won't ring")
                 case .notificationPermissionMissing:
-                    // ja: 通知が許可されていないため、アラームの登録・取り消しや上限のお知らせが表示されません
-                    Text("Notifications aren't allowed, so you won't see when alarms are registered or canceled, or when you reach the monthly limit")
+                    // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
+                    Text("Notifications aren't allowed, so alarms from your services won't ring")
                 case .deviceRegistrationFailed(let error):
                     // ja: この iPhone をアラームの配送先に登録できませんでした: %@
                     Text("This iPhone couldn't be registered to receive alarms: \(error)")
@@ -845,7 +845,7 @@ struct AlarmTitleText: View {
     }
 }
 
-/// ホームの先頭に出す、アラームが鳴らない (または気付けない) 理由
+/// ホームの先頭に出す、アラームが鳴らない理由
 enum HomeAttention: Hashable {
     /// アラームの権限が無い (未確認か拒否)
     case alarmPermissionMissing

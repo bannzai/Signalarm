@@ -79,7 +79,7 @@ PROJECT.md の方針で Analytics は MVP に入れないため、計測イベ�
 | 2 | カード | What alarms can do / Ring in Silent mode and every Focus / Show full screen on the Lock Screen / Keep ringing until you stop them | アラームにできること / サイレントモードと集中モードでも鳴る / ロック画面に全画面で表示 / 止めるまで鳴り続ける |
 | 2 | ボタン | Allow alarms / Not now | アラームを許可 / あとで |
 | 3 | 見出し | Allow notifications | 通知を許可 |
-| 3 | リード | Your services reach this iPhone through push. That is how an alarm request arrives while the app is closed. | サービスからの依頼は push でこの iPhone に届きます。アプリを閉じている間もアラームの依頼を受け取れます。 |
+| 3 | リード | Alarm requests from your services reach this iPhone as notifications. If you don't allow them, alarms from your services won't ring. | サービスからのアラームの依頼は、通知としてこの iPhone に届きます。通知を許可しないと、サービスからのアラームは鳴りません。 |
 | 3 | カード | What push is used for / Deliver alarm requests from your services / Schedule the alarm in the background / No marketing and no unrelated banners | push の用途 / サービスからのアラーム依頼を届ける / バックグラウンドでアラームを登録する / 宣伝や無関係なバナーは送らない |
 | 3 | ボタン | Allow notifications / Not now | 通知を許可 / あとで |
 | 4 | 見出し | Your first API token | 最初の API トークン |
