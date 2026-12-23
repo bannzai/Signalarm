@@ -8,7 +8,7 @@
 | トークンの名前 / prefix / 日時 | 28pt / 15pt の等幅 / 13pt | `api_token_name_*` / `api_token_*` / `api_token_last_used_*` |
 | 失効する | danger の枠のカプセル | `api_token_revoke_*` |
 | 鳴らさない時間帯 | 月のアイコン付きの行 | `api_token_quiet_hours_*` |
-| トークンをコピー | 補助ボタン | `api_token_copy_*` |
+| トークンをコピー | 補助ボタン。発行した直後のトークンでは、先頭の面に同じボタンがあるため、「完了」で閉じるまで出さない (今のアプリと同じ) | `api_token_copy_*` |
 | curl | 端から端までの band。右上にコピー | `api_token_curl_copy_*`・`curl_example_fire_time` |
 | レシピ | カプセルのチップ | `api_token_recipe_*` |
 | 名前の入力 / 発行 | 下線だけの入力欄 / fg の主ボタン | `api_token_name` / `api_token_issue` |
