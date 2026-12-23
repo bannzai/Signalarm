@@ -1,0 +1,241 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-24T00:00:00Z"
+  },
+  "title": "Signalarm 全画面デザイン案 (Fable 5.2)",
+  "launch": {
+    "view": "canvas",
+    "page": "dark"
+  },
+  "pages": [
+    {
+      "id": "dark",
+      "name": "Dark"
+    },
+    {
+      "id": "light",
+      "name": "Light"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 1: Concept",
+      "page": "dark"
+    },
+    "OnboardingAlarmsDark.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 2: Allow alarms",
+      "page": "dark"
+    },
+    "OnboardingPushDark.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 3: Allow notifications",
+      "page": "dark"
+    },
+    "OnboardingTokenDark.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 4: First API token",
+      "page": "dark"
+    },
+    "HomeDark.dc.html": {
+      "x": 0,
+      "y": 1264,
+      "w": 390,
+      "h": 943,
+      "title": "Home",
+      "page": "dark"
+    },
+    "TokensDark.dc.html": {
+      "x": 470,
+      "y": 1264,
+      "w": 390,
+      "h": 1029,
+      "title": "API tokens",
+      "page": "dark"
+    },
+    "RecipesDark.dc.html": {
+      "x": 940,
+      "y": 1264,
+      "w": 390,
+      "h": 880,
+      "title": "Integration recipes",
+      "page": "dark"
+    },
+    "RecipeDetailDark.dc.html": {
+      "x": 1410,
+      "y": 1264,
+      "w": 390,
+      "h": 1012,
+      "title": "Recipe: GitHub Actions",
+      "page": "dark"
+    },
+    "SettingsDark.dc.html": {
+      "x": 1880,
+      "y": 1264,
+      "w": 390,
+      "h": 1272,
+      "title": "Settings",
+      "page": "dark"
+    },
+    "PaywallDark.dc.html": {
+      "x": 2350,
+      "y": 1264,
+      "w": 390,
+      "h": 966,
+      "title": "Paywall",
+      "page": "dark"
+    },
+    "OnboardingConceptLight.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 1: Concept",
+      "page": "light"
+    },
+    "OnboardingAlarmsLight.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 2: Allow alarms",
+      "page": "light"
+    },
+    "OnboardingPushLight.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 3: Allow notifications",
+      "page": "light"
+    },
+    "OnboardingTokenLight.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Onboarding 4: First API token",
+      "page": "light"
+    },
+    "HomeLight.dc.html": {
+      "x": 0,
+      "y": 1264,
+      "w": 390,
+      "h": 943,
+      "title": "Home",
+      "page": "light"
+    },
+    "TokensLight.dc.html": {
+      "x": 470,
+      "y": 1264,
+      "w": 390,
+      "h": 1029,
+      "title": "API tokens",
+      "page": "light"
+    },
+    "RecipesLight.dc.html": {
+      "x": 940,
+      "y": 1264,
+      "w": 390,
+      "h": 880,
+      "title": "Integration recipes",
+      "page": "light"
+    },
+    "RecipeDetailLight.dc.html": {
+      "x": 1410,
+      "y": 1264,
+      "w": 390,
+      "h": 1012,
+      "title": "Recipe: GitHub Actions",
+      "page": "light"
+    },
+    "SettingsLight.dc.html": {
+      "x": 1880,
+      "y": 1264,
+      "w": 390,
+      "h": 1272,
+      "title": "Settings",
+      "page": "light"
+    },
+    "PaywallLight.dc.html": {
+      "x": 2350,
+      "y": 1264,
+      "w": 390,
+      "h": 966,
+      "title": "Paywall",
+      "page": "light"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "OnboardingAlarmsDark.dc.html",
+    "OnboardingPushDark.dc.html",
+    "OnboardingTokenDark.dc.html",
+    "HomeDark.dc.html",
+    "TokensDark.dc.html",
+    "RecipesDark.dc.html",
+    "RecipeDetailDark.dc.html",
+    "SettingsDark.dc.html",
+    "PaywallDark.dc.html",
+    "OnboardingConceptLight.dc.html",
+    "OnboardingAlarmsLight.dc.html",
+    "OnboardingPushLight.dc.html",
+    "OnboardingTokenLight.dc.html",
+    "HomeLight.dc.html",
+    "TokensLight.dc.html",
+    "RecipesLight.dc.html",
+    "RecipeDetailLight.dc.html",
+    "SettingsLight.dc.html",
+    "PaywallLight.dc.html"
+  ],
+  "notes": {
+    "onboarding-dark": {
+      "x": 0,
+      "y": -300,
+      "text": "Onboarding",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "dark"
+    },
+    "app-dark": {
+      "x": 0,
+      "y": 964,
+      "text": "App",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "dark"
+    },
+    "onboarding-light": {
+      "x": 0,
+      "y": -300,
+      "text": "Onboarding",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "light"
+    },
+    "app-light": {
+      "x": 0,
+      "y": 964,
+      "text": "App",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "light"
+    }
+  },
+  "designSystems": []
+}

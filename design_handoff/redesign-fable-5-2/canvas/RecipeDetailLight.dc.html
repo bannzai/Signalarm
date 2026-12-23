@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipe: GitHub Actions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<style>
+body{margin:0;background:#FFFFFF;color-scheme:light;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div data-root style="width: 390px; height: 1012px; background: #FFFFFF; color: #0A0A0B; font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif; display: flex; flex-direction: column">
+<div style="height: 54px; flex-shrink: 0"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px; flex-shrink: 0">
+  <a href="RecipesLight.dc.html" aria-label="Back" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="m15 18-6-6 6-6"/></svg></a>
+  <a href="https://signalarm.app/recipes/github-actions" aria-label="Open this recipe on the web" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+</div>
+<h1 style="margin: 0; padding: 8px 20px 4px; font-family: 'Archivo', -apple-system, system-ui, sans-serif; font-stretch: 125%; font-weight: 800; font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; color: #0A0A0B">GitHub Actions</h1>
+<div style="padding: 28px 20px 10px; border-bottom: 1px solid rgba(10,10,11,0.28)"><div style="font-family: 'Archivo', -apple-system, system-ui, sans-serif; font-stretch: 125%; font-weight: 700; font-size: 11px; line-height: 1.3; letter-spacing: -0.01em; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(10,10,11,0.62)">Steps</div></div>
+<div style="display: flex; gap: 16px; padding: 14px 20px; border-bottom: 1px solid rgba(10,10,11,0.12)"><div style="font-family: 'Archivo', -apple-system, system-ui, sans-serif; font-stretch: 125%; font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -0.01em; color: #C2410C; width: 20px; flex-shrink: 0">1</div><div style="font-size: 15px; line-height: 21px; color: rgba(10,10,11,0.76)">Store the token as the repository secret 'SIGNALARM_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history.</div></div>
+<div style="display: flex; gap: 16px; padding: 14px 20px; border-bottom: 1px solid rgba(10,10,11,0.12)"><div style="font-family: 'Archivo', -apple-system, system-ui, sans-serif; font-stretch: 125%; font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -0.01em; color: #C2410C; width: 20px; flex-shrink: 0">2</div><div style="font-size: 15px; line-height: 21px; color: rgba(10,10,11,0.76)">Add the step at the end of the job. 'if: always()' also rings after a failure; 'if: failure()' rings only when something broke.</div></div>
+<div style="padding: 22px 20px 0; display: flex; flex-direction: column; gap: 8px"><div style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 18px; color: rgba(10,10,11,0.62)">gh secret set</div><div style="background: #F1F0EC; border-radius: 6px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
+  <div style="display: flex; justify-content: flex-end"><button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 28px; border: 0; background: none; color: #0A0A0B; font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif; font-size: 14px; font-weight: 600; padding: 0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy</button></div>
+  <pre style="margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 19px; color: rgba(10,10,11,0.76); white-space: pre; overflow-wrap: anywhere; overflow: hidden">gh secret set SIGNALARM_TOKEN</pre>
+</div></div>
+<div style="padding: 22px 20px 0; display: flex; flex-direction: column; gap: 8px"><div style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 18px; color: rgba(10,10,11,0.62)">API token (paste at the prompt)</div><div style="background: #F1F0EC; border-radius: 6px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
+  <div style="display: flex; justify-content: flex-end"><button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 28px; border: 0; background: none; color: #0A0A0B; font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif; font-size: 14px; font-weight: 600; padding: 0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy</button></div>
+  <pre style="margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 19px; color: rgba(10,10,11,0.76); white-space: pre; overflow-wrap: anywhere; overflow: hidden">alm_9f2cEXAMPLEEXAMPLEEXAMPLEEXAMPLE</pre>
+</div></div>
+<div style="padding: 22px 20px 0; display: flex; flex-direction: column; gap: 8px"><div style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 18px; color: rgba(10,10,11,0.62)">.github/workflows/deploy.yml</div><div style="background: #F1F0EC; border-radius: 6px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
+  <div style="display: flex; justify-content: flex-end"><button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 28px; border: 0; background: none; color: #0A0A0B; font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif; font-size: 14px; font-weight: 600; padding: 0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy</button></div>
+  <pre style="margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 19px; color: rgba(10,10,11,0.76); white-space: pre; overflow-wrap: anywhere; overflow: hidden">      - name: Ring my iPhone
+        if: always()
+        env:
+          SIGNALARM_TOKEN: ${&#123; secrets.SIGNALARM_TOKEN }}
+          WORKFLOW: ${&#123; github.workflow }}
+          STATUS: ${&#123; job.status }}
+        run: |
+          curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
+            -H "Authorization: Bearer $SIGNALARM_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"</pre>
+</div></div>
+<div style="height: 40px; flex-shrink: 0"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1012}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
