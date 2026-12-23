@@ -23,6 +23,7 @@ https://github.com/bannzai/Signalarm/issues/286 で、審査の前のデザイ�
 | `png/*.png` | アートボードの書き出し (幅 390 の 2 倍。高さは画面ごと)。ファイル名はアートボード名と同じ |
 | `canvas/build.mjs` | アートボード (`*.dc.html`)・`canvas.json`・`files.txt` の生成元。画面の構成はここが正 |
 | `canvas/measure-and-shoot.sh` | アートボードの高さを測って `heights.json` に書き、作り直してから撮影して `png/` を更新する |
+| `canvas/test.sh` | `build.mjs` と `measure-and-shoot.sh` のテスト。`tmp/` の下の写しで、偽物の agent-browser を使って実行する (`bash design_handoff/redesign-fable-5-2/canvas/test.sh`) |
 | `canvas/*.dc.html`・`canvas/canvas.json`・`canvas/heights.json`・`canvas/files.txt` | 生成済みのアートボードとカンバスの配置 |
 
 ## アートボード一覧

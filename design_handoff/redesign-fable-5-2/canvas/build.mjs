@@ -142,11 +142,11 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
 *{box-sizing:border-box}
 </style>
 </helmet>
-<div data-root style="width: 390px; height: ${height}px; background: ${theme.bg}; color: ${theme.fg}; font-family: ${BODY}; display: flex; flex-direction: column">
+<div data-root style="width: ${PHONE_WIDTH}px; height: ${height}px; background: ${theme.bg}; color: ${theme.fg}; font-family: ${BODY}; display: flex; flex-direction: column">
 ${body}
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":${height}}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${PHONE_WIDTH},"height":${height}}}'>
 class Component extends DCLogic {
 renderVals() {
 return {};
@@ -231,8 +231,10 @@ ${permissionList(theme, 'phone', 'What push is used for', ['Deliver alarm reques
 ${onboardingButtons(`${primaryButton(theme, 'Allow notifications')}${textButton(theme, 'Not now')}`)}`);
 }
 
+/** 見本のトークンの prefix (一覧・履歴に出す先頭の 8 文字)。実在しない値 */
+const SAMPLE_PREFIX = 'alm_9f2c';
 /** 見本のトークンの平文。実在しない値 */
-const SAMPLE_SECRET = 'alm_9f2cEXAMPLEEXAMPLEEXAMPLEEXAMPLE';
+const SAMPLE_SECRET = `${SAMPLE_PREFIX}EXAMPLEEXAMPLEEXAMPLEEXAMPLE`;
 /** curl の例。形は Alarmify/API/APIToken.swift の `APITokenUsageExample.curl` と同じ */
 const SAMPLE_CURL = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer ${SAMPLE_SECRET}' -H 'Content-Type: application/json' -d '{"fire_in":60,"title":"Hello from curl"}'`;
 
@@ -286,13 +288,13 @@ function home(theme, height) {
   <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 16px"><div style="${display(84, 800, 0.9)}; font-variant-numeric: tabular-nums">07:30</div><div style="${display(20, 700, 1)}">AM</div></div>
   <div style="font-size: 15px; line-height: 20px; color: ${theme.ink2}; margin-top: 12px">Tomorrow</div>
   <div style="font-size: 20px; font-weight: 600; line-height: 25px; margin-top: 4px">Deploy to production finished</div>
-  <div style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; margin-top: 12px; border: 1.5px solid ${theme.ink}; border-radius: 4px; font-family: ${MONO}; font-size: 12px">alm_9f2c</div>
+  <div style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; margin-top: 12px; border: 1.5px solid ${theme.ink}; border-radius: 4px; font-family: ${MONO}; font-size: 12px">${SAMPLE_PREFIX}</div>
 </div>
 ${row(theme, 'Scheduled alarms', { iconName: 'alarm', value: '2', chevron: true })}
 ${sectionLabel(theme, 'Recent alarms')}
-${historyRow(theme, '7:30 AM', 'Dec 25', 'Deploy to production finished', 'Scheduled on this iPhone', 'alm_9f2c')}
-${historyRow(theme, '6:12 AM', 'Dec 24', 'Nightly backup finished', 'Rang', 'alm_9f2c')}
-${historyRow(theme, '11:48 PM', 'Dec 23', 'Front door opened', 'Skipped for quiet hours', 'alm_9f2c')}
+${historyRow(theme, '7:30 AM', 'Dec 25', 'Deploy to production finished', 'Scheduled on this iPhone', SAMPLE_PREFIX)}
+${historyRow(theme, '6:12 AM', 'Dec 24', 'Nightly backup finished', 'Rang', SAMPLE_PREFIX)}
+${historyRow(theme, '11:48 PM', 'Dec 23', 'Front door opened', 'Skipped for quiet hours', SAMPLE_PREFIX)}
 ${row(theme, 'Older alarms are kept in Pro', { color: theme.fg3, chevron: true, href: `Paywall${theme.suffix}.dc.html` })}
 ${sectionLabel(theme, 'Connect')}
 ${row(theme, 'API tokens', { iconName: 'key', value: '1', chevron: true, href: `Tokens${theme.suffix}.dc.html` })}
@@ -300,7 +302,7 @@ ${row(theme, 'Integration recipes', { iconName: 'plug', chevron: true, href: `Re
 <div style="height: 40px; flex-shrink: 0"></div>`);
 }
 
-/** 枠だけの小さな札。レシピの名前・ペイウォールの「Best value」に使う。`color` は文字と枠の色 */
+/** 枠だけの小さな札。レシピの名前・ペイウォールの「Best value」に使う。`color` は文字の色、`borderColor` は枠の色 */
 function chip(text, color, borderColor) {
   return `<span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid ${borderColor}; border-radius: 4px; font-size: 13px; line-height: 1; color: ${color}; white-space: nowrap">${text}</span>`;
 }
@@ -313,7 +315,7 @@ ${sectionLabel(theme, 'Tokens')}
   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
     <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
       <div style="${display(20, 700, 1.2)}; color: ${theme.fg}">GitHub Actions</div>
-      <div style="font-family: ${MONO}; font-size: 15px; line-height: 20px; color: ${theme.fg2}">alm_9f2c</div>
+      <div style="font-family: ${MONO}; font-size: 15px; line-height: 20px; color: ${theme.fg2}">${SAMPLE_PREFIX}</div>
       <div style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">Created Dec 12</div>
       <div style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">Last used Dec 24, 6:12 AM</div>
     </div>
@@ -488,6 +490,8 @@ function fileName(board, theme) {
 
 /** アートボードの高さの下限 (px)。iPhone の論理解像度 390×844 の高さで、既存の design_handoff/canvas のアートボードと同じ */
 const PHONE_HEIGHT = 844;
+/** アートボードの幅 (px)。iPhone の論理解像度の幅 */
+const PHONE_WIDTH = 390;
 
 /** 中身の高さの実測値 (heights.json。measure-and-shoot.sh が書く)。キーはアートボードのファイル名 */
 const measuredHeights = existsSync(join(OUT, 'heights.json')) ? JSON.parse(readFileSync(join(OUT, 'heights.json'), 'utf8')) : {};
@@ -510,13 +514,11 @@ const canvas = {
   designSystems: [],
 };
 
-/** アートボードの幅。iPhone の論理解像度の幅 */
-const PHONE_WIDTH = 390;
 /** 隣のアートボードとの間隔。アートボードの幅の約 2 割で、実測で詰めた値ではない */
 const BOARD_GAP = 80;
 /** 段の題 (title1。72px の文字の 1 行) の上端から、その段のアートボードの上端までの距離。題の高さの約 4 倍で、実測で詰めた値ではない */
 const ROW_TITLE_OFFSET = 300;
-/** 上の段の一番高いアートボードの下端から、下の段のアートボードの上端までの距離。段の題の分に、上の段との余白 120 を足す */
+/** 上の段の一番高いアートボードの下端から、下の段のアートボードの上端までの距離。段の題の分に、上の段との余白 120 (BOARD_GAP の 1.5 倍。横の間隔より広くして段の切れ目を見分けやすくする。実測で詰めた値ではない) を足す */
 const ROW_GAP = ROW_TITLE_OFFSET + 120;
 
 /** 段 (0 = オンボーディング、1 = アプリの画面) に並ぶアートボードの端から端までの幅。段の題の折り返しの幅に使う */
