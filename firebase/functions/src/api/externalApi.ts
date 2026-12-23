@@ -247,19 +247,20 @@ async function sendNotificationOnly(
     return rejectLimitExceeded(deps, devices, plan, limitExceeded);
   }
   const targets = deliveryTargets(devices, plan);
-  const delivery = await sendToDevices(
-    deps,
-    uid,
-    targets,
-    targets.map((device) => buildNotificationOnlyMessage(device.fcmToken, notificationID, title)),
-  );
   return {
     id: notificationID,
     status: "notified",
     fire_at: null,
     title,
     suppressed_by_quiet_hours: false,
-    delivery: deliveryResponse(delivery),
+    delivery: deliveryResponse(
+      await sendToDevices(
+        deps,
+        uid,
+        targets,
+        targets.map((device) => buildNotificationOnlyMessage(device.fcmToken, notificationID, title)),
+      ),
+    ),
   };
 }
 
