@@ -9,7 +9,7 @@ final class PushNotificationLocalizationTests: XCTestCase {
     private let japaneseBodies = [
         "Alarm registered": "アラームを登録しました",
         "Alarm canceled": "アラームを取り消しました",
-        "An alarm wasn't registered because this month's alarm limit was reached": "今月のアラームの上限に達したため、アラームを登録できませんでした",
+        "An alarm wasn't registered because this month's alarm limit was reached": "今月の上限に達したため、アラームを登録できませんでした",
     ]
 
     /// 表示言語が English の端末では、3 つのキーが日本語の文字を含まない英語の文 (キーそのもの) に引けること
