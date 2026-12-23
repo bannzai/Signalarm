@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # build.mjs と measure-and-shoot.sh のテスト。2 つを tmp/ の下へ写し、agent-browser を偽物に差し替えて実行するので、
-# canvas/ と png/ の生成物は書き換えない。冪等: 写し先を毎回作り直す。失敗が 1 つでもあれば exit 1 で終わる
+# canvas/ と png/ の生成物は書き換えない。前の回の生成物を数えないよう、実行ごとに新しい写し先を作る
+# (前の回の写し先は tmp/ に残る)。失敗が 1 つでもあれば exit 1 で終わる
 set -u
 CANVAS="$(cd "$(dirname "$0")" && pwd)"
-WORK="$(git -C "$CANVAS" rev-parse --show-toplevel)/tmp/redesign-fable-5-2-test"
+WORK="$(mktemp -d "$(git -C "$CANVAS" rev-parse --show-toplevel)/tmp/redesign-fable-5-2-test.XXXXXX")"
 COPY="$WORK/handoff/canvas"
-mkdir -p "$COPY" "$WORK/bin"
+mkdir -p "$COPY" "$WORK/bin" "$WORK/failing-node"
 cp "$CANVAS/build.mjs" "$CANVAS/measure-and-shoot.sh" "$COPY/"
 failures=0
 
@@ -24,22 +25,33 @@ board_height() {
   jq -r --arg board "$1" '.boards[$board].h' "$COPY/canvas.json"
 }
 
-# 偽物の agent-browser。FAKE_FAIL に書いたサブコマンド (open / eval / screenshot) だけを失敗させる。
-# eval は中身の高さとして FAKE_HEIGHT を返し、screenshot は渡されたパスに空のファイルを作る
+# 偽物の agent-browser。FAKE_FAIL に書いたサブコマンド (set / open / eval / screenshot) だけを失敗させる。
+# set は引数を、自分の 1 つ上のディレクトリの set.log に残す。eval は中身の高さとして、直前に開いたのが
+# HomeDark.dc.html なら 1500、ほかは 1234 を返す (どちらも下限の 844 より大きい任意の値で、
+# アートボードごとの対応の取り違えを見分けるために 2 つにしている)。screenshot は渡されたパスに空のファイルを作る
 cat > "$WORK/bin/agent-browser" <<'FAKE'
 #!/usr/bin/env bash
+STATE="$(cd "$(dirname "$0")/.." && pwd)"
 case "$1" in
-  open) [ "${FAKE_FAIL:-}" = open ] && exit 1 ;;
-  eval) [ "${FAKE_FAIL:-}" = eval ] || echo "${FAKE_HEIGHT:-900}" ;;
+  set) [ "${FAKE_FAIL:-}" = set ] && exit 1; echo "$*" >> "$STATE/set.log" ;;
+  open) [ "${FAKE_FAIL:-}" = open ] && exit 1; echo "$2" > "$STATE/opened" ;;
+  eval)
+    [ "${FAKE_FAIL:-}" = eval ] && exit 0
+    case "$(cat "$STATE/opened")" in
+      */HomeDark.dc.html) echo 1500 ;;
+      *) echo 1234 ;;
+    esac ;;
   screenshot) [ "${FAKE_FAIL:-}" = screenshot ] && exit 1; : > "$2" ;;
 esac
 exit 0
 FAKE
 chmod +x "$WORK/bin/agent-browser"
 
+# 必ず失敗する偽物の node。build.mjs が失敗した時の扱いを確かめるのに使う
+printf '#!/usr/bin/env bash\nexit 1\n' > "$WORK/failing-node/node"
+chmod +x "$WORK/failing-node/node"
+
 # build.mjs: heights.json が無い時は全部が下限の高さになり、ダークのコンセプトだけが Main.dc.html になる
-: > "$COPY/files.txt"
-find "$COPY" -name heights.json -exec mv {} "$WORK/heights.json.old" \;
 node "$COPY/build.mjs" > /dev/null
 check "heights.json が無い時のアートボードの数" 20 "$(wc -l < "$COPY/files.txt" | tr -d ' ')"
 check "heights.json が無い時の高さ" 844 "$(board_height HomeDark.dc.html)"
@@ -58,17 +70,39 @@ check "実測値が無いアートボードは下限" 844 "$(board_height Tokens
 check "アートボードの HTML の高さも実測値" 1 "$(grep -c 'height: 845px' "$COPY/TokensDark.dc.html")"
 
 # measure-and-shoot.sh: 全部が成功する時は exit 0 で、測った高さが heights.json と canvas.json に入り、PNG が 20 枚できる
-PATH="$WORK/bin:$PATH" FAKE_HEIGHT=1234 bash "$COPY/measure-and-shoot.sh" > /dev/null
+PATH="$WORK/bin:$PATH" bash "$COPY/measure-and-shoot.sh" > /dev/null
 check "成功する時の exit code" 0 "$?"
 check "測った高さが canvas.json に入る" 1234 "$(board_height SettingsLight.dc.html)"
+check "測った高さが、測ったアートボードの canvas.json に入る" 1500 "$(board_height HomeDark.dc.html)"
 check "測った高さが heights.json に入る" 1234 "$(jq -r '."Main.dc.html"' "$COPY/heights.json")"
 check "PNG の数" 20 "$(find "$COPY/../png" -name '*.png' | wc -l | tr -d ' ')"
+check "PNG の名前はアートボードの名前" 1 "$(find "$COPY/../png" -name 'HomeDark.png' | wc -l | tr -d ' ')"
+check "測る時は下限の高さの画面 (20 枚)" 20 "$(grep -c '^set viewport 390 844 2$' "$WORK/set.log")"
+check "撮る時は測った高さの画面 (HomeDark の 1 枚)" 1 "$(grep -c '^set viewport 390 1500 2$' "$WORK/set.log")"
+check "撮る時は測った高さの画面 (ほかの 19 枚)" 19 "$(grep -c '^set viewport 390 1234 2$' "$WORK/set.log")"
 
-# measure-and-shoot.sh: 開けない・測れない・撮れない時はどれも exit 1
-for subcommand in open eval screenshot; do
+# build.mjs の配置: 横は幅 390 + 間隔 80 ずつ、下の段は上の段の一番高いアートボード (1234) + 段の間 420、段の題の幅は段の端から端まで
+check "1 段目の 2 枚目の x" 470 "$(jq -r '.boards["OnboardingAlarmsDark.dc.html"].x' "$COPY/canvas.json")"
+check "1 段目の y" 0 "$(jq -r '.boards["Main.dc.html"].y' "$COPY/canvas.json")"
+check "2 段目の y" 1654 "$(jq -r '.boards["HomeDark.dc.html"].y' "$COPY/canvas.json")"
+check "ライトのアートボードのページ" light "$(jq -r '.boards["HomeLight.dc.html"].page' "$COPY/canvas.json")"
+check "1 段目の題の幅 (4 枚)" 1800 "$(jq -r '.notes["onboarding-dark"].maxW' "$COPY/canvas.json")"
+check "2 段目の題の幅 (6 枚)" 2740 "$(jq -r '.notes["app-dark"].maxW' "$COPY/canvas.json")"
+check "2 段目の題の y" 1354 "$(jq -r '.notes["app-light"].y' "$COPY/canvas.json")"
+
+# build.mjs: レシピのスニペットの {{ は、カンバスが値の差し込みの記法として読まない形に置き換える
+check "スニペットに {{ secrets が残らない" 0 "$(grep -c '{{ secrets' "$COPY/RecipeDetailDark.dc.html")"
+check "スニペットの {{ を置き換えた数" 3 "$(grep -o '{&#123;' "$COPY/RecipeDetailDark.dc.html" | wc -l | tr -d ' ')"
+
+# measure-and-shoot.sh: 画面の大きさを変えられない・開けない・測れない・撮れない時はどれも exit 1
+for subcommand in set open eval screenshot; do
   PATH="$WORK/bin:$PATH" FAKE_FAIL="$subcommand" bash "$COPY/measure-and-shoot.sh" > /dev/null
   check "agent-browser $subcommand が失敗する時の exit code" 1 "$?"
 done
+
+# measure-and-shoot.sh: build.mjs が失敗する時は exit 1
+PATH="$WORK/failing-node:$WORK/bin:$PATH" bash "$COPY/measure-and-shoot.sh" > /dev/null
+check "build.mjs が失敗する時の exit code" 1 "$?"
 
 echo "failures=$failures"
 [ "$failures" -eq 0 ]

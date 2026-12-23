@@ -95,7 +95,7 @@ function primaryButton(theme, text, iconName) {
   return `<button type="button" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 20px; border: 0; border-radius: 28px; background: ${theme.fg}; color: ${theme.bg}; font-family: ${BODY}; font-size: 17px; font-weight: 600; line-height: 22px">${iconName ? icon(iconName, 20, theme.bg) : ''}${text}</button>`;
 }
 
-/** 副ボタン (枠だけの丸ボタン)。`height` は px、`color` は文字と枠の色 */
+/** 副ボタン (枠だけの丸ボタン)。`height` は px、`color` は文字の色。枠も同じ色にするが、`color` が本文の色 (`theme.fg`) の時だけ枠を `theme.ruleStrong` に弱める */
 function secondaryButton(theme, text, height, color) {
   return `<button type="button" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: ${height}px; padding: 0 18px; border: 1.5px solid ${color === theme.fg ? theme.ruleStrong : color}; border-radius: ${height / 2}px; background: none; color: ${color}; font-family: ${BODY}; font-size: 16px; font-weight: 600">${text}</button>`;
 }
