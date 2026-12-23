@@ -292,10 +292,10 @@ struct APITokenView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
-            if let secret {
+            if let copySecret = model.tokenCardCopySecret(token: token) {
                 // ja: トークンをコピー
                 CopyButton(title: Text("Copy token"), style: SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight)) {
-                    secret
+                    copySecret
                 }
                 .accessibilityIdentifier("api_token_copy_\(token.id)")
             }

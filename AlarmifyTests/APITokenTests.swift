@@ -19,6 +19,11 @@ final class APITokenTests: XCTestCase {
         XCTAssertTrue(example.contains("http://127.0.0.1:5410/demo-alarmify/asia-northeast1/alarmsApi/v1/alarms"), example)
     }
 
+    /// `token` と id だけが違うトークン (id は "another")。別のトークンとして扱われることを確かめるテストで使う
+    private func anotherToken(like token: APIToken) -> APIToken {
+        APIToken(id: "another", name: token.name, prefix: token.prefix, createdAt: token.createdAt, lastUsedAt: nil, quietHours: nil)
+    }
+
     /// keychain に触れずに平文の保存を確かめるための、メモリ上の置き場
     @MainActor
     private func inMemorySecretStore() -> APITokenSecretStore {
@@ -65,7 +70,7 @@ final class APITokenTests: XCTestCase {
         await model.issue(name: "")
         let issuedToken = try XCTUnwrap(model.issued).token
 
-        XCTAssertNil(model.secret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
+        XCTAssertNil(model.secret(token: anotherToken(like: issuedToken)))
     }
 
     /// 保存できた時だけ「保存済み」と案内する。保存しない置き場 (スタブ) では案内しない
@@ -199,6 +204,47 @@ final class APITokenTests: XCTestCase {
         store.save("secret-b", "b")
         XCTAssertEqual(store.firstSecret(tokens: tokens), "secret-b")
         XCTAssertNil(APITokenSecretStore.disabled.firstSecret(tokens: tokens))
+    }
+
+    /// 発行直後はトークンのカードにコピーのボタンを出さず (上の「新しいトークン」のカードにある)、そのカードを閉じた後は出す
+    @MainActor
+    func testTokenCardCopySecretIsHiddenWhileTheIssuedCardIsShown() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+
+        await model.issue(name: "")
+        let issued = try XCTUnwrap(model.issued)
+        XCTAssertNil(model.tokenCardCopySecret(token: issued.token))
+
+        model.dismissIssued()
+        XCTAssertEqual(model.tokenCardCopySecret(token: issued.token), issued.secret)
+    }
+
+    /// 発行直後のカードが出ている間も、ほかのトークン (平文がこの端末にある) のカードにはコピーのボタンを出す
+    @MainActor
+    func testTokenCardCopySecretStaysForOtherTokensWhileTheIssuedCardIsShown() async throws {
+        let store = inMemorySecretStore()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: store)
+        store.save("alm_other_secret", "another")
+
+        await model.issue(name: "")
+        let issuedToken = try XCTUnwrap(model.issued).token
+
+        XCTAssertEqual(
+            model.tokenCardCopySecret(token: anotherToken(like: issuedToken)),
+            "alm_other_secret"
+        )
+    }
+
+    /// 平文がこの端末に無いトークン (別の端末で発行した等) のカードには、発行直後でなくてもコピーのボタンを出さない
+    @MainActor
+    func testTokenCardCopySecretIsNilWithoutASavedSecret() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+
+        await model.issue(name: "")
+        let issuedToken = try XCTUnwrap(model.issued).token
+        model.dismissIssued()
+
+        XCTAssertNil(model.tokenCardCopySecret(token: anotherToken(like: issuedToken)))
     }
 
     /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない
