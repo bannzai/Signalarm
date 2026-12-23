@@ -29,6 +29,7 @@ board_height() {
 }
 
 # 偽物の agent-browser。FAKE_FAIL に書いたサブコマンド (set / open / eval / screenshot) だけを失敗させる。
+# FAKE_FAIL=set-on-shoot の時は、set.log に 20 行 (計測の 20 枚の分) が溜まった後の set だけを失敗させる。
 # set は引数を、自分の 1 つ上のディレクトリの set.log に残す。eval は中身の高さとして、直前に開いたのが
 # HomeDark.dc.html なら 1500、ほかは 1234 を返す (どちらも下限の 844 より大きい任意の値で、
 # アートボードごとの対応の取り違えを見分けるために 2 つにしている)。screenshot は渡されたパスに空のファイルを作る
@@ -36,7 +37,10 @@ cat > "$WORK/bin/agent-browser" <<'FAKE'
 #!/usr/bin/env bash
 STATE="$(cd "$(dirname "$0")/.." && pwd)"
 case "$1" in
-  set) [ "${FAKE_FAIL:-}" = set ] && exit 1; echo "$*" >> "$STATE/set.log" ;;
+  set)
+    [ "${FAKE_FAIL:-}" = set ] && exit 1
+    [ "${FAKE_FAIL:-}" = set-on-shoot ] && [ "$(wc -l < "$STATE/set.log")" -ge 20 ] && exit 1
+    echo "$*" >> "$STATE/set.log" ;;
   open) [ "${FAKE_FAIL:-}" = open ] && exit 1; echo "$2" > "$STATE/opened" ;;
   eval)
     [ "${FAKE_FAIL:-}" = eval ] && exit 0
@@ -50,8 +54,15 @@ exit 0
 FAKE
 chmod +x "$WORK/bin/agent-browser"
 
-# 必ず失敗する偽物の node。build.mjs が失敗した時の扱いを確かめるのに使う
-printf '#!/usr/bin/env bash\nexit 1\n' > "$WORK/failing-node/node"
+# 偽物の node。build.mjs が失敗した時の扱いを確かめるのに使う。FAKE_NODE_OK_CALLS 回までは REAL_NODE (本物の node) に渡し、
+# その後の呼び出しを失敗させる。呼んだ回数は、自分の 1 つ上のディレクトリの node-calls に 1 行ずつ残す
+cat > "$WORK/failing-node/node" <<'FAKE'
+#!/usr/bin/env bash
+STATE="$(cd "$(dirname "$0")/.." && pwd)"
+echo call >> "$STATE/node-calls"
+[ "$(wc -l < "$STATE/node-calls")" -gt "$FAKE_NODE_OK_CALLS" ] && exit 1
+exec "$REAL_NODE" "$@"
+FAKE
 chmod +x "$WORK/failing-node/node"
 
 # build.mjs: heights.json が無い時は全部が下限の高さになり、ダークのコンセプトだけが Main.dc.html になる
@@ -93,6 +104,18 @@ check "1 段目の題の幅 (4 枚)" 1800 "$(jq -r '.notes["onboarding-dark"].ma
 check "2 段目の題の幅 (6 枚)" 2740 "$(jq -r '.notes["app-dark"].maxW' "$COPY/canvas.json")"
 check "2 段目の題の y" 1354 "$(jq -r '.notes["app-light"].y' "$COPY/canvas.json")"
 
+# build.mjs の部品の分岐: 副ボタンの枠の色、紙片の折り返し、プランの選択、行のリンクとボタン、進捗の点
+check "破壊的な副ボタン (Revoke) の枠は文字と同じ赤" 1 "$(grep -c 'border: 1.5px solid #FF6961' "$COPY/TokensDark.dc.html")"
+check "本文の色の副ボタンの枠は弱い罫線の色" 0 "$(grep -c 'border: 1.5px solid #F5F5F2;' "$COPY/TokensDark.dc.html")"
+check "トークンの紙片は折り返す" 1 "$(grep -c 'white-space: pre-wrap' "$COPY/TokensDark.dc.html")"
+check "レシピのスニペットは折り返さない" 0 "$(grep -c 'white-space: pre-wrap' "$COPY/RecipeDetailDark.dc.html")"
+check "選択中のプランは 1 つ" 1 "$(grep -o 'aria-pressed="true"' "$COPY/PaywallDark.dc.html" | wc -l | tr -d ' ')"
+check "ホームの API tokens の行は API トークンの画面へのリンク" 1 "$(grep -c '<a href="TokensDark.dc.html"' "$COPY/HomeDark.dc.html")"
+check "ライトのホームの行はライトの画面へのリンク" 1 "$(grep -c '<a href="TokensLight.dc.html"' "$COPY/HomeLight.dc.html")"
+check "最初の画面の進捗の長い点は 1 つ" 1 "$(grep -o 'width: 24px; height: 8px' "$COPY/Main.dc.html" | wc -l | tr -d ' ')"
+check "最後の画面の進捗は 4 つとも塗り" 0 "$(grep -o 'height: 8px; border-radius: 4px; background: rgba' "$COPY/OnboardingTokenDark.dc.html" | wc -l | tr -d ' ')"
+check "最初の画面の進捗の塗りでない点は 3 つ" 3 "$(grep -o 'height: 8px; border-radius: 4px; background: rgba' "$COPY/Main.dc.html" | wc -l | tr -d ' ')"
+
 # build.mjs: レシピのスニペットの {{ は、カンバスが値の差し込みの記法として読まない形に置き換える
 check "スニペットに {{ secrets が残らない" 0 "$(grep -c '{{ secrets' "$COPY/RecipeDetailDark.dc.html")"
 check "スニペットの {{ を置き換えた数" 3 "$(grep -o '{&#123;' "$COPY/RecipeDetailDark.dc.html" | wc -l | tr -d ' ')"
@@ -103,9 +126,18 @@ for subcommand in set open eval screenshot; do
   check "agent-browser $subcommand が失敗する時の exit code" 1 "$?"
 done
 
-# measure-and-shoot.sh: build.mjs が失敗する時は exit 1
-PATH="$WORK/failing-node:$WORK/bin:$PATH" bash "$COPY/measure-and-shoot.sh" > /dev/null
-check "build.mjs が失敗する時の exit code" 1 "$?"
+# measure-and-shoot.sh: 計測は通り、撮影の段でだけ画面の大きさを変えられない時も exit 1
+: > "$WORK/set.log"
+PATH="$WORK/bin:$PATH" FAKE_FAIL=set-on-shoot bash "$COPY/measure-and-shoot.sh" > /dev/null
+check "撮影の段だけ set が失敗する時の exit code" 1 "$?"
+
+# measure-and-shoot.sh: build.mjs が 1 回目 (計測の前) で失敗する時と、2 回目 (計測の後の作り直し) で失敗する時は exit 1
+for ok_calls in 0 1; do
+  : > "$WORK/node-calls"
+  REAL_NODE="$(command -v node)" FAKE_NODE_OK_CALLS="$ok_calls" PATH="$WORK/failing-node:$WORK/bin:$PATH" bash "$COPY/measure-and-shoot.sh" > /dev/null
+  check "build.mjs が $((ok_calls + 1)) 回目で失敗する時の exit code" 1 "$?"
+  check "build.mjs が $((ok_calls + 1)) 回目で失敗する時に呼ばれた回数" "$((ok_calls + 1))" "$(wc -l < "$WORK/node-calls" | tr -d ' ')"
+done
 
 echo "failures=$failures"
 [ "$failures" -eq 0 ]

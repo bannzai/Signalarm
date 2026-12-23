@@ -163,7 +163,7 @@ function onboardingTop(theme, stepLabel, step) {
   return `${safeArea()}
 <div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 24px; flex-shrink: 0">
   ${label(stepLabel, theme.signalText)}
-  <div style="display: flex; gap: 6px" role="img" aria-label="Screen ${step} of 4">${[1, 2, 3, 4].map((n) => `<div style="width: ${n === step ? 24 : 8}px; height: 8px; border-radius: 4px; background: ${n <= step ? theme.fg : theme.ruleStrong}"></div>`).join('')}</div>
+  <div style="display: flex; gap: 6px" role="img" aria-label="Screen ${step} of 4">${[1, 2, 3, 4].map((dotStep) => `<div style="width: ${dotStep === step ? 24 : 8}px; height: 8px; border-radius: 4px; background: ${dotStep <= step ? theme.fg : theme.ruleStrong}"></div>`).join('')}</div>
 </div>`;
 }
 
@@ -390,7 +390,10 @@ ${recipeSnippet(theme, '.github/workflows/deploy.yml', `      - name: Ring my iP
           curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \\
             -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
             -H "Content-Type: application/json" \\
-            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`.replaceAll('{{', '{&#123;'))}
+            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`
+    // カンバスは `{{ path }}` を値の差し込みとして読む (カンバスの型の reference/format.md「Holes」) ため、GitHub Actions の `${{ }}` の 2 つ目の `{` を文字参照にする。
+    // 同じ support.js で開いて撮った png/RecipeDetail*.png に `${{ github.workflow }}` がそのまま出ることを確かめた
+    .replaceAll('{{', '{&#123;'))}
 <div style="height: 40px; flex-shrink: 0"></div>`);
 }
 
@@ -504,6 +507,7 @@ function boardHeight(name) {
 /** カンバスの索引。ページはダークとライトの 2 つ */
 const canvas = {
   v: 3,
+  // 作った日 (2026-12-24)。再実行で同じ canvas.json になるよう、実行した時刻ではなく固定の値にする
   createdOnFiles: { v: 1, at: '2026-12-24T00:00:00Z' },
   title: 'Signalarm 全画面デザイン案 (Fable 5.2)',
   launch: { view: 'canvas', page: 'dark' },

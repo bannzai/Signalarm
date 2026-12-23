@@ -3,7 +3,7 @@
 # 冪等: 同じアートボードからは同じ heights.json を書き、同名の PNG を上書きする。
 # PNG は実行のたびに文字の縁の描画が少し変わり、バイト単位では一致しないことがある (3 枚の実測で 1 枚あたり 36〜115 画素)。
 # agent-browser のセッション名は worktree 名 (~/.claude/documents/rules/agent-browser-session-naming.md)。
-# 開けなかった・撮れなかったアートボードが 1 つでもあれば exit 1 で終わる
+# 画面の大きさを変えられなかった・開けなかった・高さを測れなかった・撮れなかったアートボードが 1 つでもある時と、build.mjs が失敗した時は exit 1 で終わる
 set -u
 CANVAS="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(git -C "$CANVAS" rev-parse --show-toplevel)"
