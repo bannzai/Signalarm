@@ -153,12 +153,13 @@ renderVals() { return {}; }
 };
 
 // ---- オンボーディング共通 ----
-const onboarding = (theme, step, { eyebrow, title, lead, visual, buttons }) => {
-  const ui = components(theme);
-  return `<div style="height: 54px; flex-shrink: 0"></div>
+// オンボーディングの 1 ページの本文の HTML。step は 0 から 3 のページの番号で、上端の進み具合の点と `01 / 04` の表示に使う。
+// eyebrow・title・lead は見出しの文言、visual はページの中ほどに置く図の HTML、buttons は下端に並べるボタンの HTML
+const onboarding = (theme, step, { eyebrow, title, lead, visual, buttons }) =>
+  `<div style="height: 54px; flex-shrink: 0"></div>
 <div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 24px; flex-shrink: 0"><span style="display: flex; gap: 6px; flex: 1">${([0, 1, 2, 3].map((i) => `<span style="flex: 1; height: 4px; border-radius: 2px; background: ${i <= step ? theme.accent : theme.hair2}"></span>`).join(""))}</span><span style="font-family: ${mono}; font-size: 11px; color: ${theme.fg3}; letter-spacing: 0.08em">0${step + 1} / 04</span></div>
 <div style="padding: 28px 24px 0; display: flex; flex-direction: column; gap: 12px">
-${ui.label(eyebrow, theme.accentText)}
+${components(theme).label(eyebrow, theme.accentText)}
 <h1 style="margin: 0; font-size: 30px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">${title}</h1>
 <p style="margin: 0; font-size: 16px; line-height: 26px; color: ${theme.fg2}">${lead}</p>
 </div>
@@ -166,7 +167,6 @@ ${ui.label(eyebrow, theme.accentText)}
 ${visual}
 <div style="flex-grow: 1; min-height: 24px"></div>
 <div style="padding: 0 24px; display: flex; flex-direction: column; gap: 4px">${buttons}</div>`;
-};
 
 // オンボーディングの権限の説明カード。rows は許可すると何ができるかの文の配列
 const permissionCard = (theme, iconName, header, rows) => {
@@ -186,6 +186,7 @@ const fireNote = "このコマンドを送ると、1 分後にこの iPhone の�
 // 画面の名前から、その画面の本文の HTML を返す関数への対応
 const screens = {
   OnboardingConcept: (theme, ui) => {
+    // 仕組みの図の 1 段 (アイコンの台・題・補足)。hot は強調する段、subMono は補足を等幅にする、last は下へ伸ばす線を描かない
     const node = (iconName, title, sub, { hot = false, subMono = false, last = false } = {}) =>
       `<div style="display: flex; gap: 16px; align-items: stretch">
 <div style="display: flex; flex-direction: column; align-items: center; width: 52px; flex-shrink: 0">
@@ -249,7 +250,9 @@ ${ui.code(curl, { copyID: "onboarding_curl_copy" })}</div>`,
     });
   },
   Home: (theme, ui) => {
+    // 履歴の状態の種類から、状態の点の色
     const status = (kind) => ({ rang: theme.accent, scheduled: theme.info, skipped: theme.fg4, failed: theme.danger }[kind]);
+    // 連携の 2 枚のタイルの 1 枚 (アイコン・題・値)。id は accessibilityIdentifier
     const tile = (iconName, title, value, id) => `<a href="#" data-a11y="${id}" style="flex: 1; background: ${theme.panel}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 18px; color: ${theme.fg}; text-decoration: none"><div style="display: flex; justify-content: space-between; align-items: flex-start">${ui.iconTile(iconName, { accent: true, size: 40 })}${ui.chev()}</div><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">${title}</span>${value ? `<span style="font-family: ${mono}; font-size: 12px; color: ${theme.fg3}">${value}</span>` : `<span style="height: 18px"></span>`}</div></a>`;
     return `${ui.nav({ large: "Signalarm", trailing: `<span data-a11y="open_settings" aria-label="設定" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("gear", 22, theme.accentText)}</span>` })}
 <div data-a11y="home_attention_notification_permission" style="margin: 8px 16px 0; background: ${theme.panel}; border-radius: 20px; padding: 14px 14px 14px 16px; display: flex; gap: 12px; align-items: center; box-shadow: inset 0 0 0 1px ${theme.accentSoft}">
@@ -267,12 +270,12 @@ ${ui.card(`<div style="padding: 2px 0">${([
       ["Deploy finished", "12月24日 9:12", "alm_9f2c", "鳴りました", "rang"],
       ["Release window opens in 1 hour", "12月24日 8:30", "alm_9f2c", "この iPhone に登録済み", "scheduled"],
       ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
-    ].map(([title, date, prefix, st, k], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
-<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(k)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
+    ].map(([title, date, prefix, statusText, statusKind], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
+<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
 <div style="flex: 1; min-width: 0; padding: 14px 0; ${i < hist.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
 <span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${title}</span>
 <div style="display: flex; gap: 10px; align-items: center; font-size: 12px; color: ${theme.fg3}"><span>${date}</span><span style="font-family: ${mono}">${prefix}</span></div>
-<div style="font-size: 13px; color: ${theme.fg2}; font-weight: 500">${st}</div>
+<div style="font-size: 13px; color: ${theme.fg2}; font-weight: 500">${statusText}</div>
 </div></div>`).join(""))}</div>${ui.divider(0)}${ui.row({ title: "それより前の履歴は Pro で見られます", id: "home_history_upgrade", titleColor: theme.accentText })}`)}
 ${ui.section("連携")}
 <div style="display: flex; gap: 12px; padding: 0 16px">${tile("key", "API トークン", "1", "account_api_tokens")}${tile("plug", "連携レシピ", "", "open_recipes")}</div>`;
@@ -304,7 +307,7 @@ ${ui.footnote("無料プランはトークン 1 つと月 50 回のアラーム�
   },
   Recipes: (theme, ui) => {
     // レシピの連携先の 2 文字の頭文字の台
-    const monogram = (s) => `<span style="width: 40px; height: 40px; border-radius: 12px; background: ${theme.inset}; display: flex; align-items: center; justify-content: center; font-family: ${mono}; font-size: 13px; font-weight: 600; color: ${theme.fg2}; flex-shrink: 0">${s}</span>`;
+    const monogram = (letters) => `<span style="width: 40px; height: 40px; border-radius: 12px; background: ${theme.inset}; display: flex; align-items: center; justify-content: center; font-family: ${mono}; font-size: 13px; font-weight: 600; color: ${theme.fg2}; flex-shrink: 0">${letters}</span>`;
     return `${ui.nav({ back: "Signalarm", title: "連携レシピ" })}
 <p style="margin: 12px 24px 18px; font-size: 15px; line-height: 26px; color: ${theme.fg2}">どのレシピも最後は <span style="font-family: ${mono}; font-size: 13px; color: ${theme.accentText}; background: ${theme.accentSoft}; padding: 2px 6px; border-radius: 6px">POST /v1/alarms</span> への 1 リクエストです。スニペットにはトークンが埋め込まれています。</p>
 ${ui.card(([
@@ -314,12 +317,14 @@ ${ui.card(([
       ["Shortcuts", "「URL の内容を取得」アクションで鳴らす", "SC", "shortcuts"],
       ["Grafana", "アラートの発火時に鳴らす Webhook 通知先", "GF", "grafana"],
       ["Uptime Kuma", "モニターがダウンした時に鳴らす Webhook 通知", "UK", "uptimeKuma"],
-    ]).map(([n, s, m, id], i) => (i ? ui.divider(68) : "") + ui.row({ title: `<span style="font-weight: 600">${n}</span>`, sub: s, lead: monogram(m), id: `recipe_${id}` })).join(""))}
+    ]).map(([recipeName, recipeDescription, recipeMonogram, id], i) => (i ? ui.divider(68) : "") + ui.row({ title: `<span style="font-weight: 600">${recipeName}</span>`, sub: recipeDescription, lead: monogram(recipeMonogram), id: `recipe_${id}` })).join(""))}
 ${ui.section("リファレンス")}
 ${ui.card(ui.row({ title: "API リファレンス", id: "recipes_api_reference", lead: ui.iconTile("book", { size: 32 }), chevron: false, trail: `<span style="display: flex">${icon("external", 16, theme.fg4, 2)}</span>` }))}`;
   },
   RecipeDetail: (theme, ui) => {
-    const snippet = (lbl, body, i, wrap = true) => `<div style="padding: 20px 24px 8px; font-family: ${mono}; font-size: 12px; color: ${theme.fg2}">${lbl}</div><div style="padding: 0 16px">${ui.code(body, { copyID: `recipe_copy_githubActions_${i}`, wrap })}</div>`;
+    // 手順の 1 つのスニペット (ラベルとコードブロック)。index はコピーボタンの accessibilityIdentifier の番号。
+    // wrap の既定 true は、短いコマンドを画面の幅で折り返して横スクロールを出さないため (YAML だけは字下げを保つため false で渡す)
+    const snippet = (snippetLabel, body, index, wrap = true) => `<div style="padding: 20px 24px 8px; font-family: ${mono}; font-size: 12px; color: ${theme.fg2}">${snippetLabel}</div><div style="padding: 0 16px">${ui.code(body, { copyID: `recipe_copy_githubActions_${index}`, wrap })}</div>`;
     return `${ui.nav({ back: "連携レシピ", title: "GitHub Actions", trailing: `<span data-a11y="recipe_open_web" aria-label="Web でこのレシピを見る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("external", 20, theme.accentText)}</span>` })}
 ${ui.section("手順")}
 ${ui.card(([
@@ -341,6 +346,7 @@ ${snippet(".github/workflows/deploy.yml", `      - name: Ring my iPhone
             -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`, 2, false)}`;
   },
   Settings: (theme, ui) => {
+    // 設定の 1 行 (題と右端の値)。id は accessibilityIdentifier
     const line = (title, value, id) => `<div data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px"><span style="flex: 1; font-size: 16px">${title}</span>${value}</div>`;
     return `${ui.nav({ back: "Signalarm", title: "設定" })}
 ${ui.section("プラン")}
@@ -362,7 +368,8 @@ ${ui.card(["利用規約", "プライバシーポリシー", "特定商取引法
 <div style="padding: 0 16px">${ui.btn("アカウントを削除", { id: "settings_delete_account", kind: "danger", height: 52 })}</div>`;
   },
   ContactUs: (theme, ui) => {
-    const pill = (x, on, id) => `<button data-a11y="contact_us_type_${id}" style="flex: 1; height: 44px; padding: 0 6px; border: 0; border-radius: 999px; font-family: ${sans}; font-size: 13px; font-weight: ${on ? 600 : 500}; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; ${on ? `background: ${theme.accent}; color: ${theme.onAccent}` : `background: ${theme.panel}; color: ${theme.fg2}; box-shadow: inset 0 0 0 1px ${theme.hair2}`}">${on ? icon("check", 13, theme.onAccent, 2.4) : ""}${x}</button>`;
+    // お問い合わせの種別の 1 つのカプセル。selected で選んだ見た目にし、id は種別の rawValue
+    const pill = (typeLabel, selected, id) => `<button data-a11y="contact_us_type_${id}" style="flex: 1; height: 44px; padding: 0 6px; border: 0; border-radius: 999px; font-family: ${sans}; font-size: 13px; font-weight: ${selected ? 600 : 500}; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; ${selected ? `background: ${theme.accent}; color: ${theme.onAccent}` : `background: ${theme.panel}; color: ${theme.fg2}; box-shadow: inset 0 0 0 1px ${theme.hair2}`}">${selected ? icon("check", 13, theme.onAccent, 2.4) : ""}${typeLabel}</button>`;
     return `${ui.nav({ back: "設定", title: "お問い合わせ" })}
 ${ui.section("種別")}
 <div style="display: flex; gap: 8px; padding: 0 16px">${pill("バグ・不具合", true, "bug")}${pill("ご意見・ご要望", false, "feedback")}${pill("その他", false, "other")}</div>
@@ -378,7 +385,9 @@ ${ui.section("メールで問い合わせる")}
 ${ui.card(ui.row({ title: "bannzai.app@gmail.com", id: "contact_us_email_link", lead: ui.iconTile("mail", { size: 32 }) }))}`;
   },
   Paywall: (theme, ui) => {
+    // ペイウォールの特典の 2×2 のタイルの 1 枚
     const benefit = (iconName, text) => `<div style="background: ${theme.panel}; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px">${ui.iconTile(iconName, { accent: true, size: 36 })}<span style="font-size: 14px; line-height: 20px; font-weight: 600">${text}</span></div>`;
+    // ペイウォールのプランの 1 枚。chipText の既定 "" はチップを出さない (年額のプランだけが「おすすめ」のチップを持つ)
     const plan = ({ name, chipText = "", note, price, period, selected, id }) => `<button data-a11y="${id}" style="width: 100%; border: 0; border-radius: 20px; padding: 16px; text-align: left; font-family: ${sans}; color: ${theme.fg}; display: flex; align-items: center; gap: 14px; ${selected ? `background: ${theme.tint}; box-shadow: inset 0 0 0 2px ${theme.accent}` : `background: ${theme.panel}; box-shadow: inset 0 0 0 1px ${theme.hair2}`}">
 <span style="width: 24px; height: 24px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; ${selected ? `background: ${theme.accent}` : `box-shadow: inset 0 0 0 2px ${theme.hair2}`}">${selected ? icon("check", 14, theme.onAccent, 2.6) : ""}</span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; gap: 8px; align-items: center"><span style="font-size: 17px; font-weight: 600">${name}</span>${chipText ? ui.chip(chipText, { filled: true }) : ""}</span><span style="font-size: 12px; line-height: 17px; color: ${theme.fg3}">${note}</span></span>
@@ -405,7 +414,7 @@ ${plan({ name: "月額", note: "いつでも解約できます", price: "[月額
 
 // ---- 表紙 (Main) : 案の名前とトークン ----
 const mainBoard = () => {
-  const dark = themes.dark, light = themes.light;
+  const dark = themes.dark;
   // 色見本 1 つ (色の面と、役割の名前と値)
   const swatch = (name, hex, theme) => `<div style="display: flex; flex-direction: column; gap: 6px"><span style="width: 100%; height: 56px; border-radius: 14px; background: ${hex}; box-shadow: inset 0 0 0 1px ${theme.hair2}"></span><span style="font-family: ${mono}; font-size: 11px; color: ${dark.fg2}">${name}</span><span style="font-family: ${mono}; font-size: 11px; color: ${dark.fg3}">${hex}</span></div>`;
   // 1 つのテーマの色見本を横に並べた行
@@ -432,7 +441,7 @@ body{margin:0}
 <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: ${mono}; font-size: 64px; font-weight: 500; letter-spacing: -0.04em; color: ${dark.accentText}">11:30</span><span style="color: ${dark.fg2}">午前 · 今日</span></div>
 </div>
 ${rowOf(dark, "DARK")}
-${rowOf(light, "LIGHT")}
+${rowOf(themes.light, "LIGHT")}
 <div style="display: flex; gap: 32px; font-size: 13px; color: ${dark.fg2}"><span>本文 Inter / Noto Sans JP (アプリでは SF Pro とヒラギノ)</span><span style="font-family: ${mono}">数字・ラベル JetBrains Mono (アプリでは SF Mono)</span><span>角丸 カード 20 / ボタン カプセル</span></div>
 </div>
 </x-dc>
@@ -544,6 +553,7 @@ const describeColor = (value, theme) => {
 };
 const tokensPath = join(outDir, "..", "tokens.md");
 const [beforeTable, rest] = readFileSync(tokensPath, "utf8").split("<!-- colors:begin -->\n");
+if (rest === undefined || !rest.includes("<!-- colors:end -->")) throw new Error(`${tokensPath} に <!-- colors:begin --> と <!-- colors:end --> の行が無い`);
 writeFileSync(tokensPath, [
   beforeTable,
   "<!-- colors:begin -->\n",
