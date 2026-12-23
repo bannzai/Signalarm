@@ -1,6 +1,7 @@
 import type { DocumentSnapshot, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { FieldPath } from "firebase-admin/firestore";
+import type { Message } from "firebase-admin/messaging";
 import { collections, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
@@ -65,29 +66,43 @@ export function devicePushesOf(
     .filter(({ device, alarm }) => !(alarm.action === "cancel" && alarmlessDeviceIDs.includes(device.deviceId)));
 }
 
+/** ユーザー uid の端末へアラームの指示 pushes を送る。失敗と届かない端末の扱いは sendToDevices と同じ */
+export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Promise<PushResult> {
+  const mode = deps.pushDeliveryMode();
+  return sendToDevices(
+    deps,
+    uid,
+    pushes.map(({ device }) => device),
+    pushes.map(({ device, alarm }) =>
+      buildAlarmMessage({
+        fcmToken: device.fcmToken,
+        id: alarm.id,
+        action: alarm.action,
+        fireAt: alarm.fireAt,
+        title: alarm.title,
+        mode,
+      }),
+    ),
+  );
+}
+
 /**
- * ユーザー uid の端末へ push を送り、FCM が登録されていないと返した端末を、アプリが登録し直すまで送り先から外す (clearUnregisteredFCMTokens)。
+ * ユーザー uid の端末 devices へ messages (devices の端末宛て) を送り、FCM が登録されていないと返した端末を、アプリが登録し直すまで送り先から外す (clearUnregisteredFCMTokens)。
  * 外さないと、届かない端末へ送り続けるため。
  * 配送の失敗で登録そのものを失敗させると、呼び出し側が id を受け取れないまま再試行して二重登録になるため、
  * 例外は結果として持ち帰る
  */
-export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Promise<PushResult> {
-  const mode = deps.pushDeliveryMode();
-  const messages = pushes.map(({ device, alarm }) =>
-    buildAlarmMessage({
-      fcmToken: device.fcmToken,
-      id: alarm.id,
-      action: alarm.action,
-      fireAt: alarm.fireAt,
-      title: alarm.title,
-      mode,
-    }),
-  );
+export async function sendToDevices(
+  deps: Deps,
+  uid: string,
+  devices: RegisteredDevice[],
+  messages: Message[],
+): Promise<PushResult> {
   const result = await deps.sendPush(messages).catch((error: unknown): PushResult => {
     console.error("push delivery failed", error);
     return {
       successCount: 0,
-      failureCount: pushes.length,
+      failureCount: messages.length,
       errors: [error instanceof Error ? error.message : "unknown"],
       unregisteredFCMTokens: [],
     };
@@ -98,7 +113,7 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
     unregisteredFCMTokens: await clearUnregisteredFCMTokens(
       deps.firestore,
       uid,
-      pushes.map(({ device }) => device),
+      devices,
       result.unregisteredFCMTokens,
     ).catch((error: unknown): string[] => {
       console.error("failed to clear unregistered FCM tokens", error);
@@ -215,8 +230,13 @@ export function alarmResponse(id: string, state: AlarmState, delivery: PushResul
     fire_at: state.fireAt.toISOString(),
     title: state.title,
     suppressed_by_quiet_hours: state.suppressedByQuietHours,
-    delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
+    delivery: deliveryResponse(delivery),
   };
+}
+
+/** 端末への配送の結果。応答の本文の delivery にする */
+export function deliveryResponse(delivery: PushResult): { success_count: number; failure_count: number } {
+  return { success_count: delivery.successCount, failure_count: delivery.failureCount };
 }
 
 /** 配送結果を、アラームの delivery に保存する形にする */

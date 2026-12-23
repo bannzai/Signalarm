@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { hashApiToken, isApiTokenFormat, parseBearerToken } from "../lib/apiToken.js";
 import type { Deps } from "../lib/deps.js";
 import { ApiError, badRequestFromZod, errorHandler, notFoundHandler } from "../lib/errors.js";
@@ -10,10 +10,12 @@ import {
   currentAlarmState,
   deliverCurrentState,
   deliveryTargets,
+  deliveryResponse,
   recordDelivery,
+  sendToDevices,
 } from "../lib/alarmDelivery.js";
 import { effectivePlan, monthKey, planLimits, scheduledAlarmCountInMonth } from "../lib/plan.js";
-import { buildMonthlyLimitNoticeMessage } from "../lib/push.js";
+import { buildMonthlyLimitNoticeMessage, buildNotificationOnlyMessage } from "../lib/push.js";
 import { isInQuietHours } from "../lib/quietHours.js";
 import { createRateLimiter, createRecentKeys, type RateLimit } from "../lib/rateLimit.js";
 import {
@@ -30,6 +32,8 @@ import {
   createAlarmRequestSchema,
   userSchema,
   type Alarm,
+  type Plan,
+  type User,
 } from "../schema/index.js";
 
 /**
@@ -134,9 +138,9 @@ function relativeFireAt(now: Date, fireInSeconds: number): Date {
 }
 
 /**
- * 月の上限で登録を断ったことを配送先の端末へ通知で知らせる。
- * 外部サービスには 403 が返るだけで、iPhone の持ち主は鳴らない理由に気付けないため。
- * 通知が届かなくても登録を断った結果は変わらないため、送信の失敗はログに残すだけにする
+ * 月の上限で要求 (アラームの登録か、通知だけの要求) を断ったことを配送先の端末へ通知で知らせる。
+ * 外部サービスには 403 が返るだけで、iPhone の持ち主はアラームや通知が届かない理由に気付けないため。
+ * 通知が届かなくても要求を断った結果は変わらないため、送信の失敗はログに残すだけにする
  */
 async function notifyMonthlyLimit(deps: Deps, devices: RegisteredDevice[]): Promise<void> {
   try {
@@ -144,6 +148,120 @@ async function notifyMonthlyLimit(deps: Deps, devices: RegisteredDevice[]): Prom
   } catch (error) {
     console.error("monthly limit notice delivery failed", error);
   }
+}
+
+/** 月の上限で断った要求 */
+interface LimitExceeded {
+  /** 達した月の上限 */
+  limit: number;
+  /** 断ったことを端末へ知らせるか (月ごとに最初の 1 回だけ true) */
+  notifiesDevices: boolean;
+}
+
+/**
+ * 要求を受け付けるトランザクションで、ユーザーを読み、認証に使ったトークン tokenID が今も有効かを確かめる。
+ * ユーザーが無ければ 404、認証の後に失効したトークンなら 401 を投げる
+ */
+async function activeUser(transaction: Transaction, userDocRef: DocumentReference, tokenID: string): Promise<User> {
+  const userSnapshot = await transaction.get(userDocRef);
+  if (!userSnapshot.exists) {
+    throw new ApiError(404, "not_found", "User not found");
+  }
+  // 認証の後に失効したトークンでは登録しない。トークンの文書も読むことで、失効と同時に走った登録は失効の確定の後に読み直されて断られ、
+  // 失効の前に確定した登録は失効の後の取り消し (cancelPendingAlarms) の対象に入る
+  const tokenSnapshot = await transaction.get(userDocRef.collection(collections.apiTokens).doc(tokenID));
+  if (!tokenSnapshot.exists || tokenSnapshot.get("revokedAt") !== null) {
+    throw new ApiError(401, "unauthenticated", "Invalid API token");
+  }
+  return userSchema.parse(userSnapshot.data());
+}
+
+/**
+ * プラン plan の月の上限を 1 回分使い、null を返す。上限に達していれば使わずに断る内容を返す。
+ * transaction に書き込むため、読み取りをすべて終えてから呼ぶ。冪等ではない (呼ぶたびに 1 回分使う)
+ */
+function consumeMonthlyLimit(
+  transaction: Transaction,
+  userDocRef: DocumentReference,
+  user: User,
+  plan: Plan,
+  now: Date,
+): LimitExceeded | null {
+  const currentMonth = monthKey(now);
+  const used = scheduledAlarmCountInMonth(user.monthlyUsage, currentMonth);
+  const limit = planLimits[plan].alarmsPerMonth;
+  if (used >= limit) {
+    // 断ったことを端末へ知らせるのは月ごとに最初の 1 回だけ。知らせた月を同じトランザクションで記録し、
+    // 403 はトランザクションを確定させた後に返す (ここで throw すると記録も巻き戻るため)
+    const notifiesDevices = user.monthlyLimitNotifiedMonth !== currentMonth;
+    if (notifiesDevices) {
+      transaction.update(userDocRef, { monthlyLimitNotifiedMonth: currentMonth });
+    }
+    return { limit, notifiesDevices };
+  }
+  transaction.update(userDocRef, {
+    monthlyUsage: { month: currentMonth, scheduledAlarmCount: used + 1 },
+    updatedAt: Timestamp.fromDate(now),
+  });
+  return null;
+}
+
+/** 月の上限で断った要求に 403 を投げる。月の最初の 1 回は、その前に配送先の端末へ通知で知らせる */
+async function rejectLimitExceeded(
+  deps: Deps,
+  devices: RegisteredDevice[],
+  plan: Plan,
+  limitExceeded: LimitExceeded,
+): Promise<never> {
+  if (limitExceeded.notifiesDevices) {
+    await notifyMonthlyLimit(deps, deliveryTargets(devices, plan));
+  }
+  throw new ApiError(
+    403,
+    "plan_limit_exceeded",
+    `The ${plan} plan allows up to ${limitExceeded.limit} alarms per month`,
+  );
+}
+
+/**
+ * アラームを登録せずに、題 title の通知をプランの配送先へ送り、応答の本文を返す。
+ * アラームではないため alarms に記録せず、同じ id のアラームがあっても変えない。
+ * 音を鳴らさないため、トークンの鳴らさない時間帯でも送る。
+ * 冪等ではない: 記録を持たないため再送も月の上限を 1 回分使う。端末の表示は notificationID ごとに 1 件にまとまる
+ */
+async function sendNotificationOnly(
+  deps: Deps,
+  { uid, tokenId }: ResolvedApiToken,
+  devices: RegisteredDevice[],
+  notificationID: string,
+  title: string,
+): Promise<Record<string, unknown>> {
+  const now = deps.now();
+  const userDocRef = userRef(deps.firestore, uid);
+  const { limitExceeded, plan } = await deps.firestore.runTransaction(async (transaction) => {
+    const user = await activeUser(transaction, userDocRef, tokenId);
+    const plan = effectivePlan(user, now);
+    return { limitExceeded: consumeMonthlyLimit(transaction, userDocRef, user, plan, now), plan };
+  });
+  if (limitExceeded) {
+    return rejectLimitExceeded(deps, devices, plan, limitExceeded);
+  }
+  const targets = deliveryTargets(devices, plan);
+  return {
+    id: notificationID,
+    status: "notified",
+    fire_at: null,
+    title,
+    suppressed_by_quiet_hours: false,
+    delivery: deliveryResponse(
+      await sendToDevices(
+        deps,
+        uid,
+        targets,
+        targets.map((device) => buildNotificationOnlyMessage(device.fcmToken, notificationID, title)),
+      ),
+    ),
+  };
 }
 
 /** 外部サービス向け API。認証は Bearer の API トークンのみ (App Check の対象外。ADR 0001) */
@@ -193,6 +311,10 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
 
     const alarmId = parsed.data.id ?? randomUUID();
     const title = parsed.data.title ?? null;
+    if (parsed.data.notification_only === true && title !== null) {
+      res.status(201).json(await sendNotificationOnly(deps, currentCaller(res), devices, alarmId, title));
+      return;
+    }
     // 時間帯は受け付けた時刻ではなく鳴る時刻 (fire_at / fire_in から決めた発火時刻) で判定する
     const suppressedByQuietHours = isInQuietHours(fireAt, quietHours);
     const userDocRef = userRef(deps.firestore, uid);
@@ -203,18 +325,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
     const { limitExceeded, created, plan, deliveredToDevices } = await deps.firestore.runTransaction(async (transaction) => {
-      const userSnapshot = await transaction.get(userDocRef);
-      if (!userSnapshot.exists) {
-        throw new ApiError(404, "not_found", "User not found");
-      }
-      // 認証の後に失効したトークンでは登録しない。トークンの文書も読むことで、失効と同時に走った登録は失効の確定の後に読み直されて断られ、
-      // 失効の前に確定した登録は失効の後の取り消し (cancelPendingAlarms) の対象に入る
-      const tokenSnapshot = await transaction.get(userDocRef.collection(collections.apiTokens).doc(tokenId));
-      if (!tokenSnapshot.exists || tokenSnapshot.get("revokedAt") !== null) {
-        throw new ApiError(401, "unauthenticated", "Invalid API token");
-      }
+      const user = await activeUser(transaction, userDocRef, tokenId);
       const alarmSnapshot = await transaction.get(alarmRef);
-      const user = userSchema.parse(userSnapshot.data());
       // pro は失効日時を過ぎていない間だけ (失効の webhook が遅れても上限を解除したままにしない)
       const plan = effectivePlan(user, now);
       // この id の登録を端末へ送ったことがあり、端末に残り得るか (alarms の deliveredToDevices)。
@@ -238,22 +350,10 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       }
 
       if (!suppressedByQuietHours) {
-        const currentMonth = monthKey(now);
-        const used = scheduledAlarmCountInMonth(user.monthlyUsage, currentMonth);
-        const limit = planLimits[plan].alarmsPerMonth;
-        if (used >= limit) {
-          // 断ったことを端末へ知らせるのは月ごとに最初の 1 回だけ。知らせた月を同じトランザクションで記録し、
-          // 403 はトランザクションを確定させた後に返す (ここで throw すると記録も巻き戻るため)
-          const notifiesDevices = user.monthlyLimitNotifiedMonth !== currentMonth;
-          if (notifiesDevices) {
-            transaction.update(userDocRef, { monthlyLimitNotifiedMonth: currentMonth });
-          }
-          return { limitExceeded: { limit, notifiesDevices }, created: false, plan, deliveredToDevices };
+        const limitExceeded = consumeMonthlyLimit(transaction, userDocRef, user, plan, now);
+        if (limitExceeded) {
+          return { limitExceeded, created: false, plan, deliveredToDevices };
         }
-        transaction.update(userDocRef, {
-          monthlyUsage: { month: currentMonth, scheduledAlarmCount: used + 1 },
-          updatedAt: Timestamp.fromDate(now),
-        });
       }
 
       if (alarmSnapshot.exists) {
@@ -294,14 +394,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       return { limitExceeded: null, created: true, plan, deliveredToDevices };
     });
     if (limitExceeded) {
-      if (limitExceeded.notifiesDevices) {
-        await notifyMonthlyLimit(deps, deliveryTargets(devices, plan));
-      }
-      throw new ApiError(
-        403,
-        "plan_limit_exceeded",
-        `The ${plan} plan allows up to ${limitExceeded.limit} alarms per month`,
-      );
+      await rejectLimitExceeded(deps, devices, plan, limitExceeded);
     }
 
     const state = await currentAlarmState(deps, uid, alarmId, {

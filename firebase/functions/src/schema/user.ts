@@ -4,7 +4,7 @@ import { timestampSchema } from "./firestore.js";
 export const planSchema = z.enum(["free", "pro"]);
 export type Plan = z.infer<typeof planSchema>;
 
-/** 無料プランの月間上限を判定するためのカウンタ。month が変わった時点で 0 から数え直す */
+/** 月間上限を判定するためのカウンタ。アラームの登録と通知だけの要求を合わせて数える。month が変わった時点で 0 から数え直す */
 export const monthlyUsageSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/),
   scheduledAlarmCount: z.number().int().nonnegative(),
@@ -30,7 +30,7 @@ export const userSchema = z.object({
   planEventAt: timestampSchema.optional(),
   monthlyUsage: monthlyUsageSchema,
   /**
-   * 月の上限で登録を断ったことを端末へ通知した月 (UTC の YYYY-MM)。同じ月に 2 回目以降は通知しない。
+   * 月の上限で要求 (アラームの登録か、通知だけの要求) を断ったことを端末へ通知した月 (UTC の YYYY-MM)。同じ月に 2 回目以降は通知しない。
    * 通知の導入 (#255) で追加したため、それ以前のドキュメントと、まだ一度も断っていないユーザーには無い
    */
   monthlyLimitNotifiedMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
