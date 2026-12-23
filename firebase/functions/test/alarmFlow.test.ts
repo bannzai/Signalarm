@@ -371,7 +371,10 @@ describe("外部サービス向け API", () => {
       .expect(401);
   });
 
-  it("認証の後、登録を確定する前にトークンが失効したら 401 で登録しない (失効と同時の取り消しの後に登録が残らない)", async () => {
+  it.each([
+    ["アラーム", { fire_at: toIso8601Seconds(FIRE_AT) }],
+    ["通知だけの要求", { title: "Notice", notification_only: true }],
+  ])("認証の後、%s を確定する前にトークンが失効したら 401 で登録も配送もしない (失効と同時の取り消しの後に登録が残らない)", async (_, body) => {
     await registerDevice();
     const issued = await issueApiToken();
     const firestore = context.deps.firestore;
@@ -400,13 +403,14 @@ describe("外部サービス向け API", () => {
       await request(racingExternalApi)
         .post("/v1/alarms")
         .set("authorization", `Bearer ${issued.token}`)
-        .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+        .send(body)
         .expect(401);
     } finally {
       await stopTestServer(racingExternalApi);
     }
 
     expect((await userRef(firestore, context.uid).collection(collections.alarms).get()).size).toBe(0);
+    expect(context.sentBatches).toHaveLength(0);
   });
 
   it("fire_in は受信からの秒数で発火時刻を決め、リードタイム未満は最小値へ繰り上げる", async () => {
@@ -3782,6 +3786,15 @@ describe("通知だけの要求 (notification_only)", () => {
       ).body.status,
     ).toBe("scheduled");
     expect(context.sentBatches[0][0].apns?.payload?.alarm).toBeDefined();
+  });
+
+  it.each(["failNextPush", "throwNextPush"] as const)("配送に失敗したら (%s) 201 で失敗の件数を返す", async (fail) => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    context[fail]();
+    expect(
+      (await post(issued.token, { title: "Notice", notification_only: true }).expect(201)).body.delivery,
+    ).toEqual({ success_count: 0, failure_count: 1 });
   });
 
   it("端末が未登録なら 409", async () => {

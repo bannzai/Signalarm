@@ -30,7 +30,7 @@ export const userSchema = z.object({
   planEventAt: timestampSchema.optional(),
   monthlyUsage: monthlyUsageSchema,
   /**
-   * 月の上限で登録を断ったことを端末へ通知した月 (UTC の YYYY-MM)。同じ月に 2 回目以降は通知しない。
+   * 月の上限で要求 (アラームの登録か、通知だけの要求) を断ったことを端末へ通知した月 (UTC の YYYY-MM)。同じ月に 2 回目以降は通知しない。
    * 通知の導入 (#255) で追加したため、それ以前のドキュメントと、まだ一度も断っていないユーザーには無い
    */
   monthlyLimitNotifiedMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),

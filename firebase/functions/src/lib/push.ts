@@ -125,7 +125,7 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
 }
 
 /**
- * 月の上限で登録を断ったことを知らせる通知。alarm キーを持たないため、Notification Service Extension は
+ * 月の上限で要求 (アラームの登録か、通知だけの要求) を断ったことを知らせる通知。alarm キーを持たないため、Notification Service Extension は
  * AlarmKit に触れずに通知をそのまま表示する (AlarmifyNotificationService/NotificationService.swift)。
  * 配送経路 (PushDeliveryMode) に関わらず、利用者に見せる通知として alert で送る
  */
@@ -146,7 +146,8 @@ export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
 
 /**
  * 外部サービスが送った題 title を、アラームを登録せずに表示する通知。
- * alarm キーも mutable-content も持たないため、どのビルドのアプリでも Notification Service Extension を起動せずに表示される。
+ * alarm キーも mutable-content も持たないため、どのビルドのアプリでも Notification Service Extension を起動せずに表示される
+ * (Extension に渡るのは mutable-content が 1 の時。https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification )。
  * 起こす必要の無い知らせに使うため、sound を指定せず音を鳴らさない。
  * notificationID は apns-collapse-id にする。同じ id の通知は端末で 1 件にまとまり、再送しても並ばない
  * (https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns )。

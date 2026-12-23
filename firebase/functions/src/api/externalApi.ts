@@ -10,6 +10,7 @@ import {
   currentAlarmState,
   deliverCurrentState,
   deliveryTargets,
+  deliveryResponse,
   recordDelivery,
   sendToDevices,
 } from "../lib/alarmDelivery.js";
@@ -137,9 +138,9 @@ function relativeFireAt(now: Date, fireInSeconds: number): Date {
 }
 
 /**
- * 月の上限で登録を断ったことを配送先の端末へ通知で知らせる。
- * 外部サービスには 403 が返るだけで、iPhone の持ち主は鳴らない理由に気付けないため。
- * 通知が届かなくても登録を断った結果は変わらないため、送信の失敗はログに残すだけにする
+ * 月の上限で要求 (アラームの登録か、通知だけの要求) を断ったことを配送先の端末へ通知で知らせる。
+ * 外部サービスには 403 が返るだけで、iPhone の持ち主はアラームや通知が届かない理由に気付けないため。
+ * 通知が届かなくても要求を断った結果は変わらないため、送信の失敗はログに残すだけにする
  */
 async function notifyMonthlyLimit(deps: Deps, devices: RegisteredDevice[]): Promise<void> {
   try {
@@ -258,7 +259,7 @@ async function sendNotificationOnly(
     fire_at: null,
     title,
     suppressed_by_quiet_hours: false,
-    delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
+    delivery: deliveryResponse(delivery),
   };
 }
 

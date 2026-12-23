@@ -87,7 +87,7 @@ The response is `201 Created` with `"status": "notified"` and `"fire_at": null`;
 - It goes to the same devices as alarms (see Limits below).
 - Quiet hours do not hold it back, because it makes no sound. `suppressed_by_quiet_hours` is always `false`.
 - It does not appear in the app's history and cannot be cancelled with `DELETE`. Sending the same `id` again replaces the notification on the iPhone instead of adding a second one. An alarm with the same `id` is not changed.
-- Focus and the notification settings on the iPhone apply to it, unlike an alarm.
+- Focus and the notification settings on the iPhone apply to it, unlike an alarm. It is sent at the default interruption level, which [does not break through system notification controls](https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel/active).
 
 ### Volume and ringing duration
 
@@ -96,7 +96,7 @@ There are no fields for the volume of an alarm or for how long it rings, because
 - **Volume.** An alarm rings at the iPhone's ringer volume. An Apple engineer confirmed on the developer forums that AlarmKit has no API to change it ([Is there any way to control alarm volume independently when using AlarmKit?](https://developer.apple.com/forums/thread/813519)).
 - **Duration.** The [alarm configuration](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarmconfiguration) takes a schedule, a countdown, the presentation, button actions and a sound, but no ringing duration or automatic stop (checked in the iOS 27.1 SDK). The alarm rings until it is stopped on the iPhone or iOS ends it.
 
-If you do not want a sound, use `notification_only`.
+AlarmKit does let an app choose a sound file, but Signalarm does not offer a silent or short one: how iOS plays such a file for an alarm has not been verified on a device. If you do not want a sound, use `notification_only`.
 
 ### Quiet hours
 

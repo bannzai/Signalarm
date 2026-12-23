@@ -230,8 +230,13 @@ export function alarmResponse(id: string, state: AlarmState, delivery: PushResul
     fire_at: state.fireAt.toISOString(),
     title: state.title,
     suppressed_by_quiet_hours: state.suppressedByQuietHours,
-    delivery: { success_count: delivery.successCount, failure_count: delivery.failureCount },
+    delivery: deliveryResponse(delivery),
   };
+}
+
+/** 端末への配送の結果。応答の本文の delivery にする */
+export function deliveryResponse(delivery: PushResult): { success_count: number; failure_count: number } {
+  return { success_count: delivery.successCount, failure_count: delivery.failureCount };
 }
 
 /** 配送結果を、アラームの delivery に保存する形にする */
