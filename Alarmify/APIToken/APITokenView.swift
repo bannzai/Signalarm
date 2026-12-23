@@ -292,7 +292,8 @@ struct APITokenView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
-            if let secret {
+            // 発行直後は上の「新しいトークン」のカードに同じボタンがあるため、そのカードを閉じるまでここには出さない (同じ画面にコピーのボタンを 2 つ並べない。owner の指摘 2026-12-23)
+            if let secret, model.issued?.token.id != token.id {
                 // ja: トークンをコピー
                 CopyButton(title: Text("Copy token"), style: SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight)) {
                     secret
