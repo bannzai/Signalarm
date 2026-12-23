@@ -206,7 +206,7 @@ final class APITokenTests: XCTestCase {
     func testTokenCardCopySecretIsHiddenWhileTheIssuedCardIsShown() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
 
-        await model.issue()
+        await model.issue(name: "")
         let issued = try XCTUnwrap(model.issued)
         XCTAssertNil(model.tokenCardCopySecret(token: issued.token))
 
@@ -219,7 +219,7 @@ final class APITokenTests: XCTestCase {
     func testTokenCardCopySecretIsNilWithoutASavedSecret() async throws {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
 
-        await model.issue()
+        await model.issue(name: "")
         let issuedToken = try XCTUnwrap(model.issued).token
         model.dismissIssued()
 
