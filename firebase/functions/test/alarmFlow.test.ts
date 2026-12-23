@@ -3637,3 +3637,156 @@ describe("月の上限の通知と今月の利用数", () => {
     });
   });
 });
+
+describe("通知だけの要求 (notification_only)", () => {
+  const NOTIFICATION_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
+
+  /** 外部サービス向け API の POST /v1/alarms を API トークンで呼ぶ。応答を確かめられるよう supertest の Test を返す */
+  function post(token: string, body: Record<string, unknown>) {
+    return request(externalApi).post("/v1/alarms").set("authorization", `Bearer ${token}`).send(body);
+  }
+
+  /** テストのユーザーの文書のフィールド field */
+  async function userField(field: string): Promise<unknown> {
+    return (await userRef(context.deps.firestore, context.uid).get()).get(field);
+  }
+
+  /** テストのユーザーの alarms の文書 */
+  async function alarmDocs() {
+    return (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).get()).docs;
+  }
+
+  it("題を載せた通知を音無しで送り、アラームの登録を指示せず、アラームとして記録しない", async () => {
+    await registerDevice();
+
+    expect(
+      (
+        await post((await issueApiToken()).token, {
+          id: NOTIFICATION_ID,
+          title: "Claude usage is over 90%",
+          notification_only: true,
+        }).expect(201)
+      ).body,
+    ).toEqual({
+      id: NOTIFICATION_ID,
+      status: "notified",
+      fire_at: null,
+      title: "Claude usage is over 90%",
+      suppressed_by_quiet_hours: false,
+      delivery: { success_count: 1, failure_count: 0 },
+    });
+    // payload の全体を比べる。alarm キー (アラームの登録の指示)・sound・mutable-content・content-available のどれも無いこと
+    expect(context.sentBatches).toEqual([
+      [
+        {
+          token: "fcm-token-1",
+          apns: {
+            headers: { "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": NOTIFICATION_ID },
+            payload: { aps: { alert: { title: "Signalarm", body: "Claude usage is over 90%" } } },
+          },
+        },
+      ],
+    ]);
+    expect(await alarmDocs()).toHaveLength(0);
+  });
+
+  it("月の回数を 1 回分使い、同じ id の再送も数える", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const body = { id: NOTIFICATION_ID, title: "Deploy finished", notification_only: true };
+    await post(issued.token, body).expect(201);
+    expect(await userField("monthlyUsage")).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+    await post(issued.token, body).expect(201);
+    expect(await userField("monthlyUsage")).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
+    expect(context.sentBatches).toHaveLength(2);
+  });
+
+  it("月の上限の最後の 1 回は送り、次は 403 で断って題の通知を送らない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await userRef(context.deps.firestore, context.uid).update({
+      monthlyUsage: { month: "2026-09", scheduledAlarmCount: 49 },
+    });
+    await post(issued.token, { title: "50th", notification_only: true }).expect(201);
+    expect(
+      (await post(issued.token, { title: "51st", notification_only: true }).expect(403)).body.error.code,
+    ).toBe("plan_limit_exceeded");
+    // 2 回目の送信は、上限に達したことを知らせる通知
+    expect(context.sentBatches).toHaveLength(2);
+    expect(context.sentBatches[1][0].apns?.payload?.aps.alert).toHaveProperty("locKey");
+    expect(await userField("monthlyUsage")).toEqual({ month: "2026-09", scheduledAlarmCount: 50 });
+  });
+
+  it("同じ id のアラームがあっても変えない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await post(issued.token, { id: NOTIFICATION_ID, fire_at: toIso8601Seconds(FIRE_AT), title: "Alarm" }).expect(201);
+    const before = (await alarmDocs()).map((doc) => doc.data());
+    await post(issued.token, { id: NOTIFICATION_ID, title: "Notice", notification_only: true }).expect(201);
+    expect((await alarmDocs()).map((doc) => doc.data())).toEqual(before);
+  });
+
+  it("鳴らさない時間帯の中でも送る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    // TEST_NOW を含む 1 日のほぼ全体を時間帯にする
+    const minute = TEST_NOW.getUTCHours() * 60 + TEST_NOW.getUTCMinutes();
+    await request(appApi)
+      .patch(`/v1/api-tokens/${issued.id}`)
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .send({ quiet_hours: { start_minute: minute, end_minute: (minute + 1439) % 1440, time_zone: "UTC" } })
+      .expect(200);
+    expect(
+      (await post(issued.token, { fire_in: 60, title: "Alarm" }).expect(201)).body.suppressed_by_quiet_hours,
+    ).toBe(true);
+    expect(context.sentBatches).toHaveLength(0);
+    await post(issued.token, { title: "Notice", notification_only: true }).expect(201);
+    expect(context.sentBatches).toHaveLength(1);
+  });
+
+  it("無料プランでは最後に登録した端末だけへ送る", async () => {
+    await registerDevice("device-1", "fcm-token-1");
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-2", "fcm-token-2");
+    await post((await issueApiToken()).token, { title: "Notice", notification_only: true }).expect(201);
+    expect(context.sentBatches[0].map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-2"]);
+  });
+
+  it("時刻の指定・題の省略・真偽値でない値は 400 で、何も送らず月の回数も使わない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    for (const body of [
+      { title: "a", notification_only: true, fire_in: 0 },
+      { title: "a", notification_only: true, fire_at: toIso8601Seconds(FIRE_AT) },
+      { notification_only: true },
+      { title: "a", notification_only: "true" },
+    ]) {
+      expect((await post(issued.token, body).expect(400)).body.error.code).toBe("invalid_argument");
+    }
+    expect(context.sentBatches).toHaveLength(0);
+    expect(await userField("monthlyUsage")).toEqual({ month: "2026-09", scheduledAlarmCount: 0 });
+  });
+
+  it("notification_only が false なら、時刻が要る通常のアラームとして扱う", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await post(issued.token, { title: "a", notification_only: false }).expect(400);
+    expect(
+      (
+        await post(issued.token, {
+          title: "a",
+          notification_only: false,
+          fire_at: toIso8601Seconds(FIRE_AT),
+        }).expect(201)
+      ).body.status,
+    ).toBe("scheduled");
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toBeDefined();
+  });
+
+  it("端末が未登録なら 409", async () => {
+    expect(
+      (await post((await issueApiToken()).token, { title: "a", notification_only: true }).expect(409)).body.error.code,
+    ).toBe("no_device_registered");
+  });
+});

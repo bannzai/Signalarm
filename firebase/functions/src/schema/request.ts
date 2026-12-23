@@ -55,7 +55,9 @@ export const canonicalUuidSchema = z
  * 外部サービス向け: POST /v1/alarms
  * id は呼び出し側が付けるアラームの識別子。再送で同じ id が来た時に、二重登録せず同じアラームを返すために使う。
  * 発火時刻は fire_at (絶対時刻) か fire_in (受信からの秒数) のどちらか一方で指定する。
- * fire_in は、テンプレートで日時を計算できない連携先 (Grafana / Uptime Kuma / ショートカット等) のためにある (docs/api.md)
+ * fire_in は、テンプレートで日時を計算できない連携先 (Grafana / Uptime Kuma / ショートカット等) のためにある (docs/api.md)。
+ * notification_only が true の要求はアラームを登録せず、受け付けてすぐに通知を送る。時刻を指定しても待てないため発火時刻は受け付けず、
+ * 通知の本文になる title を必須にする
  */
 export const createAlarmRequestSchema = z
   .object({
@@ -69,10 +71,19 @@ export const createAlarmRequestSchema = z
       .max(365 * 24 * 60 * 60)
       .optional(),
     title: z.string().min(1).max(200).optional(),
+    notification_only: z.boolean().optional(),
   })
-  .refine((value) => (value.fire_at !== undefined) !== (value.fire_in !== undefined), {
-    message: "Specify exactly one of fire_at or fire_in",
-    path: ["fire_at"],
+  .refine(
+    (value) => value.notification_only === true || (value.fire_at !== undefined) !== (value.fire_in !== undefined),
+    { message: "Specify exactly one of fire_at or fire_in", path: ["fire_at"] },
+  )
+  .refine(
+    (value) => value.notification_only !== true || (value.fire_at === undefined && value.fire_in === undefined),
+    { message: "fire_at and fire_in cannot be used with notification_only", path: ["notification_only"] },
+  )
+  .refine((value) => value.notification_only !== true || value.title !== undefined, {
+    message: "title is required with notification_only",
+    path: ["title"],
   });
 export type CreateAlarmRequest = z.infer<typeof createAlarmRequestSchema>;
 

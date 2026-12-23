@@ -144,6 +144,24 @@ export function buildMonthlyLimitNoticeMessage(fcmToken: string): Message {
   };
 }
 
+/**
+ * 外部サービスが送った題 title を、アラームを登録せずに表示する通知。
+ * alarm キーも mutable-content も持たないため、どのビルドのアプリでも Notification Service Extension を起動せずに表示される。
+ * 起こす必要の無い知らせに使うため、sound を指定せず音を鳴らさない。
+ * notificationID は apns-collapse-id にする。同じ id の通知は端末で 1 件にまとまり、再送しても並ばない
+ * (https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns )。
+ * 配送経路 (PushDeliveryMode) に関わらず、利用者に見せる通知として alert で送る
+ */
+export function buildNotificationOnlyMessage(fcmToken: string, notificationID: string, title: string): Message {
+  return {
+    token: fcmToken,
+    apns: {
+      headers: { "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": notificationID },
+      payload: { aps: { alert: { title: "Signalarm", body: title } } },
+    },
+  };
+}
+
 export function createFcmPushSender(messaging: Messaging): PushSender {
   return async (messages) => {
     if (messages.length === 0) {
