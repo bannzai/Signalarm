@@ -214,6 +214,22 @@ final class APITokenTests: XCTestCase {
         XCTAssertEqual(model.tokenCardCopySecret(token: issued.token), issued.secret)
     }
 
+    /// 発行直後のカードが出ている間も、ほかのトークン (平文がこの端末にある) のカードにはコピーのボタンを出す
+    @MainActor
+    func testTokenCardCopySecretStaysForOtherTokensWhileTheIssuedCardIsShown() async throws {
+        let store = inMemorySecretStore()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: store)
+        store.save("alm_other_secret", "another")
+
+        await model.issue(name: "")
+        let issuedToken = try XCTUnwrap(model.issued).token
+
+        XCTAssertEqual(
+            model.tokenCardCopySecret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)),
+            "alm_other_secret"
+        )
+    }
+
     /// 平文がこの端末に無いトークン (別の端末で発行した等) のカードには、発行直後でなくてもコピーのボタンを出さない
     @MainActor
     func testTokenCardCopySecretIsNilWithoutASavedSecret() async throws {
