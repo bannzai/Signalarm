@@ -19,6 +19,11 @@ final class APITokenTests: XCTestCase {
         XCTAssertTrue(example.contains("http://127.0.0.1:5410/demo-alarmify/asia-northeast1/alarmsApi/v1/alarms"), example)
     }
 
+    /// `token` と id だけが違うトークン (id は "another")。別のトークンとして扱われることを確かめるテストで使う
+    private func anotherToken(like token: APIToken) -> APIToken {
+        APIToken(id: "another", name: token.name, prefix: token.prefix, createdAt: token.createdAt, lastUsedAt: nil, quietHours: nil)
+    }
+
     /// keychain に触れずに平文の保存を確かめるための、メモリ上の置き場
     @MainActor
     private func inMemorySecretStore() -> APITokenSecretStore {
@@ -65,7 +70,7 @@ final class APITokenTests: XCTestCase {
         await model.issue(name: "")
         let issuedToken = try XCTUnwrap(model.issued).token
 
-        XCTAssertNil(model.secret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
+        XCTAssertNil(model.secret(token: anotherToken(like: issuedToken)))
     }
 
     /// 保存できた時だけ「保存済み」と案内する。保存しない置き場 (スタブ) では案内しない
@@ -225,7 +230,7 @@ final class APITokenTests: XCTestCase {
         let issuedToken = try XCTUnwrap(model.issued).token
 
         XCTAssertEqual(
-            model.tokenCardCopySecret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)),
+            model.tokenCardCopySecret(token: anotherToken(like: issuedToken)),
             "alm_other_secret"
         )
     }
@@ -239,7 +244,7 @@ final class APITokenTests: XCTestCase {
         let issuedToken = try XCTUnwrap(model.issued).token
         model.dismissIssued()
 
-        XCTAssertNil(model.tokenCardCopySecret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
+        XCTAssertNil(model.tokenCardCopySecret(token: anotherToken(like: issuedToken)))
     }
 
     /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない
