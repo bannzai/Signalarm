@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# build.mjs が生成したアートボードの高さを実測して heights.json に書き、build.mjs を再実行して高さを固定してから、
+# 各アートボードを 2x で撮影して ../png/ に保存する (冪等: 同名の PNG と heights.json を上書きする)。
+# agent-browser のセッション名は worktree 名 (~/.claude/documents/rules/agent-browser-session-naming.md)。
+# open・撮影に 1 つでも失敗があれば exit 1 で終わる。
+set -u
+CANVAS="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$CANVAS/../../.." && pwd)"
+PNG="$CANVAS/../png"
+S="$(basename "$ROOT")-redesign"
+mkdir -p "$PNG" "$ROOT/tmp"
+LOG="$ROOT/tmp/shoot-redesign-opus-5-5.log"
+: > "$LOG"
+failed=0
+# この作業用のセッションで agent-browser を実行し、出力をログへ足す
+ab() { agent-browser --session "$S" "$@" >> "$LOG" 2>&1; }
+
+# 1 回目: 高さを測る (heights.json を空にしてから生成し直し、min-height の状態で測る)
+echo '{}' > "$CANVAS/heights.json"
+node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
+ab set viewport 390 844 1 || failed=1
+printf '{\n' > "$CANVAS/heights.tmp"
+first=1
+while read -r f; do
+  [ "$f" = "Main.dc.html" ] && continue
+  ab open "file://$CANVAS/$f" || { echo "$f open failed" >> "$LOG"; failed=1; continue; }
+  ab wait 600
+  h="$(agent-browser --session "$S" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
+  [ -n "$h" ] || { echo "$f measure failed" >> "$LOG"; failed=1; continue; }
+  [ "$first" = 1 ] || printf ',\n' >> "$CANVAS/heights.tmp"
+  printf '  "%s": %s' "$f" "$h" >> "$CANVAS/heights.tmp"
+  first=0
+done < "$CANVAS/files.txt"
+printf '\n}\n' >> "$CANVAS/heights.tmp"
+mv "$CANVAS/heights.tmp" "$CANVAS/heights.json"
+node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
+
+# 2 回目: 高さを固定した状態で撮影する
+while read -r f; do
+  name="${f%.dc.html}"
+  if [ "$f" = "Main.dc.html" ]; then w=1120; h=640; else w=390; h="$(node -e "console.log(require('$CANVAS/heights.json')['$f'])")"; fi
+  ab set viewport "$w" "$h" 2 || failed=1
+  ab open "file://$CANVAS/$f" || { echo "$name open failed" >> "$LOG"; failed=1; continue; }
+  ab wait 800
+  if ab screenshot "$PNG/$name.png"; then echo "$name exit=0" >> "$LOG"; else echo "$name screenshot failed" >> "$LOG"; failed=1; fi
+done < "$CANVAS/files.txt"
+ab close
+echo "ok=$(grep -c 'exit=0' "$LOG") failed=$failed"
+exit "$failed"
