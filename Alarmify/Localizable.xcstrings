@@ -1558,7 +1558,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "発火時刻を過ぎました"
+            "value" : "設定時刻を過ぎました"
           }
         }
       }
@@ -2948,7 +2948,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "job の末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります"
+            "value" : "ジョブの末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります"
           }
         },
         "ko" : {
@@ -3057,6 +3057,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將步驟加到作業末尾。'if: always()' 失敗後也會響起；'if: failure()' 只有發生問題時才會響起。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the step at the end of the job. 'if: always()' also rings after a failure; 'if: failure()' rings only when the job fails."
           }
         }
       }
@@ -3185,7 +3191,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。"
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。"
           }
         },
         "ko" : {
@@ -3294,6 +3300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這部 iPhone 上已設定的鬧鐘會保留。如果你不再需要，請從鬧鐘列表中取消。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms already scheduled on this iPhone remain. Cancel them from Scheduled alarms if you no longer need them."
           }
         }
       }
@@ -5717,7 +5729,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取り消しの push がこの iPhone に届いていない可能性があります"
+            "value" : "取り消しの通知がこの iPhone に届いていない可能性があります"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cancellation may not have reached this iPhone"
           }
         }
       }
@@ -6185,7 +6203,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月額で続ける"
+            "value" : "月額プランで続ける"
           }
         }
       }
@@ -6195,7 +6213,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年額で続ける"
+            "value" : "年額プランで続ける"
           }
         }
       }
@@ -6963,7 +6981,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購入をアカウントに結び付けられませんでした。通信状態を確認してもう一度お試しください。"
+            "value" : "購入をアカウントに連携できませんでした。通信状態を確認してもう一度お試しください。"
           }
         },
         "ko" : {
@@ -8491,7 +8509,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拒否"
+            "value" : "拒否済み"
           }
         },
         "ko" : {
@@ -9496,6 +9514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "どのレシピも最後は %@ への 1 リクエストです。スニペットにはトークンが埋め込まれています。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every recipe ends with one request to %@. The snippets already include your token."
           }
         }
       }
@@ -11969,7 +11993,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "もっと多くのサービスと すべてのアラームの記録を"
+            "value" : "もっと多くのサービスと、すべてのアラームの記録を"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More services and full alarm history"
           }
         }
       }
@@ -11979,7 +12009,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します"
+            "value" : "この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving this iPhone to your Apple Account isn't finished yet. It will retry when you reopen the app."
           }
         }
       }
@@ -12233,7 +12269,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "宣伝や無関係なバナーは送らない"
+            "value" : "宣伝や無関係な通知は送らない"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No marketing or unrelated notifications"
           }
         }
       }
@@ -12673,6 +12715,12 @@
             "state" : "translated",
             "value" : "次に鳴るアラームはありません"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming alarms"
+          }
         }
       }
     },
@@ -12991,7 +13039,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未確認"
+            "value" : "未設定"
           }
         },
         "ko" : {
@@ -13100,6 +13148,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未確定"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
           }
         }
       }
@@ -13775,6 +13829,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "それより前の履歴は Pro で見られます"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See older alarms with Pro"
           }
         }
       }
@@ -15335,7 +15395,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro では月 1000 件のアラームを登録でき トークン数と履歴件数の上限がなくなります。"
+            "value" : "Pro では月 1000 件のアラームを登録でき、トークン数と履歴件数の上限がなくなります。"
           }
         }
       }
@@ -15356,6 +15416,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pro の購入には Sign in with Apple が必要です。メールアドレスと氏名は求めません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro requires Sign in with Apple. We won't ask for your email or name."
           }
         }
       }
@@ -15685,7 +15751,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購入はまだ準備できていません。しばらくしてからお試しください。"
+            "value" : "購入の準備がまだできていません。しばらくしてからもう一度お試しください。"
           }
         },
         "ko" : {
@@ -16017,7 +16083,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "push を配送できませんでした"
+            "value" : "通知を届けられませんでした"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification couldn't be delivered"
           }
         }
       }
@@ -17457,7 +17529,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "料金を再読み込み"
+            "value" : "価格を再読み込み"
           }
         },
         "ko" : {
@@ -17575,7 +17647,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを使っているサービスからの登録は届かなくなります。取り消せません。"
+            "value" : "このトークンを使っているサービスからはアラームを登録できなくなります。この操作は取り消せません。"
           }
         }
       }
@@ -18119,7 +18191,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失効する"
+            "value" : "失効させる"
           }
         },
         "ko" : {
@@ -18237,7 +18309,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを失効させますか?"
+            "value" : "このトークンを失効させますか？"
           }
         }
       }
@@ -18258,6 +18330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "サイレントモードと集中モードでも鳴る"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring in Silent mode and any Focus"
           }
         }
       }
@@ -18363,7 +18441,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "workflow の完了・失敗時に鳴らす"
+            "value" : "ワークフローの完了・失敗時に鳴らす"
           }
         },
         "ko" : {
@@ -18930,6 +19008,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックグラウンドでアラームを登録する"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule alarms in the background"
           }
         }
       }
@@ -19931,7 +20015,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にトークンを貼り付けます"
+            "value" : "Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にヘッダーを貼り付けます"
           }
         },
         "ko" : {
@@ -20938,7 +21022,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可が無いと何も鳴りません。"
+            "value" : "Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可がないと何も鳴りません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signalarm rings through AlarmKit, the same system as the built-in Clock app. Alarms can't ring without this permission."
           }
         }
       }
@@ -21716,7 +21806,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
+            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」は値の入力を求めるので、トークンがシェルの履歴に残りません"
           }
         },
         "ko" : {
@@ -22720,7 +22810,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無料プランはトークン 1 つと月 50 回のアラームまで"
+            "value" : "無料プランはトークン 1 つと月 50 件のアラームまで"
           }
         }
       }
@@ -22730,7 +22820,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無料プランではトークン 1 つ・月 50 回までアラームを登録できます。%@"
+            "value" : "無料プランではトークン 1 つ・月 50 件までアラームを登録できます。%@"
           }
         }
       }
@@ -23393,6 +23483,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買已完成，但無法確認 Pro。請稍後再嘗試回復購買項目。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase completed, but Pro couldn't be confirmed. Please try restoring purchases later."
           }
         }
       }
@@ -24105,6 +24201,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "残ったアラームの取り消しをやり直す"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try canceling the remaining alarms again"
           }
         }
       }
@@ -25488,7 +25590,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "push の用途"
+            "value" : "通知の用途"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What notifications are used for"
           }
         }
       }
@@ -25732,7 +25840,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは取り消されません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not canceled."
           }
         }
       }
@@ -25986,7 +26100,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月"
+            "value" : "/ 月"
           }
         }
       }
@@ -25996,7 +26110,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年"
+            "value" : "/ 年"
           }
         }
       }
@@ -26007,6 +26121,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0:00 になるとこの iPhone のアラームが鳴ります"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone's alarm rings when the countdown reaches 0:00"
           }
         }
       }
@@ -26048,6 +26168,12 @@
             "state" : "translated",
             "value" : "不具合の場合はどの画面で何が起きたかを教えてください"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a bug, tell us which screen you were on and what happened"
+          }
         }
       }
     },
@@ -26088,6 +26214,12 @@
             "state" : "translated",
             "value" : "メールで問い合わせる"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefer email?"
+          }
         }
       }
     },
@@ -26117,6 +26249,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内容を確認してメールで返信します"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We'll read your message and reply by email"
           }
         }
       }
@@ -26157,6 +26295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "メールアドレスの形式を確認してください"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a valid email address"
           }
         }
       }
@@ -26328,6 +26472,12 @@
             "state" : "translated",
             "value" : "いつでも鳴らす"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rings anytime"
+          }
         }
       }
     },
@@ -26336,7 +26486,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鳴らさない時間帯を設ける"
+            "value" : "鳴らさない時間帯を設定する"
           }
         }
       }
@@ -26378,6 +26528,12 @@
             "state" : "translated",
             "value" : "アラームの時刻がこの時間帯に入るリクエストは受け付けますが、この iPhone では鳴らしません。履歴には「鳴らさない時間帯のためスキップ」と残ります。"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests with an alarm time in this window are accepted but won't ring on your iPhone. They appear in history as skipped for quiet hours."
+          }
         }
       }
     },
@@ -26386,7 +26542,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始と終了に違う時刻を選んでください"
+            "value" : "開始と終了には異なる時刻を選んでください"
           }
         }
       }
@@ -26463,7 +26619,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。"
+            "value" : "アプリを検証できませんでした。最新版に更新してからもう一度お試しください。"
           }
         }
       }
@@ -26485,7 +26641,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登録できる端末の数の上限に達しました。"
+            "value" : "登録できる端末数の上限に達しました。"
           }
         }
       }
@@ -26549,7 +26705,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
+            "value" : "iPhone の「設定」アプリで自分の名前 →「サブスクリプション」を開いて解約するまで、自動更新されます。価格はお住まいの地域の通貨で表示されます。"
           }
         }
       }
@@ -26559,7 +26715,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今月のアラームの上限に達したため、アラームを登録できませんでした"
+            "value" : "今月の上限に達したため、アラームを登録できませんでした"
           }
         }
       }
@@ -26589,7 +26745,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。"
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？ このトークンを使っているサービスからはアラームを登録できなくなり、失効は取り消せません。"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There is %lld alarm registered with this token that hasn't rung yet. Delete it? Requests from services using this token will stop arriving, and revoking cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There are %lld alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone."
+                }
+              }
+            }
           }
         }
       }
@@ -26599,7 +26773,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最後に使われた日時: %@"
+            "value" : "最終利用: %@"
           }
         }
       }
@@ -26661,6 +26835,24 @@
             "state" : "translated",
             "value" : "トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。"
           }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Revoked the token, but couldn't cancel %lld alarm. Please try again."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Revoked the token, but couldn't cancel %lld alarms. Please try again."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -26670,6 +26862,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アラームが許可されていないため、サービスからのアラームが鳴りません"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarm permission is off, so alarms from your services won't ring"
           }
         }
       }
@@ -26689,7 +26887,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone をアラームの配送先に登録できませんでした: %@"
+            "value" : "この iPhone をアラームの受信先として登録できませんでした: %@"
           }
         }
       }
@@ -26769,7 +26967,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購読を管理"
+            "value" : "サブスクリプションを管理"
           }
         }
       }
@@ -26779,7 +26977,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは取り消されません。Pro のサブスクリプションは自動では解約されず、請求が続きます。止める場合は「サブスクリプションを管理」から解約してください。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not canceled. Your Pro subscription is not canceled automatically and will keep billing; to stop it, cancel it from Manage Subscription."
           }
         }
       }
@@ -26789,7 +26993,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください。"
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。Pro のサブスクリプションは解約されていないため、止める場合は「サブスクリプションを管理」から解約してください。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms already scheduled on this iPhone remain. Cancel them from Scheduled alarms if you no longer need them. Your Pro subscription has not been canceled; to stop it, cancel it from Manage Subscription."
           }
         }
       }
@@ -26799,7 +27009,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今月のアラームの登録"
+            "value" : "今月のアラーム登録数"
           }
         }
       }
@@ -26839,7 +27049,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります。"
+            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でのみアラームが鳴ります。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone most recently added to this account."
           }
         }
       }
@@ -26849,7 +27065,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple アカウントに切り替えますか?"
+            "value" : "Apple アカウントに切り替えますか？"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to your Apple Account?"
           }
         }
       }
@@ -26869,7 +27091,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴と次の API トークンが削除されます (取り消せません): %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching permanently deletes this iPhone's alarm history and the following API tokens: %@"
           }
         }
       }
