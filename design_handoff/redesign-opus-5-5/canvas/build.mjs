@@ -68,26 +68,30 @@ const appleLogo = (color) => `<svg width="16" height="18" viewBox="0 0 16 18" ar
 
 // 1 つのテーマで描く画面の部品 (見出しラベル・カード・行・ボタン・コードブロック・ナビゲーションなど) の関数の集まり
 const components = (theme) => {
-  // 等幅・大文字の見出しラベル
+  // 等幅・大文字の見出しラベルの HTML。color の既定 fg3 は、見出しを本文 (fg・fg2) より一段弱くするため
   const label = (text, color = theme.fg3) =>
     `<div style="font-family: ${mono}; font-size: 11px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; color: ${color}">${text}</div>`;
-  // カードの上に置くセクション見出し。extra は見出しの右端に置く要素
-  const section = (text, extra = "") =>
-    `<div style="padding: 0 24px; margin: 28px 0 10px; display: flex; justify-content: space-between; align-items: center">${label(text)}${extra}</div>`;
-  // 角丸 20 の面。tint で目立たせる色の面にする
+  // カードの上に置くセクション見出しの HTML
+  const section = (text) =>
+    `<div style="padding: 0 24px; margin: 28px 0 10px; display: flex; justify-content: space-between; align-items: center">${label(text)}</div>`;
+  // 角丸 20 の面の HTML。inner は中身の HTML、tint で目立たせる色の面にし、id は accessibilityIdentifier。
+  // 既定は tint なし (目立たせるのは一部のカードだけ)・pad "0" と gap 0 (中の行が自分で余白を持つ)・id なし
   const card = (inner, { tint = false, pad = "0", gap = 0, id = "" } = {}) =>
     `<div${id ? ` data-a11y="${id}"` : ""} style="margin: 0 16px; background: ${tint ? theme.tint : theme.panel}; border-radius: 20px; padding: ${pad}; display: flex; flex-direction: column; gap: ${gap}px; overflow: hidden${tint ? `; box-shadow: inset 0 0 0 1px ${theme.accentSoft}` : ""}">${inner}</div>`;
-  // inset の既定 16 は、カードの行の左の余白 (row の padding 16px) に区切り線の始まりを揃えるため
+  // カードの中の区切り線の HTML。inset は線の左端の字下げ (px)。inset の既定 16 は、カードの行の左の余白 (row の padding 16px) に区切り線の始まりを揃えるため
   const divider = (inset = 16) => `<div style="height: 1px; background: ${theme.hair}; margin-left: ${inset}px"></div>`;
-  // 行の右端のシェブロン
+  // 行の右端のシェブロンの HTML
   const chev = () => `<span style="display: flex; color: ${theme.fg4}">${icon("chevron", 16, theme.fg4, 2)}</span>`;
-  // size の既定 36 は、行の最小の高さ 52px の中で上下に 8px の余白が残る大きさ
+  // 行の先頭のアイコンの台の HTML。name は icon() のアイコンの名前、accent でオレンジの台にし、size は一辺 (px)。
+  // accent の既定 false は、オレンジの台を主な行だけに使うため。size の既定 36 は、行の最小の高さ 52px の中で上下に 8px の余白が残る大きさ
   const iconTile = (name, { accent = false, size = 36 } = {}) =>
     `<span style="width: ${size}px; height: ${size}px; border-radius: ${Math.round(size * 0.32)}px; background: ${accent ? theme.accentSoft : theme.inset}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">${icon(name, Math.round(size * 0.5), accent ? theme.accentText : theme.fg2)}</span>`;
-  // カードの中の 1 行 (先頭のアイコン・題・値・シェブロン)
+  // カードの中の 1 行 (先頭のアイコン・題・値・シェブロン) の HTML。id は accessibilityIdentifier。
+  // chevron の既定 true は、行の多くが押すと別の画面へ進むため。titleColor の既定 fg は通常の題の色で、danger の行だけが変える。ほかの既定 "" は出さないことを表す
   const row = ({ title, value = "", lead = "", chevron = true, id = "", sub = "", titleColor = theme.fg, trail = "" }) =>
     `<a href="#" data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; text-decoration: none; color: ${titleColor}">${lead}<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px">${title}</span>${sub ? `<span style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">${sub}</span>` : ""}</span>${value ? `<span style="font-size: 15px; color: ${theme.fg3}">${value}</span>` : ""}${trail}${chevron ? chev() : ""}</a>`;
-  // height の既定 54 は tokens.md の「主ボタンの高さ」。現行の 52pt より 2pt 高くし、全幅のカプセルを画面の主操作として目立たせる
+  // カプセル形のボタンの HTML。kind は見た目の種類 (primary・secondary・soft・text・danger)、grow で横幅いっぱいにし、id は accessibilityIdentifier。
+  // kind の既定 primary と grow の既定 true は、ボタンの多くが画面の下端に置く全幅の主操作だから。height の既定 54 は tokens.md の「主ボタンの高さ」。現行の 52pt より 2pt 高くし、全幅のカプセルを画面の主操作として目立たせる
   const btn = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true } = {}) =>
     `<button data-a11y="${id}" style="${grow ? "width: 100%; flex: 1 1 auto; " : "padding: 0 16px; flex-shrink: 0; "}height: ${height}px; border: 0; border-radius: 999px; ${{
       primary: `background: ${theme.accent}; color: ${theme.onAccent}; font-weight: 600`,
@@ -96,13 +100,14 @@ const components = (theme) => {
       text: `background: transparent; color: ${theme.fg2}; font-weight: 500`,
       danger: `background: transparent; color: ${theme.danger}; box-shadow: inset 0 0 0 1px ${theme.hair2}; font-weight: 500`,
     }[kind]}; font-family: ${sans}; font-size: ${height >= 50 ? 17 : 14}px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap">${iconName ? icon(iconName, height >= 50 ? 20 : 15) : ""}${text}</button>`;
-  // 等幅の小さなカプセルのラベル。filled でオレンジの面にする
+  // 等幅の小さなカプセルのラベルの HTML。filled でオレンジの面にし、id は accessibilityIdentifier。filled の既定 false は、オレンジの面を「おすすめ」のような強調だけに使うため
   const chip = (text, { filled = false, id = "" } = {}) =>
     `<span data-a11y="${id}" style="display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-family: ${mono}; font-size: 11px; white-space: nowrap; ${filled ? `background: ${theme.accent}; color: ${theme.onAccent}` : `background: ${theme.inset}; color: ${theme.fg2}`}">${text}</span>`;
-  // コマンド・スニペットのコードブロックと、その下のコピーボタン
+  // コマンド・スニペットのコードブロックと、その下のコピーボタンの HTML。copyID はコピーボタンの accessibilityIdentifier。
+  // wrap の既定 true は、短いコマンドを画面の幅で折り返して横スクロールを出さないため
   const code = (text, { copyID = "", wrap = true } = {}) =>
     `<div style="background: ${theme.inset}; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: ${mono}; font-size: 12px; line-height: 19px; color: ${theme.fg}; white-space: ${wrap ? "pre-wrap; word-break: break-all" : "pre; overflow-x: auto"}">${text}</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px">${btn("コピー", { id: copyID, kind: "soft", height: 32, iconName: "copy", grow: false })}</div></div>`;
-  // 画面上端のステータスバーの余白とナビゲーションバー。large は大きな題
+  // 画面上端のステータスバーの余白とナビゲーションバーの HTML。back は戻るボタンの文言、title は中央の題、large は大きな題、trailing は右端の要素で、どれも "" の時は出さない
   const nav = ({ back = "", title = "", large = "", trailing = "" }) =>
     `<div style="height: 54px; flex-shrink: 0"></div>
 <div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px; flex-shrink: 0">
@@ -112,7 +117,7 @@ const components = (theme) => {
 </div>${large ? `<div style="padding: 2px 24px 8px; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">${large}</div>` : ""}`;
   return {
     label, section, card, divider, chev, iconTile, row, btn, chip, code, nav,
-    // カードの下の注記
+    // カードの下の注記の HTML。color の既定 fg3 は注記を本文より弱くするため、align の既定 left は本文の行頭に揃えるため (中央に置くのはペイウォールの注記だけ)
     footnote: (text, color = theme.fg3, align = "left") =>
       `<div style="padding: 8px 24px 0; font-size: 13px; line-height: 19px; color: ${color}; text-align: ${align}">${text}</div>`,
   };
@@ -176,10 +181,10 @@ ${rows.map((r) => `<div style="display: flex; gap: 12px; align-items: flex-start
 <div style="height: 10px"></div>`);
 };
 
-// 画面の見本に出す、1 分後にアラームを鳴らす curl コマンド (トークンは見本の値)
-const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer alm_9f2c4e1b7a03d8f6c2b19e5a4d7f0c3e8b6a2d' -H 'Content-Type: application/json' -d '{"fire_in":60,"title":"Signalarm test"}'`;
 // 画面の見本に出す API トークン (実在しない見本の値)
 const secret = "alm_9f2c4e1b7a03d8f6c2b19e5a4d7f0c3e8b6a2d";
+// 画面の見本に出す、1 分後にアラームを鳴らす curl コマンド (トークンは見本の値)
+const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer ${secret}' -H 'Content-Type: application/json' -d '{"fire_in":60,"title":"Signalarm test"}'`;
 // curl コマンドの下に出す、送るといつ鳴るかの説明
 const fireNote = "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると 9:42:10 に鳴ります。";
 
@@ -262,13 +267,13 @@ ${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; lin
 <div style="display: flex; justify-content: space-between; align-items: center">${ui.label("次に鳴るアラーム", theme.accentText)}<span style="font-size: 13px; color: ${theme.fg2}">2 時間後に鳴ります</span></div>
 <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px"><span style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.04em">11:30</span><span style="font-size: 17px; color: ${theme.fg2}">午前 · 今日</span></div>
 <div style="font-size: 19px; line-height: 26px; font-weight: 600">Release window opens in 1 hour</div>
-<div style="margin-top: 6px; display: flex">${ui.chip("alm_9f2c")}</div>
+<div style="margin-top: 6px; display: flex">${ui.chip(secret.slice(0, 8))}</div>
 </div>
 <div style="margin-top: 12px">${ui.card(ui.row({ title: "登録済みのアラーム", value: "2", id: "home_scheduled_alarms", lead: ui.iconTile("alarm", { size: 32 }) }))}</div>
 ${ui.section("直近のアラーム")}
 ${ui.card(`<div style="padding: 2px 0">${([
-      ["Deploy finished", "12月24日 9:12", "alm_9f2c", "鳴りました", "rang"],
-      ["Release window opens in 1 hour", "12月24日 8:30", "alm_9f2c", "この iPhone に登録済み", "scheduled"],
+      ["Deploy finished", "12月24日 9:12", secret.slice(0, 8), "鳴りました", "rang"],
+      ["Release window opens in 1 hour", "12月24日 8:30", secret.slice(0, 8), "この iPhone に登録済み", "scheduled"],
       ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
     ].map(([title, date, prefix, statusText, statusKind], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
 <div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
@@ -413,6 +418,9 @@ ${plan({ name: "月額", note: "いつでも解約できます", price: "[月額
 };
 
 // ---- 表紙 (Main) : 案の名前とトークン ----
+// 表紙のアートボードの大きさ。横 1120 は色見本 8 色を 1 行に並べられる幅、縦 640 は案の名前・説明・色見本 2 行が収まる高さ (PNG で確かめた)
+const mainSize = { w: 1120, h: 640 };
+
 const mainBoard = () => {
   const dark = themes.dark;
   // 色見本 1 つ (色の面と、役割の名前と値)
@@ -435,7 +443,7 @@ body{margin:0}
 *{box-sizing:border-box}
 </style>
 </helmet>
-<div data-root style="width: 1120px; height: 640px; background: ${dark.bg}; color: ${dark.fg}; font-family: ${sans}; padding: 56px 64px; display: flex; flex-direction: column; gap: 28px">
+<div data-root style="width: ${mainSize.w}px; height: ${mainSize.h}px; background: ${dark.bg}; color: ${dark.fg}; font-family: ${sans}; padding: 56px 64px; display: flex; flex-direction: column; gap: 28px">
 <div style="display: flex; justify-content: space-between; align-items: flex-end">
 <div style="display: flex; flex-direction: column; gap: 10px"><span style="font-family: ${mono}; font-size: 12px; letter-spacing: 0.16em; color: ${dark.accentText}">SIGNALARM · REDESIGN · OPUS 5.5</span><h1 style="margin: 0; font-size: 56px; line-height: 64px; font-weight: 700; letter-spacing: -0.03em">Signal Console</h1><p style="margin: 0; font-size: 17px; line-height: 27px; color: ${dark.fg2}; max-width: 640px">情報・操作・文言は今のアプリのまま。枠線をやめて面の明暗で区切り、数字と記号を等幅で揃え、ボタンをカプセル形にした案です。</p></div>
 <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: ${mono}; font-size: 64px; font-weight: 500; letter-spacing: -0.04em; color: ${dark.accentText}">11:30</span><span style="color: ${dark.fg2}">午前 · 今日</span></div>
@@ -445,7 +453,7 @@ ${rowOf(themes.light, "LIGHT")}
 <div style="display: flex; gap: 32px; font-size: 13px; color: ${dark.fg2}"><span>本文 Inter / Noto Sans JP (アプリでは SF Pro とヒラギノ)</span><span style="font-family: ${mono}">数字・ラベル JetBrains Mono (アプリでは SF Mono)</span><span>角丸 カード 20 / ボタン カプセル</span></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":640}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${mainSize.w},"height":${mainSize.h}}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }
@@ -490,12 +498,12 @@ for (const theme of Object.values(themes)) {
 writeFileSync(join(outDir, "files.txt"), files.join("\n") + "\n");
 
 // ---- canvas.json : ページ「ダーク」「ライト」に、行ごとの見出しを付けて並べる ----
-const boards = { "Main.dc.html": { x: 0, y: 0, w: 1120, h: 640, title: "表紙: 案の名前とトークン", page: "dark" } };
+const boards = { "Main.dc.html": { x: 0, y: 0, ...mainSize, title: "表紙: 案の名前とトークン", page: "dark" } };
 const notes = {};
 const order = ["Main.dc.html"];
 for (const theme of Object.values(themes)) {
-  // ダークのページは表紙 (高さ 640) の下に 360 空けて最初の行を置き、表紙の無いライトのページは見出しの分の 300 から始める
-  let y = theme.page === "dark" ? 640 + 360 : 300;
+  // ダークのページは表紙の下に 360 空けて最初の行を置き、表紙の無いライトのページは見出しの分の 300 から始める
+  let y = theme.page === "dark" ? mainSize.h + 360 : 300;
   rows.forEach(([rowTitle, names], ri) => {
     // 見出しは行の 240 上に置く。maxW の 2310 は、最も長い 5 枚の行の幅 (390 × 5 + 80 × 4 = 2270) に余白を足した幅
     notes[`${theme.page}_row${ri}`] = { x: 0, y: y - 240, text: rowTitle, kind: "title1", maxW: 2310, page: theme.page };
