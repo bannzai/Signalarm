@@ -15,7 +15,7 @@ const heights = existsSync(heightsPath) ? JSON.parse(readFileSync(heightsPath, "
 // テーマごとの色。キーは ../tokens.md の色の表の「この案の名前」
 const themes = {
   dark: {
-    id: "Dark", page: "dark",
+    id: "Dark", page: "dark", pageName: "ダーク",
     bg: "#0B0D10", panel: "#14171C", inset: "#1B1F26", tint: "#21170F",
     fg: "#EEF0F3", fg2: "rgba(238,240,243,0.76)", fg3: "rgba(238,240,243,0.60)", fg4: "rgba(238,240,243,0.36)",
     hair: "rgba(238,240,243,0.08)", hair2: "rgba(238,240,243,0.16)",
@@ -23,7 +23,7 @@ const themes = {
     info: "#6AB4FF", danger: "#FF5A4E", scheme: "dark", appleBg: "#FFFFFF", appleFg: "#000000",
   },
   light: {
-    id: "Light", page: "light",
+    id: "Light", page: "light", pageName: "ライト",
     bg: "#F3F1ED", panel: "#FFFFFF", inset: "#ECE9E3", tint: "#FFF1E6",
     fg: "#14161A", fg2: "rgba(20,22,26,0.74)", fg3: "rgba(20,22,26,0.60)", fg4: "rgba(20,22,26,0.36)",
     hair: "rgba(20,22,26,0.08)", hair2: "rgba(20,22,26,0.16)",
@@ -123,7 +123,10 @@ const components = (theme) => {
   };
 };
 
-// 1 枚のアートボードの .dc.html の全文。高さは heights.json の実測値 (無ければ iPhone の 844px 以上) にする
+// 高さを実測していないアートボードの最小の高さ (px)。アートボードの幅 390 と同じ iPhone 14 の画面 (390×844pt) の高さに揃え、1 画面に収まる画面は端末の画面と同じ大きさで見せる
+const minHeight = 844;
+
+// 1 枚のアートボードの .dc.html の全文。高さは heights.json の実測値 (無ければ minHeight 以上) にする
 const page = (theme, title, body, file) => {
   const h = heights[file];
   return `<!doctype html>
@@ -143,11 +146,11 @@ body{margin:0;background:${theme.bg};-webkit-font-smoothing:antialiased;color-sc
 a{color:${theme.accentText};text-decoration:none}a:hover{color:${theme.accentText}}
 </style>
 </helmet>
-<div data-root style="width: 390px; ${h ? `height: ${h}px` : "min-height: 844px"}; background: ${theme.bg}; color: ${theme.fg}; font-family: ${sans}; display: flex; flex-direction: column; padding-bottom: 40px; overflow: hidden">
+<div data-root style="width: 390px; ${h ? `height: ${h}px` : `min-height: ${minHeight}px`}; background: ${theme.bg}; color: ${theme.fg}; font-family: ${sans}; display: flex; flex-direction: column; padding-bottom: 40px; overflow: hidden">
 ${body}
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":${h || 844}}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":${h || minHeight}}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }
@@ -293,7 +296,7 @@ ${ui.card(`<div style="display: flex; justify-content: space-between; align-item
 <div style="display: flex; gap: 10px">${ui.btn("トークンをコピー", { id: "api_token_copy", height: 44, iconName: "copy" })}${ui.btn("完了", { id: "api_token_dismiss_issued", kind: "secondary", height: 44, grow: false })}</div>`, { tint: true, pad: "16px", gap: 12 })}
 ${ui.section("トークン")}
 ${ui.card(`<div style="padding: 16px 16px 4px; display: flex; gap: 12px; align-items: flex-start">
-<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">alm_9f2c</span></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${secret.slice(0, 8)}</span></div>
 ${ui.btn("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日</span></div>
@@ -368,7 +371,7 @@ ${ui.divider()}
 ${ui.divider()}
 ${ui.row({ title: "お問い合わせ", id: "settings_contact_us" })}`)}
 ${ui.section("法務情報")}
-${ui.card(["利用規約", "プライバシーポリシー", "特定商取引法に基づく表記", "OSS ライセンス"].map((x, i) => (i ? ui.divider() : "") + ui.row({ title: x, id: i === 3 ? "settings_oss_licenses" : "" })).join(""))}
+${ui.card(["利用規約", "プライバシーポリシー", "特定商取引法に基づく表記", "OSS ライセンス"].map((legalTitle, i) => (i ? ui.divider() : "") + ui.row({ title: legalTitle, id: i === 3 ? "settings_oss_licenses" : "" })).join(""))}
 <div style="height: 28px"></div>
 <div style="padding: 0 16px">${ui.btn("アカウントを削除", { id: "settings_delete_account", kind: "danger", height: 52 })}</div>`;
   },
@@ -421,6 +424,7 @@ ${plan({ name: "月額", note: "いつでも解約できます", price: "[月額
 // 表紙のアートボードの大きさ。横 1120 は色見本 8 色を 1 行に並べられる幅、縦 640 は案の名前・説明・色見本 2 行が収まる高さ (PNG で確かめた)
 const mainSize = { w: 1120, h: 640 };
 
+// 表紙のアートボードの .dc.html の全文 (案の名前・説明と、ダーク・ライトの色見本)
 const mainBoard = () => {
   const dark = themes.dark;
   // 色見本 1 つ (色の面と、役割の名前と値)
@@ -489,9 +493,9 @@ const rows = [
 const files = ["Main.dc.html"];
 writeFileSync(join(outDir, "Main.dc.html"), mainBoard());
 for (const theme of Object.values(themes)) {
-  for (const [name, fn] of Object.entries(screens)) {
+  for (const [name, screenBody] of Object.entries(screens)) {
     const file = `${name}${theme.id}.dc.html`;
-    writeFileSync(join(outDir, file), page(theme, `${titles[name]} (${theme.id === "Dark" ? "ダーク" : "ライト"})`, fn(theme, components(theme)), file));
+    writeFileSync(join(outDir, file), page(theme, `${titles[name]} (${theme.pageName})`, screenBody(theme, components(theme)), file));
     files.push(file);
   }
 }
@@ -510,8 +514,8 @@ for (const theme of Object.values(themes)) {
     let x = 0, rowH = 0;
     for (const n of names) {
       const file = `${n}${theme.id}.dc.html`;
-      const h = heights[file] || 844;
-      boards[file] = { x, y, w: 390, h, title: `${titles[n]} (${theme.id === "Dark" ? "ダーク" : "ライト"})`, page: theme.page };
+      const h = heights[file] || minHeight;
+      boards[file] = { x, y, w: 390, h, title: `${titles[n]} (${theme.pageName})`, page: theme.page };
       order.push(file);
       // アートボードの幅 390 (iPhone の画面の幅) に、隣との間の 80 を足す
       x += 390 + 80;
@@ -526,7 +530,7 @@ writeFileSync(join(outDir, "canvas.json"), JSON.stringify({
   createdOnFiles: { v: 1, at: "2026-12-24T08:30:00Z" },
   title: "Signalarm Redesign (Opus 5.5)",
   launch: { view: "canvas", page: "dark" },
-  pages: [{ id: "dark", name: "ダーク" }, { id: "light", name: "ライト" }],
+  pages: Object.values(themes).map((theme) => ({ id: theme.page, name: theme.pageName })),
   boards,
   order,
   notes,

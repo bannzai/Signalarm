@@ -32,10 +32,12 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/agent-browser" <<'FAKE'
 #!/usr/bin/env bash
 # 偽の agent-browser。引数は --session <名前> <操作> ...。FAKE_AB_FAIL に並べた操作だけ失敗する (eval は空の出力で失敗を表す)。
-# set viewport は倍率で分け、高さを測る 1x を set:1、撮影の 2x を set:2 と書く。引数は FAKE_AB_VIEWPORTS のファイルに 1 行ずつ書く
+# set viewport と open は直前に設定した倍率で分け、高さを測る回を set:1・open:1、撮影の回を set:2・open:2 と書く。
+# set viewport の引数は FAKE_AB_VIEWPORTS のファイルに 1 行ずつ書き、最後の行の倍率をその後の open の回とする
 op="$3"
 key="$op"
 if [ "$op" = set ]; then echo "${*:5}" >> "$FAKE_AB_VIEWPORTS"; key="set:${!#}"; fi
+[ "$op" = open ] && key="open:$(tail -1 "$FAKE_AB_VIEWPORTS" | awk '{print $NF}')"
 case " ${FAKE_AB_FAIL:-} " in
   *" $key "*) [ "$op" = eval ] && exit 0; exit 1 ;;
 esac
@@ -98,9 +100,15 @@ for scale in 1 2; do
   check "${scale}x の set viewport の失敗の件数" "$(cat "$WORK/shoot.out")" "ok=$ARTBOARDS failed=1"
 done
 fresh
-FAKE_AB_FAIL=open bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
-check "open の失敗の exit" "$?" 1
-check "open の失敗のログ" "$(has "$LOG" 'HomeDark.dc.html open failed')" yes
+FAKE_AB_FAIL=open:1 bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
+check "高さを測る回の open の失敗の exit" "$?" 1
+check "高さを測る回の open の失敗のログ" "$(has "$LOG" 'HomeDark.dc.html open failed')" yes
+check "高さを測る回の open の失敗で撮影の回は撮る" "$(has "$LOG" 'HomeDark exit=0')" yes
+fresh
+FAKE_AB_FAIL=open:2 bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
+check "撮影の回の open の失敗の exit" "$?" 1
+check "撮影の回の open の失敗のログ" "$(has "$LOG" 'HomeDark open failed')" yes
+check "撮影の回の open の失敗で高さは測る" "$(jq '."HomeDark.dc.html"' "$CANVAS_COPY/heights.json")" 900
 fresh
 FAKE_AB_FAIL=eval bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "高さの測定の失敗の exit" "$?" 1
