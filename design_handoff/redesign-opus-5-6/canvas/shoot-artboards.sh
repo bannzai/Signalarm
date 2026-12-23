@@ -11,10 +11,9 @@ WORKERS=4
 mkdir -p "$PNG"
 MEASURE='(() => { const r = document.querySelector("[data-root]"); const last = r.lastElementChild.getBoundingClientRect(); const wide = [...r.querySelectorAll("button,a,h1,h2,p,span,div")].filter(e => !e.closest("[style*=\"white-space: pre;\"]") && e.getBoundingClientRect().right > 391).length; const clipped = [...r.querySelectorAll("div,span,h1,button,a")].filter(e => !e.querySelector("svg[viewBox=\"0 0 200 200\"]") && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== "inline" && getComputedStyle(e).textOverflow !== "ellipsis" && !e.closest("[style*=\"white-space: pre;\"]")).length; const over = Math.round(last.bottom - r.clientHeight); return `${over > 0 || wide > 0 || clipped > 0 ? "NG" : "OK"} spare=${-over} wide=${wide} clipped=${clipped}`; })()'
 
-# 名前に $1 を含むアートボードの「ファイル名 高さ」を 1 行ずつ出力する
-list() {
-  node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1])).boards;for(const [f,v] of Object.entries(b))if(f.includes(process.argv[2]))console.log(f,v.h)' "$HERE/project/canvas.json" "$1"
-}
+# 撮るアートボードの「ファイル名 高さ」を 1 行ずつ持つ。canvas.json が読めない時と、引数に一致するものが無い時は何も撮らずに失敗で終わる
+TARGETS="$(jq -r --arg name "${1:-}" '.boards | to_entries[] | select(.key | contains($name)) | "\(.key) \(.value.h)"' "$HERE/project/canvas.json")" || exit 1
+[ -n "$TARGETS" ] || { echo "NG no artboard matches: ${1:-}"; exit 1; }
 
 # $1 番目の担当として、割り当て分を検査・撮影する。1 つでも失敗すれば 1 を返す
 shoot() {
@@ -24,17 +23,17 @@ shoot() {
     if ! agent-browser --session "$session" open "file://$HERE/project/$file" > /dev/null < /dev/null; then
       echo "NG $file open failed"; failed=1; continue
     fi
+    # Web フォントの読み込みと描画を待つ。400ms で、目視した画面の数字に Barlow Condensed が当たっていた
     agent-browser --session "$session" wait 400 > /dev/null < /dev/null
     result="$(agent-browser --session "$session" eval "$MEASURE" < /dev/null)"
     echo "$file $result"
     case "$result" in *OK*) ;; *) failed=1 ;; esac
     agent-browser --session "$session" screenshot "$PNG/${file%.dc.html}.png" > /dev/null < /dev/null || { echo "NG $file screenshot failed"; failed=1; }
-  done < <(list "$FILTER" | awk -v n="$WORKERS" -v w="$worker" 'NR % n == w')
+  done < <(awk -v n="$WORKERS" -v w="$worker" 'NR % n == w' <<< "$TARGETS")
   agent-browser --session "$session" close > /dev/null < /dev/null
   return "$failed"
 }
 
-FILTER="${1:-}"
 pids=()
 for ((i = 0; i < WORKERS; i++)); do shoot "$i" & pids+=("$!"); done
 failed=0
