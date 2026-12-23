@@ -8,8 +8,8 @@ Không phải là thông báo. Signalarm sử dụng AlarmKit trên iOS 26, nên
 - Đến thời điểm đã đặt, iPhone của bạn sẽ reo bằng một báo thức thật. Bạn không cần mở ứng dụng
 
 ■ Dành cho
-- Nhận kết quả triển khai hoặc tác vụ hàng loạt dưới dạng báo thức không thể bỏ lỡ
-- Được đánh thức chắc chắn bởi cảnh báo nghiêm trọng từ hệ thống giám sát lúc 3 giờ sáng
+- Nhận kết quả triển khai hoặc tác vụ hàng loạt dưới dạng báo thức thay vì thông báo
+- Được đánh thức bởi cảnh báo nghiêm trọng từ hệ thống giám sát, kể cả lúc 3 giờ sáng
 - Kích hoạt chuông iPhone từ các sự kiện tự động hóa nhà (phát hiện xâm nhập, cảm biến)
 - Lên lịch báo thức ngày mai từ lịch trên máy chủ
 

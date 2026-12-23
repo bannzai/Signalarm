@@ -5,11 +5,11 @@ Não é uma notificação. Signalarm usa o AlarmKit no iOS 26, então o alarme t
 ■ Três etapas
 - Permita alarmes no app e crie um token de API
 - Chame a API do Signalarm de qualquer serviço capaz de enviar uma solicitação HTTP: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Atalhos
-- No horário definido, seu iPhone tocará um alarme real. Você nunca precisa abrir o app
+- No horário definido, seu iPhone tocará um alarme real. Você não precisa abrir o app
 
 ■ Ideal para
-- Receber o resultado de um deploy ou job em lote como um alarme impossível de perder
-- Ser acordado com segurança por um alerta crítico do seu monitoramento às 3 a.m.
+- Receber o resultado de um deploy ou job em lote como um alarme, em vez de uma notificação
+- Ser acordado por um alerta crítico do seu monitoramento, mesmo às 3 da manhã
 - Fazer seu telefone tocar com eventos de automação residencial (invasão, sensores)
 - Agendar o despertador de amanhã a partir de um calendário no servidor
 

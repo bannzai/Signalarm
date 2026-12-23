@@ -8,8 +8,8 @@ No es una notificación. Signalarm usa AlarmKit en iOS 26, por lo que la alarma 
 - A la hora que establezcas, tu iPhone hará sonar una alarma real. No tienes que abrir la app
 
 ■ Ideal para
-- Recibir como alarma el resultado de un despliegue o trabajo por lotes para no pasarlo por alto
-- Despertarte de forma confiable a las 3 a. m. con una alerta crítica de tu monitoreo
+- Recibir como alarma, y no como notificación, el resultado de un despliegue o trabajo por lotes
+- Despertarte incluso a las 3 a. m. con una alerta crítica de tu monitoreo
 - Hacer sonar tu teléfono a partir de eventos de automatización del hogar (intrusión, sensores)
 - Programar la alarma para despertarte mañana desde un calendario del servidor
 

@@ -5,11 +5,11 @@ Keine Benachrichtigung. Signalarm verwendet AlarmKit unter iOS 26. Der Alarm kli
 ■ Drei Schritte
 - Erlaube Alarme in der App und erstelle einen API-Token
 - Rufe die Signalarm API von allem auf, was HTTP-Anfragen senden kann: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Kurzbefehle
-- Zur von dir festgelegten Zeit klingelt dein iPhone mit einem echten Alarm. Du musst die App nie öffnen
+- Zur von dir festgelegten Zeit klingelt dein iPhone mit einem echten Alarm. Du musst die App nicht öffnen
 
 ■ Geeignet für
-- Die Ergebnisse eines Deployments oder Batch-Jobs als Alarm erhalten, den du nicht verpassen kannst
-- Um 3 Uhr morgens zuverlässig durch einen kritischen Alarm deines Monitorings geweckt werden
+- Die Ergebnisse eines Deployments oder Batch-Jobs als Alarm statt als Mitteilung erhalten
+- Auch um 3 Uhr morgens durch einen kritischen Alarm deines Monitorings geweckt werden
 - Dein Telefon durch Ereignisse der Hausautomatisierung klingeln lassen (Einbruch, Sensoren)
 - Den Weckalarm für morgen über einen serverseitigen Kalender planen
 

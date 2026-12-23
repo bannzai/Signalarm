@@ -8,8 +8,8 @@ Nije riječ o obavijesti. Signalarm koristi AlarmKit u sustavu iOS 26, pa alarm 
 - U zadano vrijeme tvoj iPhone oglasit će pravi alarm. Aplikaciju ne moraš otvarati
 
 ■ Namijenjeno za
-- Primanje rezultata implementacije ili paketnog posla kao alarma koji ne možeš propustiti
-- Pouzdano buđenje zbog kritičnog upozorenja iz nadzora u 3 ujutro
+- Primanje rezultata implementacije ili paketnog posla kao alarma umjesto obavijesti
+- Buđenje zbog kritičnog upozorenja iz nadzora čak i u 3 ujutro
 - Pokretanje alarma na telefonu na temelju događaja kućne automatizacije (otkrivanje upada, senzori)
 - Zakazivanje sutrašnjeg alarma za buđenje prema kalendaru na poslužitelju
 

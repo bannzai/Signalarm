@@ -5,11 +5,11 @@ Non è una notifica. Signalarm usa AlarmKit su iOS 26, quindi l'allarme suona an
 ■ Tre passaggi
 - Consenti gli allarmi nell'app e crea un token API
 - Chiama l'API di Signalarm da qualsiasi servizio in grado di inviare una richiesta HTTP: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Comandi Rapidi
-- All'ora impostata, il tuo iPhone farà suonare un vero allarme. Non devi mai aprire l'app
+- All'ora impostata, il tuo iPhone farà suonare un vero allarme. Non devi aprire l'app
 
 ■ Pensato per
-- Ricevere il risultato di un deploy o di un processo batch come un allarme impossibile da ignorare
-- Essere svegliato in modo affidabile da un avviso critico del monitoraggio alle 3 a.m.
+- Ricevere il risultato di un deploy o di un processo batch come un allarme anziché come una notifica
+- Essere svegliato da un avviso critico del monitoraggio anche alle 3 di notte
 - Far suonare il tuo telefono in risposta a eventi di automazione domestica (intrusioni, sensori)
 - Programmare la sveglia del giorno dopo a partire dal calendario sul server
 

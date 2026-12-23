@@ -5,11 +5,11 @@ Dette er ikke et varsel. Signalarm bruker AlarmKit på iOS 26, slik at alarmen r
 ■ Tre trinn
 - Tillat alarmer i appen og opprett et API-token
 - Kall Signalarm API fra alt som kan sende en HTTP-forespørsel: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Snarveier
-- På tidspunktet du angir, ringer iPhone-en din med en ekte alarm. Du trenger aldri å åpne appen
+- På tidspunktet du angir, ringer iPhone-en din med en ekte alarm. Du trenger ikke å åpne appen
 
 ■ Laget for
-- Å få resultatet av en utrulling eller batchjobb som en alarm du ikke kan gå glipp av
-- Å bli pålitelig vekket av et kritisk varsel fra overvåkingen din klokken 3 a.m.
+- Å få resultatet av en utrulling eller batchjobb som en alarm i stedet for et varsel
+- Å bli vekket av et kritisk varsel fra overvåkingen din, selv klokken 3 om natten
 - Å få telefonen til å ringe ved hendelser i hjemmeautomasjon (inntrenging, sensorer)
 - Å planlegge morgendagens vekking fra en serverbasert kalender
 

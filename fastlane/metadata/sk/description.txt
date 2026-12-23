@@ -5,11 +5,11 @@ Nie je to notifikácia. Signalarm používa AlarmKit v iOS 26, takže alarm zazv
 ■ Tri kroky
 - Povoľ alarmy v aplikácii a vytvor API token
 - Zavolaj API Signalarm zo všetkého, čo dokáže odoslať HTTP požiadavku: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Skratky
-- V nastavenom čase tvoj iPhone spustí skutočný alarm. Aplikáciu nemusíš nikdy otvárať
+- V nastavenom čase tvoj iPhone spustí skutočný alarm. Aplikáciu nemusíš otvárať
 
 ■ Na čo sa hodí
-- Dostaneš výsledok nasadenia alebo dávkovej úlohy ako alarm, ktorý nemôžeš prehliadnuť
-- Kritické upozornenie z monitorovania ťa spoľahlivo zobudí o 3 a.m.
+- Dostaneš výsledok nasadenia alebo dávkovej úlohy ako alarm namiesto oznámenia
+- Kritické upozornenie z monitorovania ťa zobudí aj o 3 ráno
 - Tvoj telefón zazvoní pri udalostiach domácej automatizácie (vniknutie, senzory)
 - Zajtrajšie zobudenie naplánuješ podľa kalendára na serveri
 

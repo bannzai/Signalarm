@@ -8,8 +8,8 @@ Kyse ei ole ilmoituksesta. Signalarm käyttää iOS 26:n AlarmKitia, joten häly
 - Kun asettamasi aika koittaa, iPhonesi soittaa oikean hälytyksen. Sinun ei tarvitse avata sovellusta
 
 ■ Suunniteltu tilanteisiin
-- Kun haluat saada käyttöönoton tai eräajon tuloksen hälytyksenä, jonka huomaat varmasti
-- Kun haluat herätä varmasti valvontasi kriittiseen hälytykseen 3 a.m.
+- Kun haluat saada käyttöönoton tai eräajon tuloksen hälytyksenä ilmoituksen sijaan
+- Kun haluat herätä valvontasi kriittiseen hälytykseen jopa kello 3 yöllä
 - Kun haluat saada iPhonesi soimaan kotiautomaation tapahtumista (tunkeutuminen, anturit)
 - Kun haluat ajastaa huomisen herätyksen palvelimen kalenterista
 
