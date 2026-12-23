@@ -6,6 +6,11 @@
     "fail_strategy": "fail-fast",
     "base_territory": "JPN"
   },
+  "eula": {
+    "mode": "custom",
+    "agreementTextFile": "../../docs/Terms-en.md",
+    "territories": "ALL"
+  },
   "subscriptionGroups": [
     {
       "referenceName": "Pro",
