@@ -64,6 +64,13 @@ final class APITokenModel {
         return secretStore.read(token.id)
     }
 
+    /// トークンのカードの「トークンをコピー」でコピーする平文。nil の時はボタンを出さない。
+    /// 発行直後のトークンは、画面の上の「新しいトークン」のカードに同じボタンがあるため、そのカードを閉じる (`dismissIssued`) まで nil にする
+    /// (同じ値をコピーするボタンを 1 つの画面に 2 つ並べない。owner の指摘 2026-12-23)。平文が無いトークン (`secret(token:)` が nil) も nil
+    func tokenCardCopySecret(token: APIToken) -> String? {
+        issued?.token.id == token.id ? nil : secret(token: token)
+    }
+
     /// 実行中の操作があるか。画面は二重送信を防ぐためにボタンを無効にする
     var loading: Bool {
         runningOperationCount > 0

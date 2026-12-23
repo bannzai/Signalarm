@@ -201,6 +201,31 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(APITokenSecretStore.disabled.firstSecret(tokens: tokens))
     }
 
+    /// 発行直後はトークンのカードにコピーのボタンを出さず (上の「新しいトークン」のカードにある)、そのカードを閉じた後は出す
+    @MainActor
+    func testTokenCardCopySecretIsHiddenWhileTheIssuedCardIsShown() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+
+        await model.issue()
+        let issued = try XCTUnwrap(model.issued)
+        XCTAssertNil(model.tokenCardCopySecret(token: issued.token))
+
+        model.dismissIssued()
+        XCTAssertEqual(model.tokenCardCopySecret(token: issued.token), issued.secret)
+    }
+
+    /// 平文がこの端末に無いトークン (別の端末で発行した等) のカードには、発行直後でなくてもコピーのボタンを出さない
+    @MainActor
+    func testTokenCardCopySecretIsNilWithoutASavedSecret() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+
+        await model.issue()
+        let issuedToken = try XCTUnwrap(model.issued).token
+        model.dismissIssued()
+
+        XCTAssertNil(model.tokenCardCopySecret(token: APIToken(id: "another", name: issuedToken.name, prefix: issuedToken.prefix, createdAt: issuedToken.createdAt, lastUsedAt: nil, quietHours: nil)))
+    }
+
     /// 通信をスタブに差し替えている間は、偽のトークンを端末に保存しない
     @MainActor
     func testStubSessionDoesNotKeepSecretAfterDismiss() async throws {
