@@ -1,9 +1,10 @@
 # デザイントークン (再デザイン案「Signal Console」、Opus 5.5)
 
-今の `Alarmify/Shared/DesignSystem/DesignTokens.swift` の役割ごとに、この案での値を書く。アクセントのオレンジ (#F97316) は今のまま残し、それ以外の面と文字の色を作り直した。アートボードの生成スクリプト `canvas/build.mjs` の `themes` は、この表の転記。
+今の `Alarmify/Shared/DesignSystem/DesignTokens.swift` の役割ごとに、この案での値を書く。アクセントのオレンジ (#F97316) は今のまま残し、それ以外の面と文字の色を作り直した。色の表は `canvas/build.mjs` の `themes` から生成する (値を変える時は `themes` を直して `node canvas/build.mjs` を実行する)。
 
 ## 色
 
+<!-- colors:begin -->
 | この案の名前 | 今のトークン | Dark | Light | 使う場所 |
 | --- | --- | --- | --- | --- |
 | bg | `night` | #0B0D10 | #F3F1ED | 画面の背景 |
@@ -22,6 +23,7 @@
 | onAccent | `onSignal` | #14161A | #14161A | オレンジの上の文字 (Light も黒にして、白より読みやすくした) |
 | info | (新規) | #6AB4FF | #1D6FD1 | 履歴の「この iPhone に登録済み」の点 |
 | danger | `destructive` | #FF5A4E | #D92D20 | 失効・アカウント削除・拒否 |
+<!-- colors:end -->
 
 `signalLine` (オレンジの 40% の縁) はこの案では使わない。目立たせるカードは tint の面と accentSoft の 1px の縁で表す。
 

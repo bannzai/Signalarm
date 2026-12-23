@@ -24,6 +24,7 @@ first=1
 while read -r f; do
   [ "$f" = "Main.dc.html" ] && continue
   ab open "file://$CANVAS/$f" || { echo "$f open failed" >> "$LOG"; failed=1; continue; }
+  # Google Fonts の Web フォントが読み込まれて行の折り返しが決まるのを待つ。600ms で測った高さが 2 回目の撮影の見た目と一致した (PNG で確かめた)
   ab wait 600
   h="$(agent-browser --session "$S" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
   [ -n "$h" ] || { echo "$f measure failed" >> "$LOG"; failed=1; continue; }
@@ -38,9 +39,10 @@ node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
 # 2 回目: 高さを固定した状態で撮影する
 while read -r f; do
   name="${f%.dc.html}"
-  if [ "$f" = "Main.dc.html" ]; then w=1120; h=640; else w=390; h="$(node -e "console.log(require('$CANVAS/heights.json')['$f'])")"; fi
+  if [ "$f" = "Main.dc.html" ]; then w=1120; h=640; else w=390; h="$(jq -r --arg f "$f" '.[$f]' "$CANVAS/heights.json")"; fi
   ab set viewport "$w" "$h" 2 || failed=1
   ab open "file://$CANVAS/$f" || { echo "$name open failed" >> "$LOG"; failed=1; continue; }
+  # viewport を変えた後の再描画とフォントの読み込みの分、高さを測る時より 200ms 長く待つ。800ms で 25 枚とも文字が既定の書体のまま写ったものは無かった
   ab wait 800
   if ab screenshot "$PNG/$name.png"; then echo "$name exit=0" >> "$LOG"; else echo "$name screenshot failed" >> "$LOG"; failed=1; fi
 done < "$CANVAS/files.txt"
