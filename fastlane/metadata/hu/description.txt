@@ -18,8 +18,8 @@ Ez nem értesítés. A Signalarm az iOS 26 AlarmKit rendszerét használja, ezé
 - Adj címet minden riasztásnak, hogy tudd, melyik szolgáltatás váltotta ki
 
 ■ Csomagok
-- Ingyenes: egy API-token és havi riasztási keret
-- Pro: több token, korlátlan riasztás, riasztási előzmények
+- Ingyenes: egy API-token és havonta legfeljebb 50 riasztás
+- Pro: több token, havonta legfeljebb 1000 riasztás, riasztási előzmények
 
 ■ Adatvédelem
 - A szerver csak a kézbesítéshez szükséges adatokat tárolja: fiókazonosítót, eszköztokeneket és riasztási kéréseket. A riasztási kérések 30 nap után automatikusan törlődnek

@@ -18,8 +18,8 @@ Bildirim değil. Signalarm, iOS 26'da AlarmKit kullanır; bu nedenle alarm Sessi
 - Her alarma bir başlık ver; böylece hangi hizmet tarafından tetiklendiğini bil
 
 ■ Planlar
-- Ücretsiz: tek API token'ı ve aylık alarm kotası
-- Pro: birden fazla token, sınırsız alarm, alarm geçmişi
+- Ücretsiz: tek API token'ı ve ayda en fazla 50 alarm
+- Pro: birden fazla token, ayda en fazla 1000 alarm, alarm geçmişi
 
 ■ Gizlilik
 - Sunucu yalnızca teslimat için gerekenleri saklar: hesap tanımlayıcısı, cihaz token'ları ve alarm istekleri. Alarm istekleri 30 gün sonra otomatik olarak silinir

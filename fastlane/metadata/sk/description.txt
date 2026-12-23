@@ -8,8 +8,8 @@ Nie je to notifikácia. Signalarm používa AlarmKit v iOS 26, takže alarm zazv
 - V nastavenom čase tvoj iPhone spustí skutočný alarm. Aplikáciu nemusíš otvárať
 
 ■ Na čo sa hodí
-- Dostaneš výsledok nasadenia alebo dávkovej úlohy ako alarm namiesto oznámenia
-- Kritické upozornenie z monitorovania ťa zobudí aj o 3 ráno
+- Dostaneš výsledok nasadenia alebo dávkovej úlohy ako alarm namiesto notifikácie
+- Na zobudenie pri kritickom upozornení z monitorovania, aj o 3 ráno
 - Tvoj telefón zazvoní pri udalostiach domácej automatizácie (vniknutie, senzory)
 - Zajtrajšie zobudenie naplánuješ podľa kalendára na serveri
 
@@ -18,8 +18,8 @@ Nie je to notifikácia. Signalarm používa AlarmKit v iOS 26, takže alarm zazv
 - Každému alarmu priradíš názov, aby si vedel, ktorá služba ho spustila
 
 ■ Plány
-- Bezplatný: jeden API token a mesačný limit alarmov
-- Pro: viac tokenov, neobmedzené alarmy, história alarmov
+- Bezplatný: jeden API token a až 50 alarmov mesačne
+- Pro: viac tokenov, až 1000 alarmov mesačne, história alarmov
 
 ■ Súkromie
 - Server ukladá iba údaje potrebné na doručenie: identifikátor účtu, tokeny zariadení a požiadavky na alarmy. Požiadavky na alarmy sa po 30 dňoch automaticky vymažú

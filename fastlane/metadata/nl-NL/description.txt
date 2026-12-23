@@ -18,8 +18,8 @@ Dit is geen melding. Signalarm gebruikt AlarmKit op iOS 26, waardoor het alarm a
 - Geef elk alarm een titel, zodat je weet welke service het heeft geactiveerd
 
 ■ Pakketten
-- Gratis: één API-token en een maandelijks tegoed aan alarmen
-- Pro: meerdere tokens, onbeperkte alarmen en alarmgeschiedenis
+- Gratis: één API-token en tot 50 alarmen per maand
+- Pro: meerdere tokens, tot 1000 alarmen per maand en alarmgeschiedenis
 
 ■ Privacy
 - De server bewaart alleen wat nodig is voor bezorging: een account-ID, apparaat-tokens en alarmverzoeken. Alarmverzoeken worden na 30 dagen automatisch verwijderd

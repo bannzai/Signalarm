@@ -18,8 +18,8 @@ Ce n’est pas une notification. Signalarm utilise AlarmKit sur iOS 26 : l’ala
 - Donner un titre à chaque alarme pour savoir quel service l’a déclenchée
 
 ■ Formules
-- Gratuit : un token API et un quota mensuel d’alarmes
-- Pro : plusieurs tokens, alarmes illimitées, historique des alarmes
+- Gratuit : un token API et jusqu’à 50 alarmes par mois
+- Pro : plusieurs tokens, jusqu’à 1000 alarmes par mois, historique des alarmes
 
 ■ Confidentialité
 - Le serveur ne stocke que les éléments nécessaires à la livraison : un identifiant de compte, des tokens d’appareil et des demandes d’alarme. Les demandes d’alarme sont automatiquement supprimées après 30 jours

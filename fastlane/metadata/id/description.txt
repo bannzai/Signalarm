@@ -18,8 +18,8 @@ Bukan notifikasi. Signalarm menggunakan AlarmKit di iOS 26, sehingga alarm berbu
 • Memberi judul pada setiap alarm agar kamu tahu layanan mana yang memicunya
 
 ■ Paket
-• Gratis: satu token API dan kuota alarm bulanan
-• Pro: beberapa token, alarm tak terbatas, dan riwayat alarm
+• Gratis: satu token API dan hingga 50 alarm per bulan
+• Pro: beberapa token, hingga 1000 alarm per bulan, dan riwayat alarm
 
 ■ Privasi
 • Server hanya menyimpan yang diperlukan untuk pengiriman: pengenal akun, token perangkat, dan permintaan alarm. Permintaan alarm dihapus otomatis setelah 30 hari

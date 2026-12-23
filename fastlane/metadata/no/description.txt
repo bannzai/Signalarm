@@ -18,8 +18,8 @@ Dette er ikke et varsel. Signalarm bruker AlarmKit på iOS 26, slik at alarmen r
 - Gi hver alarm en tittel, slik at du vet hvilken tjeneste som utløste den
 
 ■ Abonnementer
-- Gratis: ett API-token og en månedlig kvote med alarmer
-- Pro: flere tokens, ubegrenset med alarmer og alarmhistorikk
+- Gratis: ett API-token og opptil 50 alarmer i måneden
+- Pro: flere tokens, opptil 1000 alarmer i måneden og alarmhistorikk
 
 ■ Personvern
 - Serveren lagrer bare det som trengs for levering: en kontoidentifikator, enhetstokener og alarmforespørsler. Alarmforespørsler slettes automatisk etter 30 dager

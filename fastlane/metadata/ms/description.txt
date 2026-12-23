@@ -18,8 +18,8 @@ Ini bukan sekadar pemberitahuan. Signalarm menggunakan AlarmKit pada iOS 26, jad
 - Memberikan tajuk pada setiap penggera supaya anda tahu perkhidmatan yang mencetuskannya
 
 ■ Pelan
-- Percuma: satu token API dan kuota penggera bulanan
-- Pro: berbilang token, penggera tanpa had, sejarah penggera
+- Percuma: satu token API dan sehingga 50 penggera sebulan
+- Pro: berbilang token, sehingga 1000 penggera sebulan, sejarah penggera
 
 ■ Privasi
 - Pelayan hanya menyimpan perkara yang diperlukan untuk penghantaran: pengecam akaun, token peranti dan permintaan penggera. Permintaan penggera dipadam secara automatik selepas 30 hari

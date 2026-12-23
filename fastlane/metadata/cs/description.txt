@@ -18,8 +18,8 @@ Není to oznámení. Signalarm používá AlarmKit v iOS 26, takže alarm zazvon
 - Přidejte každému alarmu název, abyste věděli, která služba jej spustila
 
 ■ Plány
-- Free: jeden API token a měsíční limit alarmů
-- Pro: více tokenů, neomezený počet alarmů a historie alarmů
+- Free: jeden API token a až 50 alarmů měsíčně
+- Pro: více tokenů, až 1000 alarmů měsíčně a historie alarmů
 
 ■ Soukromí
 - Server ukládá pouze údaje potřebné k doručení: identifikátor účtu, tokeny zařízení a požadavky na alarmy. Požadavky na alarmy se po 30 dnech automaticky mažou

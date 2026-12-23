@@ -18,8 +18,8 @@ Nije riječ o obavijesti. Signalarm koristi AlarmKit u sustavu iOS 26, pa alarm 
 - Dodijeli svakom alarmu naslov kako bi znao koja ga je usluga pokrenula
 
 ■ Planovi
-- Besplatno: jedan API token i mjesečni limit alarma
-- Pro: više tokena, neograničen broj alarma i povijest alarma
+- Besplatno: jedan API token i do 50 alarma mjesečno
+- Pro: više tokena, do 1000 alarma mjesečno i povijest alarma
 
 ■ Privatnost
 - Poslužitelj pohranjuje samo ono što je potrebno za isporuku: identifikator računa, tokene uređaja i zahtjeve za alarme. Zahtjevi za alarme automatski se brišu nakon 30 dana

@@ -18,8 +18,8 @@ No és una notificació. Signalarm utilitza AlarmKit a iOS 26, de manera que l'a
 - Assignar un títol a cada alarma per saber quin servei l'ha activada
 
 ■ Plans
-- Gratuït: un token d'API i un nombre mensual d'alarmes
-- Pro: diversos tokens, alarmes il·limitades i historial d'alarmes
+- Gratuït: un token d'API i fins a 50 alarmes al mes
+- Pro: diversos tokens, fins a 1000 alarmes al mes i historial d'alarmes
 
 ■ Privadesa
 - El servidor només desa el que cal per al lliurament: un identificador del compte, tokens del dispositiu i sol·licituds d'alarma. Les sol·licituds d'alarma se suprimeixen automàticament al cap de 30 dies

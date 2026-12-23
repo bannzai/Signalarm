@@ -18,8 +18,8 @@ Kyse ei ole ilmoituksesta. Signalarm käyttää iOS 26:n AlarmKitia, joten häly
 - Anna jokaiselle hälytykselle otsikko, jotta tiedät, mikä palvelu käynnisti sen
 
 ■ Palvelupaketit
-- Ilmainen: yksi API-tunnus ja kuukausittainen hälytyskiintiö
-- Pro: useita API-tunnuksia, rajattomasti hälytyksiä ja hälytyshistoria
+- Ilmainen: yksi API-tunnus ja enintään 50 hälytystä kuukaudessa
+- Pro: useita API-tunnuksia, enintään 1000 hälytystä kuukaudessa ja hälytyshistoria
 
 ■ Yksityisyys
 - Palvelimelle tallennetaan vain toimitukseen tarvittavat tiedot: tilin tunniste, laitetunnisteet ja hälytyspyynnöt. Hälytyspyynnöt poistetaan automaattisesti 30 päivän kuluttua
