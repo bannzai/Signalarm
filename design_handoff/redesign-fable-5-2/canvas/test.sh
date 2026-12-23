@@ -4,7 +4,10 @@
 # (前の回の写し先は tmp/ に残る)。失敗が 1 つでもあれば exit 1 で終わる
 set -u
 CANVAS="$(cd "$(dirname "$0")" && pwd)"
-WORK="$(mktemp -d "$(git -C "$CANVAS" rev-parse --show-toplevel)/tmp/redesign-fable-5-2-test.XXXXXX")"
+# tmp/ は git 管理外で、clone した直後には無い
+TMP_ROOT="$(git -C "$CANVAS" rev-parse --show-toplevel)/tmp"
+mkdir -p "$TMP_ROOT"
+WORK="$(mktemp -d "$TMP_ROOT/redesign-fable-5-2-test.XXXXXX")" || exit 1
 COPY="$WORK/handoff/canvas"
 mkdir -p "$COPY" "$WORK/bin" "$WORK/failing-node"
 cp "$CANVAS/build.mjs" "$CANVAS/measure-and-shoot.sh" "$COPY/"
