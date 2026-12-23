@@ -1,0 +1,323 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-24T00:00:00Z"
+  },
+  "title": "Signalarm 画面デザイン案 (Opus 5.6)",
+  "launch": {
+    "view": "canvas",
+    "page": "dark"
+  },
+  "pages": [
+    {
+      "id": "dark",
+      "name": "ダーク (全画面)"
+    },
+    {
+      "id": "light",
+      "name": "ライト (全画面)"
+    },
+    {
+      "id": "states",
+      "name": "下の階層と状態"
+    },
+    {
+      "id": "english",
+      "name": "英語"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 1: コンセプト",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "OnboardingAlarmsDark.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 2: アラームの許可",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "OnboardingPushDark.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 3: 通知の許可",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "OnboardingTokenDark.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 4: 最初の API トークン",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "HomeDark.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 1114,
+      "title": "ホーム",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "TokensDark.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 1042,
+      "title": "API トークン",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "RecipesDark.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 971,
+      "title": "連携レシピ",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "RecipeDetailDark.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 940,
+      "title": "連携レシピ: GitHub Actions",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "SettingsDark.dc.html": {
+      "x": 3760,
+      "y": 0,
+      "w": 390,
+      "h": 1352,
+      "title": "設定",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "PaywallDark.dc.html": {
+      "x": 4230,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "ペイウォール",
+      "page": "dark",
+      "is_interactive": true
+    },
+    "OnboardingConceptLight.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 1: コンセプト",
+      "page": "light",
+      "is_interactive": true
+    },
+    "OnboardingAlarmsLight.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 2: アラームの許可",
+      "page": "light",
+      "is_interactive": true
+    },
+    "OnboardingPushLight.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 3: 通知の許可",
+      "page": "light",
+      "is_interactive": true
+    },
+    "OnboardingTokenLight.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 4: 最初の API トークン",
+      "page": "light",
+      "is_interactive": true
+    },
+    "HomeLight.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 1114,
+      "title": "ホーム",
+      "page": "light",
+      "is_interactive": true
+    },
+    "TokensLight.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 1042,
+      "title": "API トークン",
+      "page": "light",
+      "is_interactive": true
+    },
+    "RecipesLight.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 971,
+      "title": "連携レシピ",
+      "page": "light",
+      "is_interactive": true
+    },
+    "RecipeDetailLight.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 940,
+      "title": "連携レシピ: GitHub Actions",
+      "page": "light",
+      "is_interactive": true
+    },
+    "SettingsLight.dc.html": {
+      "x": 3760,
+      "y": 0,
+      "w": 390,
+      "h": 1352,
+      "title": "設定",
+      "page": "light",
+      "is_interactive": true
+    },
+    "PaywallLight.dc.html": {
+      "x": 4230,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "ペイウォール",
+      "page": "light",
+      "is_interactive": true
+    },
+    "OnboardingTokenSentDark.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 1026,
+      "title": "オンボーディング 4: リクエストを送った後",
+      "page": "states",
+      "is_interactive": true
+    },
+    "HomeEmptyDark.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 962,
+      "title": "ホーム: アラームなし・通知が未許可",
+      "page": "states",
+      "is_interactive": true
+    },
+    "ScheduledDark.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "登録済みのアラーム",
+      "page": "states",
+      "is_interactive": true
+    },
+    "TokensIssuedDark.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 1166,
+      "title": "API トークン: 発行した直後",
+      "page": "states",
+      "is_interactive": true
+    },
+    "QuietHoursDark.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "鳴らさない時間帯",
+      "page": "states",
+      "is_interactive": true
+    },
+    "ContactUsDark.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 1000,
+      "title": "お問い合わせ",
+      "page": "states",
+      "is_interactive": true
+    },
+    "OnboardingConceptEnglish.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 1: コンセプト",
+      "page": "english"
+    },
+    "HomeEnglish.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 1073,
+      "title": "ホーム",
+      "page": "english"
+    },
+    "PaywallEnglish.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "ペイウォール",
+      "page": "english"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "OnboardingAlarmsDark.dc.html",
+    "OnboardingPushDark.dc.html",
+    "OnboardingTokenDark.dc.html",
+    "HomeDark.dc.html",
+    "TokensDark.dc.html",
+    "RecipesDark.dc.html",
+    "RecipeDetailDark.dc.html",
+    "SettingsDark.dc.html",
+    "PaywallDark.dc.html",
+    "OnboardingConceptLight.dc.html",
+    "OnboardingAlarmsLight.dc.html",
+    "OnboardingPushLight.dc.html",
+    "OnboardingTokenLight.dc.html",
+    "HomeLight.dc.html",
+    "TokensLight.dc.html",
+    "RecipesLight.dc.html",
+    "RecipeDetailLight.dc.html",
+    "SettingsLight.dc.html",
+    "PaywallLight.dc.html",
+    "OnboardingTokenSentDark.dc.html",
+    "HomeEmptyDark.dc.html",
+    "ScheduledDark.dc.html",
+    "TokensIssuedDark.dc.html",
+    "QuietHoursDark.dc.html",
+    "ContactUsDark.dc.html",
+    "OnboardingConceptEnglish.dc.html",
+    "HomeEnglish.dc.html",
+    "PaywallEnglish.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}
