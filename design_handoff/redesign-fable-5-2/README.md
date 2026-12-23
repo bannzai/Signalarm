@@ -42,7 +42,7 @@ https://github.com/bannzai/Signalarm/issues/286 で、審査の前のデザイ�
 
 ## カンバスを作り直す
 
-1. `bash design_handoff/redesign-fable-5-2/canvas/measure-and-shoot.sh` でアートボード・`canvas.json`・`png/` を作り直す (冪等。agent-browser のセッション名は worktree 名)
+1. `bash design_handoff/redesign-fable-5-2/canvas/measure-and-shoot.sh` でアートボード・`canvas.json`・`png/` を作り直す (冪等。アートボードと `canvas.json` は同じ内容になり、PNG は文字の縁の描画の差で数十〜百画素ほど変わることがある。agent-browser のセッション名は worktree 名)
 2. `canvas/canvas.json` と `canvas/files.txt` に載っている `*.dc.html` を、カンバスの `project/` 配下へ同じ名前で送り直す
 
 ## 前提

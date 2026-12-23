@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # canvas/*.dc.html の中身の高さを測って heights.json に書き、build.mjs で作り直してから、2 倍の解像度で撮って ../png/ に保存する。
-# 冪等: 同じアートボードからは同じ heights.json と同名の PNG を上書きする。
+# 冪等: 同じアートボードからは同じ heights.json を書き、同名の PNG を上書きする。
+# PNG は実行のたびに文字の縁の描画が少し変わり、バイト単位では一致しないことがある (3 枚の実測で 1 枚あたり 36〜115 画素)。
 # agent-browser のセッション名は worktree 名 (~/.claude/documents/rules/agent-browser-session-naming.md)。
 # 開けなかった・撮れなかったアートボードが 1 つでもあれば exit 1 で終わる
 set -u
