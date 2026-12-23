@@ -155,9 +155,8 @@ renderVals() { return {}; }
 // ---- オンボーディング共通 ----
 const onboarding = (theme, step, { eyebrow, title, lead, visual, buttons }) => {
   const ui = components(theme);
-  const seg = [0, 1, 2, 3].map((i) => `<span style="flex: 1; height: 4px; border-radius: 2px; background: ${i <= step ? theme.accent : theme.hair2}"></span>`).join("");
   return `<div style="height: 54px; flex-shrink: 0"></div>
-<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 24px; flex-shrink: 0"><span style="display: flex; gap: 6px; flex: 1">${seg}</span><span style="font-family: ${mono}; font-size: 11px; color: ${theme.fg3}; letter-spacing: 0.08em">0${step + 1} / 04</span></div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 24px; flex-shrink: 0"><span style="display: flex; gap: 6px; flex: 1">${([0, 1, 2, 3].map((i) => `<span style="flex: 1; height: 4px; border-radius: 2px; background: ${i <= step ? theme.accent : theme.hair2}"></span>`).join(""))}</span><span style="font-family: ${mono}; font-size: 11px; color: ${theme.fg3}; letter-spacing: 0.08em">0${step + 1} / 04</span></div>
 <div style="padding: 28px 24px 0; display: flex; flex-direction: column; gap: 12px">
 ${ui.label(eyebrow, theme.accentText)}
 <h1 style="margin: 0; font-size: 30px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">${title}</h1>
@@ -251,17 +250,6 @@ ${ui.code(curl, { copyID: "onboarding_curl_copy" })}</div>`,
   },
   Home: (theme, ui) => {
     const status = (kind) => ({ rang: theme.accent, scheduled: theme.info, skipped: theme.fg4, failed: theme.danger }[kind]);
-    const histRows = [
-      ["Deploy finished", "12月24日 9:12", "alm_9f2c", "鳴りました", "rang"],
-      ["Release window opens in 1 hour", "12月24日 8:30", "alm_9f2c", "この iPhone に登録済み", "scheduled"],
-      ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
-    ].map(([title, date, prefix, st, k], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
-<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(k)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
-<div style="flex: 1; min-width: 0; padding: 14px 0; ${i < hist.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
-<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${title}</span>
-<div style="display: flex; gap: 10px; align-items: center; font-size: 12px; color: ${theme.fg3}"><span>${date}</span><span style="font-family: ${mono}">${prefix}</span></div>
-<div style="font-size: 13px; color: ${theme.fg2}; font-weight: 500">${st}</div>
-</div></div>`).join("");
     const tile = (iconName, title, value, id) => `<a href="#" data-a11y="${id}" style="flex: 1; background: ${theme.panel}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 18px; color: ${theme.fg}; text-decoration: none"><div style="display: flex; justify-content: space-between; align-items: flex-start">${ui.iconTile(iconName, { accent: true, size: 40 })}${ui.chev()}</div><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">${title}</span>${value ? `<span style="font-family: ${mono}; font-size: 12px; color: ${theme.fg3}">${value}</span>` : `<span style="height: 18px"></span>`}</div></a>`;
     return `${ui.nav({ large: "Signalarm", trailing: `<span data-a11y="open_settings" aria-label="設定" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("gear", 22, theme.accentText)}</span>` })}
 <div data-a11y="home_attention_notification_permission" style="margin: 8px 16px 0; background: ${theme.panel}; border-radius: 20px; padding: 14px 14px 14px 16px; display: flex; gap: 12px; align-items: center; box-shadow: inset 0 0 0 1px ${theme.accentSoft}">
@@ -275,7 +263,17 @@ ${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; lin
 </div>
 <div style="margin-top: 12px">${ui.card(ui.row({ title: "登録済みのアラーム", value: "2", id: "home_scheduled_alarms", lead: ui.iconTile("alarm", { size: 32 }) }))}</div>
 ${ui.section("直近のアラーム")}
-${ui.card(`<div style="padding: 2px 0">${histRows}</div>${ui.divider(0)}${ui.row({ title: "それより前の履歴は Pro で見られます", id: "home_history_upgrade", titleColor: theme.accentText })}`)}
+${ui.card(`<div style="padding: 2px 0">${([
+      ["Deploy finished", "12月24日 9:12", "alm_9f2c", "鳴りました", "rang"],
+      ["Release window opens in 1 hour", "12月24日 8:30", "alm_9f2c", "この iPhone に登録済み", "scheduled"],
+      ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
+    ].map(([title, date, prefix, st, k], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
+<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(k)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
+<div style="flex: 1; min-width: 0; padding: 14px 0; ${i < hist.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${title}</span>
+<div style="display: flex; gap: 10px; align-items: center; font-size: 12px; color: ${theme.fg3}"><span>${date}</span><span style="font-family: ${mono}">${prefix}</span></div>
+<div style="font-size: 13px; color: ${theme.fg2}; font-weight: 500">${st}</div>
+</div></div>`).join(""))}</div>${ui.divider(0)}${ui.row({ title: "それより前の履歴は Pro で見られます", id: "home_history_upgrade", titleColor: theme.accentText })}`)}
 ${ui.section("連携")}
 <div style="display: flex; gap: 12px; padding: 0 16px">${tile("key", "API トークン", "1", "account_api_tokens")}${tile("plug", "連携レシピ", "", "open_recipes")}</div>`;
   },
@@ -305,28 +303,32 @@ ${ui.btn("トークンを発行", { id: "api_token_issue", kind: "secondary" })}
 ${ui.footnote("無料プランはトークン 1 つと月 50 回のアラームまで", theme.fg3, "center")}`;
   },
   Recipes: (theme, ui) => {
-    const recipes = [
+    // レシピの連携先の 2 文字の頭文字の台
+    const monogram = (s) => `<span style="width: 40px; height: 40px; border-radius: 12px; background: ${theme.inset}; display: flex; align-items: center; justify-content: center; font-family: ${mono}; font-size: 13px; font-weight: 600; color: ${theme.fg2}; flex-shrink: 0">${s}</span>`;
+    return `${ui.nav({ back: "Signalarm", title: "連携レシピ" })}
+<p style="margin: 12px 24px 18px; font-size: 15px; line-height: 26px; color: ${theme.fg2}">どのレシピも最後は <span style="font-family: ${mono}; font-size: 13px; color: ${theme.accentText}; background: ${theme.accentSoft}; padding: 2px 6px; border-radius: 6px">POST /v1/alarms</span> への 1 リクエストです。スニペットにはトークンが埋め込まれています。</p>
+${ui.card(([
       ["cron / shell", "スクリプト・crontab・CI から 1 行の curl で鳴らす", "sh", "shell"],
       ["GitHub Actions", "workflow の完了・失敗時に鳴らす", "GH", "githubActions"],
       ["Home Assistant", "任意のオートメーションから呼べる rest_command", "HA", "homeAssistant"],
       ["Shortcuts", "「URL の内容を取得」アクションで鳴らす", "SC", "shortcuts"],
       ["Grafana", "アラートの発火時に鳴らす Webhook 通知先", "GF", "grafana"],
       ["Uptime Kuma", "モニターがダウンした時に鳴らす Webhook 通知", "UK", "uptimeKuma"],
-    ];
-    // レシピの連携先の 2 文字の頭文字の台
-    const monogram = (s) => `<span style="width: 40px; height: 40px; border-radius: 12px; background: ${theme.inset}; display: flex; align-items: center; justify-content: center; font-family: ${mono}; font-size: 13px; font-weight: 600; color: ${theme.fg2}; flex-shrink: 0">${s}</span>`;
-    return `${ui.nav({ back: "Signalarm", title: "連携レシピ" })}
-<p style="margin: 12px 24px 18px; font-size: 15px; line-height: 26px; color: ${theme.fg2}">どのレシピも最後は <span style="font-family: ${mono}; font-size: 13px; color: ${theme.accentText}; background: ${theme.accentSoft}; padding: 2px 6px; border-radius: 6px">POST /v1/alarms</span> への 1 リクエストです。スニペットにはトークンが埋め込まれています。</p>
-${ui.card(recipes.map(([n, s, m, id], i) => (i ? ui.divider(68) : "") + ui.row({ title: `<span style="font-weight: 600">${n}</span>`, sub: s, lead: monogram(m), id: `recipe_${id}` })).join(""))}
+    ]).map(([n, s, m, id], i) => (i ? ui.divider(68) : "") + ui.row({ title: `<span style="font-weight: 600">${n}</span>`, sub: s, lead: monogram(m), id: `recipe_${id}` })).join(""))}
 ${ui.section("リファレンス")}
 ${ui.card(ui.row({ title: "API リファレンス", id: "recipes_api_reference", lead: ui.iconTile("book", { size: 32 }), chevron: false, trail: `<span style="display: flex">${icon("external", 16, theme.fg4, 2)}</span>` }))}`;
   },
   RecipeDetail: (theme, ui) => {
-    const steps = [
+    const snippet = (lbl, body, i, wrap = true) => `<div style="padding: 20px 24px 8px; font-family: ${mono}; font-size: 12px; color: ${theme.fg2}">${lbl}</div><div style="padding: 0 16px">${ui.code(body, { copyID: `recipe_copy_githubActions_${i}`, wrap })}</div>`;
+    return `${ui.nav({ back: "連携レシピ", title: "GitHub Actions", trailing: `<span data-a11y="recipe_open_web" aria-label="Web でこのレシピを見る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("external", 20, theme.accentText)}</span>` })}
+${ui.section("手順")}
+${ui.card(([
       "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません",
       "job の末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります",
-    ];
-    const yml = `      - name: Ring my iPhone
+    ]).map((s, i) => `${i ? ui.divider(56) : ""}<div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: ${theme.accent}; color: ${theme.onAccent}; font-family: ${mono}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">${i + 1}</span><span style="font-size: 15px; line-height: 24px">${s}</span></div>`).join(""))}
+${snippet("gh secret set", "gh secret set SIGNALARM_TOKEN", 0)}
+${snippet("API token (paste at the prompt)", secret, 1)}
+${snippet(".github/workflows/deploy.yml", `      - name: Ring my iPhone
         if: always()
         env:
           SIGNALARM_TOKEN: \${{ secrets.SIGNALARM_TOKEN }}
@@ -336,14 +338,7 @@ ${ui.card(ui.row({ title: "API リファレンス", id: "recipes_api_reference",
           curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \\
             -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
             -H "Content-Type: application/json" \\
-            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`;
-    const snippet = (lbl, body, i, wrap = true) => `<div style="padding: 20px 24px 8px; font-family: ${mono}; font-size: 12px; color: ${theme.fg2}">${lbl}</div><div style="padding: 0 16px">${ui.code(body, { copyID: `recipe_copy_githubActions_${i}`, wrap })}</div>`;
-    return `${ui.nav({ back: "連携レシピ", title: "GitHub Actions", trailing: `<span data-a11y="recipe_open_web" aria-label="Web でこのレシピを見る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("external", 20, theme.accentText)}</span>` })}
-${ui.section("手順")}
-${ui.card(steps.map((s, i) => `${i ? ui.divider(56) : ""}<div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: ${theme.accent}; color: ${theme.onAccent}; font-family: ${mono}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">${i + 1}</span><span style="font-size: 15px; line-height: 24px">${s}</span></div>`).join(""))}
-${snippet("gh secret set", "gh secret set SIGNALARM_TOKEN", 0)}
-${snippet("API token (paste at the prompt)", secret, 1)}
-${snippet(".github/workflows/deploy.yml", yml, 2, false)}`;
+            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`, 2, false)}`;
   },
   Settings: (theme, ui) => {
     const line = (title, value, id) => `<div data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px"><span style="flex: 1; font-size: 16px">${title}</span>${value}</div>`;
