@@ -217,10 +217,10 @@ struct SettingsView: View {
             }
         } message: {
             if deletedAccountWasPro {
-                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。Pro のサブスクリプションは解約されていないため、止める場合は「サブスクリプションを管理」から解約してください
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。Pro のサブスクリプションは解約されていないため、止める場合は「サブスクリプションを管理」から解約してください。
                 Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription.")
             } else {
-                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。
                 Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them.")
             }
         }
@@ -264,7 +264,7 @@ struct SettingsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings_monthly_usage")
             if monthlyUsage.usage?.limitReached == true {
-                // ja: 今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません
+                // ja: 今月の上限に達したため、サービスからの新しいアラームは来月まで登録されません。
                 Text("You've reached this month's limit, so new alarms from your services won't be registered until next month.")
                     .font(.footnote)
                     .foregroundStyle(Color.destructive)
@@ -415,7 +415,7 @@ struct SettingsView: View {
                 .frame(height: 44)
                 .disabled(session.uid == nil || session.appleSignInInProgress || session.accountDeletionInProgress)
                 .accessibilityIdentifier("settings_sign_in_with_apple")
-                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でのみアラームが鳴ります
+                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でのみアラームが鳴ります。
                 Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone added to this account most recently.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)

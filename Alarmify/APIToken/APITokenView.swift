@@ -145,7 +145,7 @@ struct APITokenView: View {
                 Text("Cancel")
             }
         } message: { _ in
-            // ja: このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は取り消せません。
+            // ja: このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は元に戻せません。
             Text("Requests from services using this token will stop arriving. This cannot be undone.")
         }
         // 鳴る前のアラームがあるトークンの確認。アラームを削除して失効・残して失効・失効しない、の 3 択。
@@ -179,7 +179,7 @@ struct APITokenView: View {
                 Text("Cancel")
             }
         } message: { revoking in
-            // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？ このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は取り消せません。
+            // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は元に戻せません。
             Text("There are \(revoking.pendingAlarmCount) alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone.")
         }
     }

@@ -298,7 +298,7 @@ struct PaywallPage: View {
                         // 月額換算はストアの価格から SDK が計算した値だけを出す (取得できなければ注記を出さない)
                         // ja: 月あたり %@ (年払い)
                         note: annual.storeProduct.localizedPricePerMonth.map { Text("\($0) a month billed yearly") },
-                        // ja: 年額
+                        // ja: 年
                         period: Text("per year"),
                         identifier: "paywall_yearly_button"
                     )
@@ -311,7 +311,7 @@ struct PaywallPage: View {
                         bestValue: false,
                         // ja: いつでも解約できます
                         note: Text("Cancel anytime"),
-                        // ja: 月額
+                        // ja: 月
                         period: Text("per month"),
                         identifier: "paywall_monthly_button"
                     )

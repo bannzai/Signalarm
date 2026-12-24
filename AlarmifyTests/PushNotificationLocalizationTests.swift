@@ -55,6 +55,23 @@ final class EnglishDisplayLocalizationTests: XCTestCase {
             "Revoked the token, but couldn't cancel 2 alarms. Please try again."
         )
     }
+
+    /// 単数と複数で文の形が変わる文言 (There is … Delete it? / There are … Delete them?) も、件数に合う文に引けること
+    func testEnglishPluralChangesSentenceWithCount() throws {
+        let format = try XCTUnwrap(localizationBundle(language: "en")).localizedString(
+            forKey: "There are %lld alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone.",
+            value: nil,
+            table: "Localizable"
+        )
+        XCTAssertEqual(
+            String(format: format, locale: Locale(identifier: "en"), 1),
+            "There is 1 alarm registered with this token that hasn't rung yet. Delete it? Requests from services using this token will stop arriving, and revoking cannot be undone."
+        )
+        XCTAssertEqual(
+            String(format: format, locale: Locale(identifier: "en"), 2),
+            "There are 2 alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone."
+        )
+    }
 }
 
 /// アプリのバンドルのうち、language の lproj だけを読むバンドル。lproj が無ければ nil

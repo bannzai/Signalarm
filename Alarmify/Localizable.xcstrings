@@ -5735,7 +5735,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The cancellation may not have reached this iPhone"
+            "value" : "The cancellation notification may not have reached this iPhone"
           }
         }
       }
@@ -17433,7 +17433,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は取り消せません。"
+            "value" : "このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は元に戻せません。"
           }
         }
       }
@@ -25886,7 +25886,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月額"
+            "value" : "月"
           }
         }
       }
@@ -25896,7 +25896,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年額"
+            "value" : "年"
           }
         }
       }
@@ -26531,7 +26531,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？ このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は取り消せません。"
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は元に戻せません。"
           }
         },
         "en" : {
