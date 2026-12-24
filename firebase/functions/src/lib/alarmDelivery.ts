@@ -277,7 +277,7 @@ export interface CanceledAlarm {
  * 届かなかった端末と、配送結果を書く前に処理が止まった時の端末は残り、トークンの失効の送り直し (cancelPendingAlarms) と
  * 端末の登録し直し (resendPendingCancels) で送り直す。送っている途中の端末にも取り消しの push が 2 回届くことがあるが、
  * 取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
- * push は届いていない端末へ送る。全端末に届いた後の再送では、取り消しを確定した時に登録済みだった
+ * push は、送れる端末のうち届いていないものへ送る。それが無い時の再送 (送れない端末にだけ届いていない時を含む) では、取り消しを確定した時に登録済みだった
  * 端末 (cancelTargetDeviceIDs) へ送る (FCM が受け付けても、端末が受け取れないことがあるため)。
  * reportingDeviceID は、その端末で取り消した時の端末。既定の null は外部の API とトークンの失効からの取り消しで、
  * 取り消した端末が無いため全端末へ送る。端末を指定した時は、その端末へは取り消しの push を送らず、登録済みの端末なら
@@ -287,7 +287,7 @@ export interface CanceledAlarm {
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
  * resendOnly が true なら、取り消し済みのアラームへの push の送り直しだけを行い、取り消し済みでなければ (同じ id で登録し直された時を含む)
- * 取り消さずに null を返す。届いていない端末がもう無い時 (並行した送り直しが先に届けた時) も、送らずに null を返す。既定を false にするのは、端末の登録し直し (resendPendingCancels) 以外の呼び出し元
+ * 取り消さずに null を返す。push を送れる端末のうち届いていないものがもう無い時 (並行した送り直しが先に届けた時) も、送らずに null を返す。既定を false にするのは、端末の登録し直し (resendPendingCancels) 以外の呼び出し元
  * (外部の API・アプリ・トークンの失効) は、アラームを取り消すこと自体が目的のため。
  * 配送結果と cancelPushPendingDeviceIDs は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * アラームが無ければ null を返す
@@ -314,13 +314,18 @@ export async function cancelAlarm(
       return null;
     }
     // 確定と同じトランザクションで読み、読んだ後に登録された端末を漏らさない
-    const deviceIDs = (
+    const deviceDocs = (
       await transaction.get(userRef(deps.firestore, uid).collection(collections.devices).limit(MAX_DEVICES_PER_USER))
-    ).docs.map((doc) => doc.id);
+    ).docs;
+    const deviceIDs = deviceDocs.map((doc) => doc.id);
     const pendingDeviceIDs = (
       alarmSnapshot.get("status") !== "canceled" ? deviceIDs : pendingDeviceIDsOf(alarmSnapshot)
     ).filter((deviceID) => deviceID !== reportingDeviceID);
-    if (resendOnly && pendingDeviceIDs.length === 0) {
+    // push を送れない端末 (fcmToken が null) と文書の無い端末は、未達のまま残すが送り先にはならない
+    const sendablePendingDeviceIDs = pendingDeviceIDs.filter((deviceID) =>
+      deviceDocs.some((doc) => doc.id === deviceID && doc.get("fcmToken") !== null),
+    );
+    if (resendOnly && sendablePendingDeviceIDs.length === 0) {
       return null;
     }
     transaction.update(alarmRef, { cancelPushPendingDeviceIDs: pendingDeviceIDs });
@@ -346,8 +351,8 @@ export async function cancelAlarm(
     return {
       snapshot: alarmSnapshot,
       recipientDeviceIDs:
-        pendingDeviceIDs.length > 0
-          ? pendingDeviceIDs
+        sendablePendingDeviceIDs.length > 0
+          ? sendablePendingDeviceIDs
           : alarmSnapshot.get("status") !== "canceled"
             ? deviceIDs
             : (alarmSnapshot.get("cancelTargetDeviceIDs") as string[] | undefined),

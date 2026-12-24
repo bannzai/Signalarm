@@ -3326,6 +3326,50 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
   });
 
+  it("送れない端末にだけ届いていない取り消しをもう一度送る時は、送れる端末へ送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    await registerDevice("device-b", "fcm-token-b");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.unregisterFCMToken("fcm-token-b");
+    await cancelFromService(issued.token, alarmID).expect(200);
+    const sentBefore = context.sentBatches.length;
+
+    await cancelFromService(issued.token, alarmID).expect(200);
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+  });
+
+  it("端末の記録を持たない古い取り消し済みのアラームをもう一度取り消す時は、登録済みの全端末へ送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    await registerDevice("device-b", "fcm-token-b");
+    const issued = await issueApiToken();
+    await userRef(context.deps.firestore, context.uid)
+      .collection(collections.alarms)
+      .doc(numberedAlarmID(1))
+      .set(alarmDocument({ status: "canceled", tokenId: issued.id }));
+
+    await cancelFromService(issued.token, numberedAlarmID(1)).expect(200);
+
+    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([
+      ["fcm-token-a", { id: numberedAlarmID(1), action: "cancel" }],
+      ["fcm-token-b", { id: numberedAlarmID(1), action: "cancel" }],
+    ]);
+  });
+
+  it("取り消したアラームを同じ id で登録し直したら、前の取り消しの端末の記録を空にする", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    const alarmRef = userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID);
+    await cancelFromService(issued.token, alarmID).expect(200);
+    expect((await alarmRef.get()).get("cancelTargetDeviceIDs")).toEqual(["device-a"]);
+
+    await postFromService(issued.token, { id: alarmID, fire_at: toIso8601Seconds(LATER_FIRE_AT) }).expect(200);
+
+    expect((await alarmRef.get()).get("cancelTargetDeviceIDs")).toEqual([]);
+  });
+
   it("端末の登録による送り直しは、問い合わせの後に並行した送り直しが先に届けていたら、もう送らない", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueApiToken();
