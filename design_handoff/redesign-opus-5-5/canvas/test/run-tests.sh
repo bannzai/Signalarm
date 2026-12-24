@@ -3,8 +3,6 @@
 # リポジトリの生成物は変えない。agent-browser は PATH の先頭に置いた偽物に差し替え、FAKE_AB_FAIL で失敗させる操作を選ぶ。
 # 実行: bash design_handoff/redesign-opus-5-5/canvas/test/run-tests.sh (全件が通れば exit 0)
 set -u
-# 呼び出し元の NODE_OPTIONS に作業ディレクトリの相対パスの --require があると、そこの JS が build.mjs や検査より先に実行されるため空にする
-export NODE_OPTIONS=''
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(cd "$SRC/../.." && pwd)/tmp/redesign-opus-5-5-test"
 LOG="$WORK/repo/tmp/shoot-redesign-opus-5-5.log"
@@ -106,10 +104,10 @@ check "送った後も発火時刻の注記を残す" "$(has "$CANVAS_COPY/Onboa
 check "入力の無いフォームの送信ボタンは押せない" "$(has "$CANVAS_COPY/ContactUsDark.dc.html" 'data-a11y="contact_us_submit" disabled')" yes
 check "失効するの縁は danger の 40%" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'color: #FF5A4E; box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF5A4E 40%, transparent)')" yes
 check "ホームの履歴は一覧にあるトークンだけ" "$(grep -o 'alm_[0-9a-f]*' "$CANVAS_COPY/HomeDark.dc.html" | sort -u | tr '\n' ' ')" 'alm_9f2c4e1b '
-check "次に鳴るアラームの履歴はまだ鳴っていない時刻" "$(node "$SRC/canvas/test/home-history-times.mjs" "$CANVAS_COPY/HomeDark.dc.html")" '12月24日 午前11:30 / 12月24日 午前9:12 / 12月23日 午後11:47'
+check "次に鳴るアラームの履歴はまだ鳴っていない時刻" "$(node -e 'const html = require("fs").readFileSync(process.argv[1], "utf8"); console.log(html.split("data-a11y=\"home_history_&lt;id&gt;\"").slice(1).map((row) => row.match(/<span>(\d+月\d+日 [^<]+)<\/span>/)[1]).join(" / "))' "$CANVAS_COPY/HomeDark.dc.html")" '12月24日 午前11:30 / 12月24日 午前9:12 / 12月23日 午後11:47'
 check "レシピ詳細のスニペットは折り返さない" "$(has "$CANVAS_COPY/RecipeDetailDark.dc.html" 'white-space: pre-wrap')" no
 check "API トークンは発行した直後なのでまだ使われていない" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'まだ使われていません')" yes
-check "設定の権限の行にシェブロンを出さない" "$(node "$SRC/canvas/test/settings-permission-chevrons.mjs" "$CANVAS_COPY/SettingsDark.dc.html")" 'false false'
+check "設定の権限の行にシェブロンを出さない" "$(node -e 'const html = require("fs").readFileSync(process.argv[1], "utf8"); console.log(["settings_permission_alarms", "settings_permission_notifications"].map((id) => html.split(`data-a11y="${id}"`)[1].split("</a>")[0].includes("m9 6 6 6-6 6")).join(" "))' "$CANVAS_COPY/SettingsDark.dc.html")" 'false false'
 check "ほかの主ボタンは押せる" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_go_home" disabled')" no
 
 # build.mjs: tokens.md の印の行が片方でも無い時は、理由を出して exit 1
@@ -189,7 +187,9 @@ check "高さの測定の失敗の後に canvas に作業用のファイルを�
 check "wait の失敗なら高さを撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
 
 # shoot-artboards.sh の document.fonts の式: 偽の document.fonts (face の状態の配列に status と size を足したもの) に当てて true / false を見る
-fonts_ready() { node "$SRC/canvas/test/fonts-ready.mjs" "$CANVAS_COPY/shoot-artboards.sh" "$1" "$2"; }
+fonts_ready() {
+  node -e "const document = { fonts: Object.assign(process.argv[1].split(',').filter(Boolean).map(s => ({ status: s })), { status: process.argv[2] }) }; document.fonts.size = document.fonts.length; console.log($(sed -n "s/.*eval \"\(document\.fonts.*\)\" 2>>.*/\1/p" "$CANVAS_COPY/shoot-artboards.sh"))" "$1" "$2"
+}
 check "face が読み込めていれば撮る" "$(fonts_ready loaded,unloaded loaded)" true
 check "スタイルシートを取得できず face が 0 個なら撮らない" "$(fonts_ready '' loaded)" false
 check "読み込みに失敗した face があれば撮らない" "$(fonts_ready loaded,error loaded)" false
