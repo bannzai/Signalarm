@@ -32,6 +32,14 @@ class EULATextTests(unittest.TestCase):
         """複数行にまたがる HTML コメントも外れる。"""
         self.assertEqual(eula_text("Before.<!-- first\nsecond -->\nAfter.\n"), "Before.\nAfter.\n")
 
+    def test_hash_without_a_following_space_is_not_a_heading(self):
+        """行頭の # の後に空白が無い行 (#3 のような表記) は見出しとして扱わず、変えない。"""
+        self.assertEqual(eula_text("Intro.\n#3 is a reference, not a heading.\n"), "Intro.\n#3 is a reference, not a heading.\n")
+
+    def test_heading_mark_removal_does_not_join_the_next_line(self):
+        """見出しの記号を外しても、次の行や空行とつながらない。"""
+        self.assertEqual(eula_text("## Title\n\nBody.\n"), "Title\n\nBody.\n")
+
     def test_hash_in_the_middle_of_a_line_stays(self):
         """行頭でない # (条文の中の番号の表記など) は変えない。"""
         self.assertEqual(eula_text("See item #3 of Article 2.\n"), "See item #3 of Article 2.\n")

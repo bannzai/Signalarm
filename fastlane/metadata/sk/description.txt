@@ -9,7 +9,7 @@ Nie je to notifikácia. Signalarm používa AlarmKit v iOS 26, takže alarm zazv
 
 ■ Na čo sa hodí
 - Dostaneš výsledok nasadenia alebo dávkovej úlohy ako alarm namiesto notifikácie
-- Na zobudenie pri kritickom upozornení z monitorovania, aj o 3 ráno
+- Kritické upozornenie z monitorovania ťa zobudí aj o 3 ráno
 - Tvoj telefón zazvoní pri udalostiach domácej automatizácie (vniknutie, senzory)
 - Zajtrajšie zobudenie naplánuješ podľa kalendára na serveri
 

@@ -6,7 +6,7 @@ App Store Connect API は利用規約の本文 (agreementText) を 1 つの文�
 (https://developer.apple.com/documentation/appstoreconnectapi/enduserlicenseagreement ) に無いため、
 Markdown の記法が文字のまま読まれても意味が通る本文にする:
 
-- 行頭の見出しの記号を外す
+- 行頭の見出しの記号 (# と、それに続く空白) を外す
 - 根拠のコードの場所を書いた HTML コメントを外す
 - 番号付きの項目を、Markdown が表示する時の番号 (最初の項目の番号から 1 ずつ増える) に振り直す (元の文書は全項目を「1.」と書く条がある)
 
@@ -27,8 +27,9 @@ OUTPUT_PATH = REPOSITORY_ROOT / "tmp" / "eula" / "Terms-en.txt"
 def renumbered_lines(lines: list[str]) -> list[str]:
     """行頭が「数字.」の項目を、続いて並ぶ項目の中での順番の番号に振り直した行を返す。
 
-    Markdown と同じく、並びの最初の項目に書かれた番号から始め、続く項目は 1 ずつ増やす (空行の後に「6.」から続ける書き方に合わせる)。
-    字下げした行 (項目の下の箇条書き) は項目の並びを切らない。それ以外の行 (空行・段落・見出し) で並びを終える。
+    並びの最初の項目に書かれた番号から始め、続く項目は 1 ずつ増やす (空行の後に「6.」から続ける書き方に合わせる)。
+    字下げした行 (項目の下の箇条書き) は項目の並びを切らず、それ以外の行 (空行・段落・見出し) で並びを終える。
+    これはこのスクリプトの規則で、Markdown の仕様の全部 (字下げの幅で親子を決める規則など) は写していない。
     """
     renumbered = []
     position = 0
@@ -50,7 +51,7 @@ def eula_text(markdown: str) -> str:
     本文が空になる入力 (空の文書・コメントだけの文書) は ValueError にする (空の規約を登録させないため)。
     """
     text = "\n".join(
-        renumbered_lines(re.sub(r"^#+\s*", "", re.sub(r"[ \t]*<!--.*?-->", "", markdown, flags=re.S), flags=re.M).strip().split("\n"))
+        renumbered_lines(re.sub(r"^#+[ \t]+", "", re.sub(r"[ \t]*<!--.*?-->", "", markdown, flags=re.S), flags=re.M).strip().split("\n"))
     )
     if not text:
         raise ValueError("利用規約の本文が空です")
