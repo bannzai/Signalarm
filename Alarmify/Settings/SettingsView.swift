@@ -174,17 +174,17 @@ struct SettingsView: View {
                 Button {
                     manageSubscriptionsPresented = true
                 } label: {
-                    // ja: 購読を管理
+                    // ja: サブスクリプションを管理
                     Text("Manage Subscription")
                 }
                 .accessibilityIdentifier("settings_delete_manage_subscription")
             }
         } message: {
             if isPro {
-                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。
+                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。Pro のサブスクリプションは自動では解約されず、請求が続きます。止める場合は「サブスクリプションを管理」から解約してください。
                 Text("Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled. Your Pro subscription is not cancelled automatically and will keep billing; to stop it, cancel it from Manage Subscription.")
             } else {
-                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。
+                // ja: サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。
                 Text("Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not cancelled.")
             }
         }
@@ -211,16 +211,16 @@ struct SettingsView: View {
                     deletionState = .idle
                     manageSubscriptionsPresented = true
                 } label: {
-                    // ja: 購読を管理
+                    // ja: サブスクリプションを管理
                     Text("Manage Subscription")
                 }
             }
         } message: {
             if deletedAccountWasPro {
-                // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。Pro のサブスクリプションは解約されていないため、止める場合は「サブスクリプションを管理」から解約してください
                 Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them. Your Pro subscription has not been cancelled; to stop it, cancel it from Manage Subscription.")
             } else {
-                // ja: この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください
+                // ja: この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください
                 Text("Alarms already scheduled on this iPhone remain. Cancel them from the alarm list if you no longer need them.")
             }
         }
@@ -243,7 +243,7 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings_plan")
             HStack {
-                // ja: 今月のアラームの登録
+                // ja: 今月のアラーム登録数
                 Text("Alarms registered this month")
                     .font(.body)
                     .foregroundStyle(Color.paper)
@@ -415,7 +415,7 @@ struct SettingsView: View {
                 .frame(height: 44)
                 .disabled(session.uid == nil || session.appleSignInInProgress || session.accountDeletionInProgress)
                 .accessibilityIdentifier("settings_sign_in_with_apple")
-                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります
+                // ja: 複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でのみアラームが鳴ります
                 Text("Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone added to this account most recently.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
@@ -488,10 +488,10 @@ struct SettingsView: View {
             // ja: 許可済み
             return Text("Allowed")
         case .denied:
-            // ja: 拒否
+            // ja: 拒否済み
             return Text("Denied")
         case .notDetermined:
-            // ja: 未確認
+            // ja: 未設定
             return Text("Not determined")
         @unknown default:
             // ja: 不明
@@ -505,10 +505,10 @@ struct SettingsView: View {
             // ja: 許可済み
             return Text("Allowed")
         case .denied:
-            // ja: 拒否
+            // ja: 拒否済み
             return Text("Denied")
         case .notDetermined:
-            // ja: 未確認
+            // ja: 未設定
             return Text("Not determined")
         @unknown default:
             // ja: 不明
@@ -613,7 +613,7 @@ extension View {
     /// ペイウォールにも付ける。シートの表示中に設定の alert ではなくペイウォールの alert が出ることは未確認で、実機の購入の確認 (#14) で確かめる
     func accountSwitchConfirmationAlert(session: AccountSession) -> some View {
         alert(
-            // ja: Apple アカウントに切り替えますか?
+            // ja: Apple アカウントに切り替えますか？
             Text("Switch to your Apple account?"),
             isPresented: Binding(
                 get: { session.accountSwitchConfirmation != nil },
@@ -646,13 +646,13 @@ extension View {
 func accountSwitchConfirmationMessage(tokensToBeDeleted: [APIToken]?) -> String {
     switch tokensToBeDeleted {
     case let tokens? where !tokens.isEmpty:
-        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴と、この iPhone で発行した次の API トークンが削除され、元に戻せません: %@
         return String(localized: "This Apple account is already used on another iPhone. Switching deletes the following API tokens issued on this iPhone, and its alarm history. This cannot be undone: \(tokens.map { "\($0.name) (\($0.prefix))" }.formatted(.list(type: .and)))")
     case []?:
-        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、元に戻せません。この iPhone で発行した API トークンはありません。
         return String(localized: "This Apple account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone.")
     default:
-        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。
+        // ja: この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、元に戻せません。
         return String(localized: "This Apple account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone.")
     }
 }

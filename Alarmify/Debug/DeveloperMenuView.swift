@@ -477,10 +477,10 @@ struct DeveloperMenuView: View {
             // ja: 許可済み
             return Text("Authorized")
         case .denied:
-            // ja: 拒否
+            // ja: 拒否済み
             return Text("Denied")
         case .notDetermined:
-            // ja: 未確認
+            // ja: 未設定
             return Text("Not determined")
         @unknown default:
             // ja: 不明

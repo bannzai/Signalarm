@@ -126,7 +126,7 @@ struct PaywallPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 // 製品名 + Pro。翻訳しない
                 Text(verbatim: "Signalarm Pro").eyebrowStyle()
-                // ja: もっと多くのサービスと すべてのアラームの記録を
+                // ja: もっと多くのサービスと、すべてのアラームの記録を
                 Text("More services and every alarm kept")
                     .font(.title.bold())
                     .foregroundStyle(Color.paper)
@@ -188,7 +188,7 @@ struct PaywallPage: View {
                     .accessibilityIdentifier("paywall_sign_in_with_apple_required")
             }
 
-            // ja: iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。
+            // ja: iPhone の「設定」アプリで自分の名前 →「サブスクリプション」を開いて解約するまで、自動更新されます。価格はお住まいの地域の通貨で表示されます。
             Text("Renews automatically until you cancel it in the iPhone Settings app under your name > Subscriptions. Prices shown in your local currency.")
                 .font(.caption2)
                 .foregroundStyle(Color.paperQuaternary)
@@ -227,11 +227,11 @@ struct PaywallPage: View {
 
     /// リード。1 文目はペイウォールを開いた文脈で変え、2 文目は共通
     private var lead: Text {
-        // ja: Pro では月 1000 件のアラームを登録でき トークン数と履歴件数の上限がなくなります。
+        // ja: Pro では月 1000 件のアラームを登録でき、トークン数と履歴件数の上限がなくなります。
         let common = Text("Pro includes 1000 alarms a month with unlimited tokens and history.")
         switch trigger {
         case .settings:
-            // ja: 無料プランではトークン 1 つ・月 50 回までアラームを登録できます。%@
+            // ja: 無料プランではトークン 1 つ・月 50 件までアラームを登録できます。%@
             return Text("The free plan includes one token and 50 alarms a month. \(common)")
         case .freeQuotaExceeded:
             // トークン数と月間のアラーム数のどちらの上限でも開くため、上限の種類を特定しない文言にする
@@ -298,7 +298,7 @@ struct PaywallPage: View {
                         // 月額換算はストアの価格から SDK が計算した値だけを出す (取得できなければ注記を出さない)
                         // ja: 月あたり %@ (年払い)
                         note: annual.storeProduct.localizedPricePerMonth.map { Text("\($0) a month billed yearly") },
-                        // ja: 年
+                        // ja: 年額
                         period: Text("per year"),
                         identifier: "paywall_yearly_button"
                     )
@@ -311,7 +311,7 @@ struct PaywallPage: View {
                         bestValue: false,
                         // ja: いつでも解約できます
                         note: Text("Cancel anytime"),
-                        // ja: 月
+                        // ja: 月額
                         period: Text("per month"),
                         identifier: "paywall_monthly_button"
                     )
@@ -326,7 +326,7 @@ struct PaywallPage: View {
                 Button {
                     Task { await loadOffering() }
                 } label: {
-                    // ja: 料金を再読み込み
+                    // ja: 価格を再読み込み
                     Text("Reload prices")
                 }
                 .buttonStyle(SecondaryButtonStyle())
@@ -402,10 +402,10 @@ struct PaywallPage: View {
     /// CTA の文言。選択中のプランに合わせる。プランを選べない間 (読み込み中・取得失敗) は年額の文言のまま無効にする
     private var continueLabel: Text {
         if let selectedPackage, selectedPackage.identifier == offering?.monthly?.identifier {
-            // ja: 月額で続ける
+            // ja: 月額プランで続ける
             return Text("Continue with Monthly")
         }
-        // ja: 年額で続ける
+        // ja: 年額プランで続ける
         return Text("Continue with Yearly")
     }
 
@@ -418,7 +418,7 @@ struct PaywallPage: View {
         case .linked:
             return nil
         case .notLinked:
-            // ja: 購入をアカウントに結び付けられませんでした。通信状態を確認してもう一度お試しください。
+            // ja: 購入をアカウントに連携できませんでした。通信状態を確認してもう一度お試しください。
             return String(localized: "Couldn't link purchases to your account. Check your connection and try again.")
         case .emulatorBackend:
             // 開発者メニューでエミュレータを選んだ時だけ到達する (App Store 配布では接続先を変えられない)
@@ -528,7 +528,7 @@ struct PaywallPage: View {
     private func restore() async {
         guard !isPurchasing else { return }
         guard Purchases.isConfigured else {
-            // ja: 購入はまだ準備できていません。しばらくしてからお試しください。
+            // ja: 購入の準備がまだできていません。しばらくしてからもう一度お試しください。
             purchaseError = String(localized: "Purchases aren't ready yet. Please try again later.")
             return
         }

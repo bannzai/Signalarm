@@ -165,7 +165,7 @@ extension IntegrationRecipe {
             // ja: スクリプト・crontab・CI から 1 行の curl で鳴らす
             Text("One curl line for scripts, crontab and CI jobs")
         case .githubActions:
-            // ja: workflow の完了・失敗時に鳴らす
+            // ja: ワークフローの完了・失敗時に鳴らす
             Text("Ring when a workflow finishes or fails")
         case .homeAssistant:
             // ja: 任意のオートメーションから呼べる rest_command
@@ -237,7 +237,7 @@ extension IntegrationRecipe {
             [
                 // ja: Settings > Notifications で Webhook 通知を追加し、Post URL を設定します
                 Text("Settings > Notifications: add a Webhook notification with the Post URL."),
-                // ja: Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にトークンを貼り付けます
+                // ja: Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にヘッダーを貼り付けます
                 Text("Set Request Body to Custom Body, paste the template, and paste the headers into Additional Headers."),
                 // ja: 鳴らしたいモニターで通知を有効にし、Test で確認します。UP でも鳴ります (タイトルが "is up" になります)
                 Text("Enable the notification on the monitors that should wake you, then press Test. UP events ring too, with an 'is up' title."),

@@ -327,7 +327,7 @@ final class AccountSession {
             self.pendingAnonymousMergeIDToken = nil
             Logger.account.error("Merging the anonymous account was rejected: \(error.localizedDescription)")
         } catch {
-            // ja: この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します
+            // ja: この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します。
             appleSignInError = String(localized: "Moving this iPhone to your Apple account isn't finished yet. It retries when you reopen the app.")
             Logger.account.error("Merging the anonymous account failed: \(error.localizedDescription)")
         }

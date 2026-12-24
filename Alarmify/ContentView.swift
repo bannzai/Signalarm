@@ -509,7 +509,7 @@ struct ContentView: View {
                     // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
                     Text("Notifications aren't allowed, so alarms from your services won't ring")
                 case .deviceRegistrationFailed(let error):
-                    // ja: この iPhone をアラームの配送先に登録できませんでした: %@
+                    // ja: この iPhone をアラームの受信先として登録できませんでした: %@
                     Text("This iPhone couldn't be registered to receive alarms: \(error)")
                 }
             }
@@ -634,7 +634,7 @@ struct AlarmHistoryRow: View {
 
     /// 取り消しの push の配送に失敗した端末がある時の履歴の文言。配送結果は全端末の合計のため、この iPhone に届いたとは言えない
     private var cancelPushMayNotHaveReachedText: Text {
-        // ja: 取り消しの push がこの iPhone に届いていない可能性があります
+        // ja: 取り消しの通知がこの iPhone に届いていない可能性があります
         Text("Cancel push may not have reached this iPhone")
     }
 
@@ -692,11 +692,11 @@ struct AlarmHistoryRow: View {
                 }
             }
             if let delivery = entry.delivery, delivery.failureCount > 0, delivery.successCount == 0 {
-                // ja: push を配送できませんでした
+                // ja: 通知を届けられませんでした
                 return Text("Push could not be delivered")
             }
             if entry.fireAt <= now {
-                // ja: 発火時刻を過ぎました
+                // ja: 設定時刻を過ぎました
                 return Text("Alarm time has passed")
             }
             // ja: この iPhone への反映を待っています

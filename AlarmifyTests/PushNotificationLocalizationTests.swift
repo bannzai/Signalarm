@@ -22,7 +22,7 @@ final class PushNotificationLocalizationTests: XCTestCase {
         }
     }
 
-    /// 表示言語が日本語の端末では、3 つのキーが今まで送っていた日本語の本文に引けること
+    /// 表示言語が日本語の端末では、3 つのキーが日本語の本文に引けること
     func testJapaneseBodyIsLocalized() throws {
         let bundle = try XCTUnwrap(localizationBundle(language: "ja"))
         for (key, japaneseBody) in japaneseBodies {

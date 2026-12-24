@@ -100,13 +100,13 @@ enum AlarmifyAPIError: Error, Equatable, LocalizedError {
             // ja: サインインを確認できませんでした。時間をおいてもう一度お試しください。
             return LocalizedStringResource("Couldn't verify your sign-in. Please try again later.")
         case "app_check_required", "app_check_invalid":
-            // ja: このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。
+            // ja: アプリを検証できませんでした。最新版に更新してからもう一度お試しください。
             return LocalizedStringResource("Couldn't verify this app. Please update to the latest version and try again.")
         case planLimitExceededCode:
             // ja: 現在のプランの上限に達しました。
             return LocalizedStringResource("You've reached the limit of your current plan.")
         case "device_limit_exceeded":
-            // ja: 登録できる端末の数の上限に達しました。
+            // ja: 登録できる端末数の上限に達しました。
             return LocalizedStringResource("You've reached the maximum number of devices.")
         case "no_device_registered":
             // ja: この iPhone がまだ登録されていないため、アラームを届けられません。少し待ってからもう一度お試しください。

@@ -15207,7 +15207,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro requires Sign in with Apple. We won't ask for your email or name."
+            "value" : "Purchasing Pro requires Sign in with Apple. We won't ask for your email or name."
           }
         }
       }
@@ -17433,7 +17433,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを使っているサービスからはアラームを登録できなくなります。この操作は取り消せません。"
+            "value" : "このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は取り消せません。"
           }
         }
       }
@@ -25626,7 +25626,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは取り消されません。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。"
           }
         },
         "en" : {
@@ -25886,7 +25886,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "/ 月"
+            "value" : "月額"
           }
         }
       }
@@ -25896,7 +25896,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "/ 年"
+            "value" : "年額"
           }
         }
       }
@@ -26531,7 +26531,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？ このトークンを使っているサービスからはアラームを登録できなくなり、失効は取り消せません。"
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？ このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は取り消せません。"
           }
         },
         "en" : {
@@ -26763,7 +26763,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは取り消されません。Pro のサブスクリプションは自動では解約されず、請求が続きます。止める場合は「サブスクリプションを管理」から解約してください。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。Pro のサブスクリプションは自動では解約されず、請求が続きます。止める場合は「サブスクリプションを管理」から解約してください。"
           }
         },
         "en" : {
@@ -26877,13 +26877,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴と次の API トークンが削除されます (取り消せません): %@"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴と、この iPhone で発行した次の API トークンが削除され、元に戻せません: %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Apple Account is already used on another iPhone. Switching permanently deletes this iPhone's alarm history and the following API tokens: %@"
+            "value" : "This Apple Account is already used on another iPhone. Switching permanently deletes this iPhone's alarm history and the following API tokens issued on this iPhone: %@"
           }
         }
       }
@@ -26893,7 +26893,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、元に戻せません。この iPhone で発行した API トークンはありません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone."
           }
         }
       }
@@ -26903,7 +26909,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、元に戻せません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone."
           }
         }
       }
