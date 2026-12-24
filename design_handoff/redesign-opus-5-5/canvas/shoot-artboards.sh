@@ -2,7 +2,7 @@
 # build.mjs が生成したアートボードの高さを実測して heights.json に書き、build.mjs を再実行して高さを固定してから、
 # 各アートボードを 2x で撮影して ../png/ に保存する (冪等: 同名の PNG と heights.json を上書きする)。
 # agent-browser のセッション名は worktree 名 (~/.claude/documents/rules/agent-browser-session-naming.md)。
-# build.mjs の失敗では撮影せずに exit 1 で止まる。set viewport・open・高さの測定・撮影に 1 つでも失敗があれば、残りのアートボードを続けた後に exit 1 で終わる。
+# build.mjs の失敗では撮影せずに exit 1 で止まる。set viewport・open・高さの測定・Web フォントの読み込み・撮影に 1 つでも失敗があれば、残りのアートボードを続けた後に exit 1 で終わる。
 set -u
 CANVAS="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$CANVAS/../../.." && pwd)"
@@ -16,6 +16,8 @@ failed=0
 board_size() { jq -r --arg artboard_file "$1" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json"; }
 # この作業用のセッションで agent-browser を実行し、出力をログへ足す
 run_agent_browser() { agent-browser --session "$SESSION" "$@" >> "$LOG" 2>&1; }
+# 開いているページの Web フォントが読み込み終わっていれば exit 0。待った後も読み込み中なら、既定の書体の高さ・見た目になるため失敗にする
+fonts_loaded() { agent-browser --session "$SESSION" eval "document.fonts.status" 2>>"$LOG" | tail -1 | grep -q loaded; }
 
 # 1 回目: 高さを測る (heights.json を空にしてから生成し直し、min-height の状態で測る)
 echo '{}' > "$CANVAS/heights.json"
@@ -31,6 +33,7 @@ while read -r artboard_file; do
   run_agent_browser wait 600
   artboard_height="$(agent-browser --session "$SESSION" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
   [ -n "$artboard_height" ] || { echo "$artboard_file measure failed" >> "$LOG"; failed=1; continue; }
+  fonts_loaded || { echo "$artboard_file fonts not loaded" >> "$LOG"; failed=1; continue; }
   [ "$first" = 1 ] || printf ',\n' >> "$CANVAS/heights.tmp"
   printf '  "%s": %s' "$artboard_file" "$artboard_height" >> "$CANVAS/heights.tmp"
   first=0
@@ -47,6 +50,7 @@ while read -r artboard_file; do
   run_agent_browser open "file://$CANVAS/$artboard_file" || { echo "$artboard_name open failed" >> "$LOG"; failed=1; continue; }
   # viewport を変えた後の再描画とフォントの読み込みの分、高さを測る時より 200ms 長く待つ。800ms で 25 枚とも文字が既定の書体のまま写ったものは無かった
   run_agent_browser wait 800
+  fonts_loaded || { echo "$artboard_name fonts not loaded" >> "$LOG"; failed=1; continue; }
   if run_agent_browser screenshot "$PNG/$artboard_name.png"; then echo "$artboard_name exit=0" >> "$LOG"; else echo "$artboard_name screenshot failed" >> "$LOG"; failed=1; fi
 done < "$CANVAS/files.txt"
 run_agent_browser close

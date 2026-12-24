@@ -35,6 +35,7 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/agent-browser" <<'FAKE'
 #!/usr/bin/env bash
 # 偽の agent-browser。引数は --session <名前> <操作> ...。FAKE_AB_FAIL に並べた操作だけ失敗する (eval は空の出力で失敗を表す)。
+# document.fonts.status の eval には FAKE_AB_FONTS (既定 loaded) を返す
 # set viewport と open は直前に設定した倍率で分け、高さを測る回を set:1・open:1、撮影の回を set:2・open:2 と書く。
 # set viewport の引数は FAKE_AB_VIEWPORTS のファイルに 1 行ずつ書き、最後の行の倍率をその後の open の回とする。
 # 撮影の回の open と screenshot は「操作 引数」の形で FAKE_AB_SHOTS のファイルに 1 行ずつ書く
@@ -47,7 +48,7 @@ case " ${FAKE_AB_FAIL:-} " in
   *" $key "*) [ "$op" = eval ] && exit 0; exit 1 ;;
 esac
 case "$op" in
-  eval) echo 900 ;;
+  eval) case "$4" in *fonts*) echo "${FAKE_AB_FONTS:-loaded}" ;; *) echo 900 ;; esac ;;
   screenshot) : > "$4" ;;
 esac
 exit 0
@@ -102,6 +103,9 @@ check "送った後もトークンのコピーを残す" "$(has "$CANVAS_COPY/On
 check "送った後も発火時刻の注記を残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="curl_example_fire_time"')" yes
 check "入力の無いフォームの送信ボタンは押せない" "$(has "$CANVAS_COPY/ContactUsDark.dc.html" 'data-a11y="contact_us_submit" disabled')" yes
 check "失効するの縁は danger の 40%" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'color: #FF5A4E; box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF5A4E 40%, transparent)')" yes
+check "ホームの履歴は一覧にあるトークンだけ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'alm_c31a7e05')" no
+check "次に鳴るアラームの履歴はまだ鳴っていない時刻" "$(has "$CANVAS_COPY/HomeDark.dc.html" '12月24日 11:30')" yes
+check "レシピ詳細のスニペットは折り返さない" "$(has "$CANVAS_COPY/RecipeDetailDark.dc.html" 'white-space: pre-wrap')" no
 check "ほかの主ボタンは押せる" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_go_home" disabled')" no
 
 # build.mjs: tokens.md の印の行が片方でも無い時は、理由を出して exit 1
@@ -166,6 +170,13 @@ fresh
 FAKE_AB_FAIL=screenshot bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "撮影の失敗の exit" "$?" 1
 check "撮影の失敗のログ" "$(has "$LOG" 'HomeDark screenshot failed')" yes
+fresh
+FAKE_AB_FONTS=loading bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
+check "Web フォントが読み込み中の exit" "$?" 1
+check "Web フォントが読み込み中の高さを測る回のログ" "$(has "$LOG" 'HomeDark.dc.html fonts not loaded')" yes
+check "Web フォントが読み込み中の撮影の回のログ" "$(has "$LOG" 'HomeDark fonts not loaded')" yes
+check "Web フォントが読み込み中なら撮らない" "$(has "$LOG" 'HomeDark exit=0')" no
+check "Web フォントが読み込み中なら高さを書かない" "$(jq 'has("HomeDark.dc.html")' "$CANVAS_COPY/heights.json")" false
 
 # shoot-artboards.sh: 1 回目の build.mjs だけが失敗すれば、高さを測らず撮影もせず exit 1 で終わる (2 回目は成功する build.mjs にする)
 fresh
