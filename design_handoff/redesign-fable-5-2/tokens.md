@@ -16,7 +16,7 @@
 | `hairline` | 行の間の罫線 | `paper` の 14% | `paper` の 12% |
 | `hairlineStrong` | セクションの頭の罫線・副ボタンの枠 | `paper` の 28% | `paper` の 28% |
 | `signal` | 次に鳴るアラームの帯の塗り・路線図の終点の塗り・最初のトークンの上の線 | `#F97316` | `#F97316` |
-| `signalText` | 橙の文字とアイコン (オンボーディングの段階のラベル・権限の画面のチェック・手順の数字・「Signalarm Pro」・「Best value」) | `#F97316` | `#C2410C` |
+| `signalText` | 橙の文字・アイコン・札の枠 (オンボーディングの段階のラベル・権限の画面のチェック・手順の数字・「Signalarm Pro」・「Best value」の札の文字と枠) | `#F97316` | `#C2410C` |
 | `signalSoft`・`signalLine` | 使わない (橙の薄い塗りと枠をやめたため) | - | - |
 | `onSignal` | 橙の塗りの上の文字。配色を問わず黒 | `#0A0A0B` | `#0A0A0B` |
 | (新設) `onSignalSecondary` | 橙の塗りの上の補足の文字 | `#0A0A0B` の 78% | `#0A0A0B` の 78% |
@@ -32,13 +32,16 @@
 | オンボーディングの見出し | `.largeTitle.weight(.heavy).width(.expanded)` | 36 |
 | 画面の題 (押し込んで進んだ画面・ペイウォール) | `.title.weight(.heavy).width(.expanded)` | 30 |
 | ホームの題・手順の数字 | `.title3.weight(.heavy).width(.expanded)` | 20〜22 |
-| トークンの名前 | `.title3.weight(.bold).width(.expanded)` | 20 |
+| トークンの名前・時刻の「AM」 | `.title3.weight(.bold).width(.expanded)` | 20 |
+| プランの価格 | `.title2.weight(.heavy).width(.expanded)`、`monospacedDigit()` | 26 |
+| 権限の画面の一覧の題 | `.subheadline.weight(.bold).width(.expanded)` | 15 |
+| プランの名前 | `.footnote.weight(.bold).width(.expanded)` | 13 |
 | 履歴の時刻 | `.subheadline.weight(.bold).width(.expanded)`、`monospacedDigit()` | 15 |
 | セクションのラベル (大文字) | `.caption2.weight(.bold).width(.expanded)`、字間 0.08em、`textCase(.uppercase)` | 11 |
-| 行の文字・ボタン | `.body` (ボタンは `.semibold`) | 17 |
+| 行の文字・ボタン | `.body` (ボタンは `.semibold`) | 17。副ボタンは 16、コードの紙片の「Copy」は 14 |
 | 本文 | `.callout` / `.subheadline` | 15〜16 |
 | 補足 | `.footnote` | 13 |
-| トークン・コード | `.system(.footnote, design: .monospaced)` | 12.5〜15 |
+| トークン・コード | `.system(.footnote, design: .monospaced)` | 12〜15 (prefix は 12) |
 
 時刻だけは今と同じく固定の大きさで、ほかは Dynamic Type の text style に乗せる。
 
@@ -52,7 +55,7 @@
 | `buttonCornerRadius`・`smallButtonCornerRadius` | 高さの半分 (丸ボタン) | `Capsule()` |
 | `codeBlockCornerRadius` | 6 | コードの紙片 |
 | `primaryButtonHeight` | 56 | |
-| `secondaryButtonHeight` | 52 | 「Issue a token」。トークンの行の「Revoke」は 44、オンボーディングのトークンの下の「Copy」は 36 |
+| `secondaryButtonHeight` | 52 | 「Issue a token」。トークンの行の「Copy token」と「Revoke」は 44、オンボーディングのトークンの下の「Copy」は 36 |
 | `textButtonHeight` | 44 | |
 | `chipHeight` | 28 | 見た目の高さ。押せる札は 44 の領域を取る。橙の帯の中の prefix の札だけ 24 |
 | `rowMinHeight` | 56 | |
