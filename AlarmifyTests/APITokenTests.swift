@@ -313,6 +313,9 @@ final class APITokenTests: XCTestCase {
             XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "en_GB")), "23:00", identifier)
             XCTAssertEqual(QuietHoursClock.text(minute: 7 * 60, locale: Locale(identifier: "en_GB")), "7:00", identifier)
             XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "ja_JP")), "23:00", identifier)
+            // 時間帯の端の値 (1 日の最初の分と最後の分)
+            XCTAssertEqual(QuietHoursClock.text(minute: 0, locale: Locale(identifier: "en_GB")), "0:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60 + 59, locale: Locale(identifier: "en_GB")), "23:59", identifier)
         }
     }
 
@@ -326,9 +329,10 @@ final class APITokenTests: XCTestCase {
             quietHours: QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo"),
             locale: Locale(identifier: "en_GB")
         )
-        XCTAssertTrue(text.contains("23:00"), text)
-        XCTAssertTrue(text.contains("7:00"), text)
-        XCTAssertTrue(text.contains("Asia/Tokyo"), text)
+        // 始まり・終わり・タイムゾーンの順に並ぶ (並びの間の言葉は表示言語で変わるため、順番で確かめる)
+        let start = try XCTUnwrap(text.range(of: "23:00"), text)
+        let end = try XCTUnwrap(text.range(of: "7:00", range: start.upperBound..<text.endIndex), text)
+        XCTAssertNotNil(text.range(of: "Asia/Tokyo", range: end.upperBound..<text.endIndex), text)
         XCTAssertFalse(text.contains("8:00"), text)
         XCTAssertFalse(text.contains("16:00"), text)
     }
