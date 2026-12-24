@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/bannzai/castle/main/home/.claude/skills/appstore-in-app-purchase/config.schema.json",
-  "comment": "App Store Connect の自動更新サブスクリプション定義 (issue #61。価格は月 ¥450 / 年 ¥2,300、無料トライアルなしで確定)。~/.claude/skills/appstore-in-app-purchase の iap_apply_subscriptions.sh --config <このファイル> で冪等に適用し、全テリトリー価格は iap_expand_subscription_prices.sh <SUBSCRIPTION_ID> JPN <価格> で展開する。productId・価格・期間・日本語の表示名と説明は Alarmify.storekit と、fastlane/in_app_purchases/revenuecat.config.json の store_identifier と揃える",
+  "comment": "App Store Connect の自動更新サブスクリプション定義 (issue #61。価格は月 ¥450 / 年 ¥2,300、無料トライアルなしで確定)。~/.claude/skills/appstore-in-app-purchase の iap_apply_subscriptions.sh --config <このファイル> で冪等に適用し、全テリトリー価格は iap_expand_subscription_prices.sh <SUBSCRIPTION_ID> JPN <価格> で展開する。productId・価格・期間・日本語の表示名と説明は Alarmify.storekit と、fastlane/in_app_purchases/revenuecat.config.json の store_identifier と揃える。eula (App Store に登録する自前の利用規約) は、python3 scripts/store/build_eula_text.py で docs/Terms-en.md から本文を作ってから iap_set_eula.sh --config <このファイル> で登録する。docs/Terms-en.md を変えても App Store Connect には自動で反映されないため、変えた時は同じ 2 つを実行し直す",
   "appId": "6808548984",
   "defaults": {
     "fail_strategy": "fail-fast",
@@ -8,7 +8,7 @@
   },
   "eula": {
     "mode": "custom",
-    "agreementTextFile": "../../docs/Terms-en.md",
+    "agreementTextFile": "../../tmp/eula/Terms-en.txt",
     "territories": "ALL"
   },
   "subscriptionGroups": [
