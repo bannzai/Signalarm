@@ -18574,6 +18574,26 @@
         }
       }
     },
+    "Schedule a 5-second sound alarm in 1 minute" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 分後に 5 秒の音のアラームを登録する"
+          }
+        }
+      }
+    },
+    "Schedule a silent alarm in 1 minute" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 分後に無音のアラームを登録する"
+          }
+        }
+      }
+    },
     "Schedule a test alarm in 1 minute" : {
       "localizations" : {
         "ar" : {

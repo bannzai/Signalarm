@@ -1,3 +1,4 @@
+import ActivityKit
 import AlarmKit
 import Foundation
 import SwiftUI
@@ -39,28 +40,34 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
     var storeLock: SharedStoreLock
     var now: @Sendable () -> Date
 
-    static let live = AlarmSchedulerDependencies(
-        registeredAlarms: { try AlarmManager.shared.alarms },
-        schedule: { id, fireDate, title in
-            let attributes = AlarmAttributes<AlarmifyAlarmMetadata>(
-                presentation: AlarmPresentation(alert: AlarmKitScheduler.alert(title: title)),
-                metadata: AlarmifyAlarmMetadata(title: title),
-                tintColor: .signal
-            )
-            _ = try await AlarmManager.shared.schedule(
-                id: id,
-                configuration: .alarm(
-                    schedule: .fixed(fireDate),
-                    attributes: attributes,
-                    sound: .default
+    /// 外部サービスからの登録とテストアラームが使う依存。音は AlarmKit の標準のアラーム音
+    static let live = live(sound: .default)
+
+    /// 実体の AlarmKit に、指定した音で鳴るアラームを登録する依存を返す
+    static func live(sound: AlertConfiguration.AlertSound) -> AlarmSchedulerDependencies {
+        AlarmSchedulerDependencies(
+            registeredAlarms: { try AlarmManager.shared.alarms },
+            schedule: { id, fireDate, title in
+                let attributes = AlarmAttributes<AlarmifyAlarmMetadata>(
+                    presentation: AlarmPresentation(alert: AlarmKitScheduler.alert(title: title)),
+                    metadata: AlarmifyAlarmMetadata(title: title),
+                    tintColor: .signal
                 )
-            )
-        },
-        cancel: { id in try AlarmManager.shared.cancel(id: id) },
-        userDefaults: AppGroup.userDefaults,
-        storeLock: .appGroup,
-        now: { .now }
-    )
+                _ = try await AlarmManager.shared.schedule(
+                    id: id,
+                    configuration: .alarm(
+                        schedule: .fixed(fireDate),
+                        attributes: attributes,
+                        sound: sound
+                    )
+                )
+            },
+            cancel: { id in try AlarmManager.shared.cancel(id: id) },
+            userDefaults: AppGroup.userDefaults,
+            storeLock: .appGroup,
+            now: { .now }
+        )
+    }
 }
 
 /// AlarmKit への登録・取消。app 本体と Notification Service Extension の両方から同じ経路で呼ぶ
