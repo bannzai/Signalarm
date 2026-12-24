@@ -93,6 +93,7 @@ const components = (theme) => {
     `<a href="#" data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; text-decoration: none; color: ${titleColor}">${lead}<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px">${title}</span>${sub ? `<span style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">${sub}</span>` : ""}</span>${value ? `<span style="font-size: 15px; color: ${theme.fg3}">${value}</span>` : ""}${trail}${chevron ? chevronIcon() : ""}</a>`;
   // カプセル形のボタンの HTML。kind は見た目の種類 (primary・secondary・soft・text・danger)、grow で横幅いっぱいにし、id は accessibilityIdentifier。
   // kind の既定 primary と grow の既定 true は、ボタンの多くが画面の下端に置く全幅の主操作だから。height の既定 54 は tokens.md の「主ボタンの高さ」。現行の 52pt より 2pt 高くし、全幅のカプセルを画面の主操作として目立たせる
+  // 高さ 50 以上は画面の下端の主ボタン (54) として本文の 17px とアイコン 20px にし、それ未満の行内の小さなボタン (32〜44) は注記に近い 14px とアイコン 15px にして行の文字より目立たせない
   const button = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true } = {}) =>
     `<button data-a11y="${id}" style="${grow ? "width: 100%; flex: 1 1 auto; " : "padding: 0 16px; flex-shrink: 0; "}height: ${height}px; border: 0; border-radius: 999px; ${{
       primary: `background: ${theme.accent}; color: ${theme.onAccent}; font-weight: 600`,
@@ -118,7 +119,7 @@ const components = (theme) => {
 </div>${large ? `<div style="padding: 2px 24px 8px; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">${large}</div>` : ""}`;
   return {
     label, section, card, divider, chevronIcon, iconTile, row, button, chip, code, nav,
-    // カードの下の注記の HTML。color の既定 fg3 は注記を本文より弱くするため、align の既定 left は本文の行頭に揃えるため (中央に置くのはペイウォールの注記だけ)
+    // カードの下の注記の HTML。color の既定 fg3 は注記を本文より弱くするため、align の既定 left は本文の行頭に揃えるため (中央に置くのは API トークン画面の無料プランの注記だけ)
     footnote: (text, color = theme.fg3, align = "left") =>
       `<div style="padding: 8px 24px 0; font-size: 13px; line-height: 19px; color: ${color}; text-align: ${align}">${text}</div>`,
   };
@@ -198,6 +199,8 @@ ${permissionTexts.map((permissionText) => `<div style="display: flex; gap: 12px;
 
 // 画面の見本に出す API トークン (実在しない見本の値)
 const secret = "alm_9f2c4e1b7a03d8f6c2b19e5a4d7f0c3e8b6a2d";
+// 一覧・履歴に出す見本のトークンの先頭部分。長さはサーバーが表示用に保存する先頭部分 (firebase/functions/src/lib/apiToken.ts の DISPLAY_PREFIX_LENGTH: 接頭辞 alm_ と 8 文字) に合わせる
+const tokenDisplayPrefix = secret.slice(0, "alm_".length + 8);
 // 画面の見本に出す、1 分後にアラームを鳴らす curl コマンド (トークンは見本の値)
 const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer ${secret}' -H 'Content-Type: application/json' -d '{"fire_in":60,"title":"Signalarm test"}'`;
 // curl コマンドの下に出す、送るといつ鳴るかの説明
@@ -207,7 +210,7 @@ const fireNote = "このコマンドを送ると、1 分後にこの iPhone の�
 const screens = {
   OnboardingConcept: (theme, ui) => {
     // 仕組みの図の 1 段 (アイコンの台・題・補足)。hot は強調する段、subMono は補足を等幅にする、last は下へ伸ばす線を描かない。
-    // 既定をすべて false にしたのは、5 段のうち強調・等幅・線なしの段がそれぞれ 1 段だけで、残りの段を指定なしで書けるため
+    // 既定をすべて false にしたのは、3 段のうち強調・等幅・線なしの段がそれぞれ 1 段だけで、残りの段を指定なしで書けるため
     const node = (iconName, title, sub, { hot = false, subMono = false, last = false } = {}) =>
       `<div style="display: flex; gap: 16px; align-items: stretch">
 <div style="display: flex; flex-direction: column; align-items: center; width: 52px; flex-shrink: 0">
@@ -283,13 +286,13 @@ ${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; lin
 <div style="display: flex; justify-content: space-between; align-items: center">${ui.label("次に鳴るアラーム", theme.accentText)}<span style="font-size: 13px; color: ${theme.fg2}">2 時間後に鳴ります</span></div>
 <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px"><span style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.04em">11:30</span><span style="font-size: 17px; color: ${theme.fg2}">午前 · 今日</span></div>
 <div style="font-size: 19px; line-height: 26px; font-weight: 600">Release window opens in 1 hour</div>
-<div style="margin-top: 6px; display: flex">${ui.chip(secret.slice(0, 8))}</div>
+<div style="margin-top: 6px; display: flex">${ui.chip(tokenDisplayPrefix)}</div>
 </div>
 <div style="margin-top: 12px">${ui.card(ui.row({ title: "登録済みのアラーム", value: "2", id: "home_scheduled_alarms", lead: ui.iconTile("alarm", { size: 32 }) }))}</div>
 ${ui.section("直近のアラーム")}
 ${ui.card(`<div style="padding: 2px 0">${([
-      ["Deploy finished", "12月24日 9:12", secret.slice(0, 8), "鳴りました", "rang"],
-      ["Release window opens in 1 hour", "12月24日 8:30", secret.slice(0, 8), "この iPhone に登録済み", "scheduled"],
+      ["Deploy finished", "12月24日 9:12", tokenDisplayPrefix, "鳴りました", "rang"],
+      ["Release window opens in 1 hour", "12月24日 8:30", tokenDisplayPrefix, "この iPhone に登録済み", "scheduled"],
       ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
     ].map(([title, date, prefix, statusText, statusKind], i, histories) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
 <div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
@@ -309,7 +312,7 @@ ${ui.card(`<div style="display: flex; justify-content: space-between; align-item
 <div style="display: flex; gap: 10px">${ui.button("トークンをコピー", { id: "api_token_copy", height: 44, iconName: "copy" })}${ui.button("完了", { id: "api_token_dismiss_issued", kind: "secondary", height: 44, grow: false })}</div>`, { tint: true, pad: "16px", gap: 12 })}
 ${ui.section("トークン")}
 ${ui.card(`<div style="padding: 16px 16px 4px; display: flex; gap: 12px; align-items: flex-start">
-<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${secret.slice(0, 8)}</span></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${tokenDisplayPrefix}</span></div>
 ${ui.button("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日</span></div>
