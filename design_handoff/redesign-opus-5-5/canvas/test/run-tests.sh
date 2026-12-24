@@ -101,6 +101,7 @@ check "送る前のトークンのコピー" "$(has "$CANVAS_COPY/OnboardingToke
 check "送った後もトークンのコピーを残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_token_copy"')" yes
 check "送った後も発火時刻の注記を残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="curl_example_fire_time"')" yes
 check "入力の無いフォームの送信ボタンは押せない" "$(has "$CANVAS_COPY/ContactUsDark.dc.html" 'data-a11y="contact_us_submit" disabled')" yes
+check "失効するの縁は danger の 40%" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'color: #FF5A4E; box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF5A4E 40%, transparent)')" yes
 check "ほかの主ボタンは押せる" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_go_home" disabled')" no
 
 # build.mjs: tokens.md の印の行が片方でも無い時は、理由を出して exit 1

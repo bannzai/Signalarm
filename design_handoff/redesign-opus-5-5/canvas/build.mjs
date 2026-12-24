@@ -106,7 +106,7 @@ const components = (theme) => {
       secondary: `background: ${theme.panel}; color: ${theme.fg}; box-shadow: inset 0 0 0 1px ${theme.hair2}; font-weight: 500`,
       soft: `background: ${theme.accentSoft}; color: ${theme.accentText}; font-weight: 600`,
       text: `background: transparent; color: ${theme.fg2}; font-weight: 500`,
-      danger: `background: transparent; color: ${theme.danger}; box-shadow: inset 0 0 0 1px ${theme.hair2}; font-weight: 500`,
+      danger: `background: transparent; color: ${theme.danger}; box-shadow: inset 0 0 0 1px color-mix(in srgb, ${theme.danger} 40%, transparent); font-weight: 500`,
     }[kind]}; font-family: ${sans}; font-size: ${height >= 50 ? 17 : 14}px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap">${iconName ? icon(iconName, height >= 50 ? 20 : 15) : ""}${text}</button>`;
   // 等幅の小さなカプセルのラベルの HTML。filled でオレンジの面にし、id は accessibilityIdentifier。filled の既定 false は、オレンジの面を「おすすめ」のような強調だけに使うため
   const chip = (text, { filled = false, id = "" } = {}) =>
@@ -283,7 +283,7 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
       visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${onboardingTokenCard(theme, ui)}
 <div style="${tintPanelStyle(theme)}; border-radius: 24px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px">
 ${ui.label("リクエストを送りました", theme.accentText)}
-<div data-a11y="onboarding_usage_example_time" style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.03em; color: ${theme.accentText}">0:48</div>
+<div data-a11y="onboarding_usage_example_time" style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.04em; color: ${theme.accentText}">0:48</div>
 <div style="font-size: 14px; color: ${theme.fg2}; text-align: center">0:00 になるとこの iPhone のアラームが鳴ります</div>
 </div></div>`,
       buttons: ui.button("ホームへ", { id: "onboarding_go_home" }) + `<div style="height: 44px"></div>`,
