@@ -10,7 +10,7 @@ https://github.com/bannzai/Signalarm/issues/286 で、審査の前のデザイ�
 
 1. カードをやめた。角丸の面 (`CardBackground`) で情報を囲まず、画面の幅いっぱいの罫線と余白で区切る
 2. 見出しと数字を幅広の太い書体にした (SF Pro の `Font.Width.expanded`)。時刻は等幅 56pt から幅広 84pt に上げ、ホームの主役にした
-3. 橙を「次に鳴るアラーム」の帯 1 か所の塗りに集めた。主ボタンは橙の塗りから文字色の塗り (ダークは白、ライトは黒) に変え、橙は鳴ることを表す場所だけに使う
+3. 橙の塗りを「次に鳴るアラーム」の帯 (とオンボーディングの路線図の終点) に集めた。主ボタンは橙の塗りから文字色の塗り (ダークは白、ライトは黒) に変え、橙はほかに小さな文字とアイコンの強調 (段階のラベル・手順の数字・「Best value」など) にだけ使う
 4. 地の色を純粋な黒 / 白にし、ボタンを角丸 12 の四角から丸ボタンに、強調のチップ (トークンの prefix・「Best value」) を橙の薄い塗りのカプセルから枠だけの四角い札に変えた
 5. 履歴を「時刻の列 + 内容の列」の時刻表の形にし、ペイウォールのプランを縦に積んだ 2 枚から横に並べた 2 枚にして価格を大きくした
 
@@ -43,7 +43,7 @@ https://github.com/bannzai/Signalarm/issues/286 で、審査の前のデザイ�
 
 ## カンバスを作り直す
 
-1. `bash design_handoff/redesign-fable-5-2/canvas/measure-and-shoot.sh` でアートボード・`canvas.json`・`png/` を作り直す (冪等。アートボードと `canvas.json` は同じ内容になり、PNG は文字の縁の描画の差で数十〜百画素ほど変わることがある。agent-browser のセッション名は worktree 名)
+1. `bash design_handoff/redesign-fable-5-2/canvas/measure-and-shoot.sh` でアートボード・`canvas.json`・`png/` を作り直す (アートボードが読む `support.js` はカンバスが配るファイルで、このディレクトリには無い。撮影は `support.js` の無い静的な HTML として開く。冪等。アートボードと `canvas.json` は同じ内容になり、PNG は文字の縁の描画の差で数十〜百画素ほど変わることがある。agent-browser のセッション名は worktree 名)
 2. `canvas/canvas.json` と `canvas/files.txt` に載っている `*.dc.html` を、カンバスの `project/` 配下へ同じ名前で送り直す
 
 ## 前提

@@ -38,9 +38,9 @@ a{color:inherit;text-decoration:none}a:hover{color:inherit}
   <pre style="margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 19px; color: rgba(10,10,11,0.76); white-space: pre; overflow-wrap: anywhere; overflow: hidden">      - name: Ring my iPhone
         if: always()
         env:
-          SIGNALARM_TOKEN: ${&#123; secrets.SIGNALARM_TOKEN }}
-          WORKFLOW: ${&#123; github.workflow }}
-          STATUS: ${&#123; job.status }}
+          SIGNALARM_TOKEN: ${<span></span>{ secrets.SIGNALARM_TOKEN }}
+          WORKFLOW: ${<span></span>{ github.workflow }}
+          STATUS: ${<span></span>{ job.status }}
         run: |
           curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
             -H "Authorization: Bearer $SIGNALARM_TOKEN" \

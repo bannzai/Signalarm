@@ -286,13 +286,13 @@ function home(theme, height) {
 <div style="background: ${theme.signal}; color: ${theme.ink}; padding: 20px 20px 22px; margin-top: 8px">
   <div style="display: flex; justify-content: space-between; align-items: baseline">${label('Next alarm', theme.ink)}<div style="font-size: 13px; color: ${theme.ink2}">Rings in 42 min</div></div>
   <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 16px"><div style="${display(84, 800, 0.9)}; font-variant-numeric: tabular-nums">07:30</div><div style="${display(20, 700, 1)}">AM</div></div>
-  <div style="font-size: 15px; line-height: 20px; color: ${theme.ink2}; margin-top: 12px">Tomorrow</div>
+  <div style="font-size: 15px; line-height: 20px; color: ${theme.ink2}; margin-top: 12px">Today</div>
   <div style="font-size: 20px; font-weight: 600; line-height: 25px; margin-top: 4px">Deploy to production finished</div>
   <div style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; margin-top: 12px; border: 1.5px solid ${theme.ink}; border-radius: 4px; font-family: ${MONO}; font-size: 12px">${SAMPLE_PREFIX}</div>
 </div>
 ${row(theme, 'Scheduled alarms', { iconName: 'alarm', value: '2', chevron: true })}
 ${sectionLabel(theme, 'Recent alarms')}
-${historyRow(theme, '7:30 AM', 'Dec 25', 'Deploy to production finished', 'Scheduled on this iPhone', SAMPLE_PREFIX)}
+${historyRow(theme, '7:30 AM', 'Dec 24', 'Deploy to production finished', 'Scheduled on this iPhone', SAMPLE_PREFIX)}
 ${historyRow(theme, '6:12 AM', 'Dec 24', 'Nightly backup finished', 'Rang', SAMPLE_PREFIX)}
 ${historyRow(theme, '11:48 PM', 'Dec 23', 'Front door opened', 'Skipped for quiet hours', SAMPLE_PREFIX)}
 ${row(theme, 'Older alarms are kept in Pro', { color: theme.fg3, chevron: true, href: `Paywall${theme.suffix}.dc.html` })}
@@ -391,9 +391,11 @@ ${recipeSnippet(theme, '.github/workflows/deploy.yml', `      - name: Ring my iP
             -H "Authorization: Bearer $SIGNALARM_TOKEN" \\
             -H "Content-Type: application/json" \\
             -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`
-    // カンバスは `{{ path }}` を値の差し込みとして読む (カンバスの型の reference/format.md「Holes」) ため、GitHub Actions の `${{ }}` の 2 つ目の `{` を文字参照にする。
-    // 同じ support.js で開いて撮った png/RecipeDetail*.png に `${{ github.workflow }}` がそのまま出ることを確かめた
-    .replaceAll('{{', '{&#123;'))}
+    // カンバスは `{{ path }}` を値の差し込みとして読む (カンバスの型の reference/format.md「Holes」) ため、GitHub Actions の `${{ }}` の
+    // 2 つの `{` の間に空の要素を挟み、HTML の文字列としても 1 つの文字の並びとしても `{{` が続かないようにする。
+    // support.js はカンバスが配るファイルで手元には無く、カンバスの上でこの形が文字のまま出るかは確かめていない。
+    // 確かめたのは、support.js の無い手元のブラウザで撮った png/RecipeDetail*.png に `${{ github.workflow }}` がそのまま出ること
+    .replaceAll('{{', '{<span></span>{'))}
 <div style="height: 40px; flex-shrink: 0"></div>`);
 }
 

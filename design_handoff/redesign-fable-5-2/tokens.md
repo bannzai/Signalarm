@@ -1,6 +1,6 @@
 # デザイントークン (Fable 5.2 の案)
 
-値の正は `canvas/build.mjs` の `THEMES` と各部品の関数。今のトークンは `Alarmify/Shared/DesignSystem/DesignTokens.swift`。名前は今のトークンのまま使い、値だけを変える (足すのは `ink` 系の 2 つ)。
+値の正は `canvas/build.mjs` の `THEMES` と各部品の関数。今のトークンは `Alarmify/Shared/DesignSystem/DesignTokens.swift`。名前は今のトークンのまま使い、値だけを変える (足すのは `onSignalSecondary` の 1 つ)。
 
 ## 色
 
@@ -16,7 +16,7 @@
 | `hairline` | 行の間の罫線 | `paper` の 14% | `paper` の 12% |
 | `hairlineStrong` | セクションの頭の罫線・副ボタンの枠 | `paper` の 28% | `paper` の 28% |
 | `signal` | 次に鳴るアラームの帯の塗り・路線図の終点の塗り・最初のトークンの上の線 | `#F97316` | `#F97316` |
-| `signalText` | 橙の文字 (段階のラベル・手順の数字・「Best value」) | `#F97316` | `#C2410C` |
+| `signalText` | 橙の文字とアイコン (オンボーディングの段階のラベル・権限の画面のチェック・手順の数字・「Signalarm Pro」・「Best value」) | `#F97316` | `#C2410C` |
 | `signalSoft`・`signalLine` | 使わない (橙の薄い塗りと枠をやめたため) | - | - |
 | `onSignal` | 橙の塗りの上の文字。配色を問わず黒 | `#0A0A0B` | `#0A0A0B` |
 | (新設) `onSignalSecondary` | 橙の塗りの上の補足の文字 | `#0A0A0B` の 78% | `#0A0A0B` の 78% |
@@ -31,7 +31,8 @@
 | 次に鳴る時刻 | `.system(size: 84, weight: .heavy).width(.expanded)`、`monospacedDigit()` | 84 |
 | オンボーディングの見出し | `.largeTitle.weight(.heavy).width(.expanded)` | 36 |
 | 画面の題 (押し込んで進んだ画面・ペイウォール) | `.title.weight(.heavy).width(.expanded)` | 30 |
-| ホームの題・トークンの名前・手順の数字 | `.title3.weight(.bold).width(.expanded)` | 20〜22 |
+| ホームの題・手順の数字 | `.title3.weight(.heavy).width(.expanded)` | 20〜22 |
+| トークンの名前 | `.title3.weight(.bold).width(.expanded)` | 20 |
 | 履歴の時刻 | `.subheadline.weight(.bold).width(.expanded)`、`monospacedDigit()` | 15 |
 | セクションのラベル (大文字) | `.caption2.weight(.bold).width(.expanded)`、字間 0.08em、`textCase(.uppercase)` | 11 |
 | 行の文字・ボタン | `.body` (ボタンは `.semibold`) | 17 |
@@ -46,14 +47,14 @@
 | 今のトークン | この案の値 | 補足 |
 | --- | --- | --- |
 | `screenHorizontalPadding`・`textHorizontalPadding`・`rowHorizontalPadding` | 20 | 行もラベルも左右 20 にそろえ、罫線は画面の端まで引く |
-| `heroHorizontalPadding` | 24 | オンボーディングとペイウォール |
+| `heroHorizontalPadding` | 24 | オンボーディングとペイウォール。オンボーディングの下端のボタンの並びだけ左右 20 |
 | `cardCornerRadius`・`featureCardCornerRadius` | 使わない | カードをやめたため |
 | `buttonCornerRadius`・`smallButtonCornerRadius` | 高さの半分 (丸ボタン) | `Capsule()` |
 | `codeBlockCornerRadius` | 6 | コードの紙片 |
 | `primaryButtonHeight` | 56 | |
-| `secondaryButtonHeight` | 52 | 「Issue a token」。カードの中の副ボタンは 44 |
+| `secondaryButtonHeight` | 52 | 「Issue a token」。トークンの行の「Revoke」は 44、オンボーディングのトークンの下の「Copy」は 36 |
 | `textButtonHeight` | 44 | |
-| `chipHeight` | 28 | 見た目の高さ。押せる札は 44 の領域を取る |
+| `chipHeight` | 28 | 見た目の高さ。押せる札は 44 の領域を取る。橙の帯の中の prefix の札だけ 24 |
 | `rowMinHeight` | 56 | |
 | `hairlineWidth` | 1 | 副ボタンの枠・選択中のプランの枠は 1.5〜2 |
 
@@ -67,7 +68,7 @@
 | `CardBackground` | 使わない。まとまりは上の `hairlineStrong` の罫線と余白で示す |
 | `SectionHeader` | 幅広の大文字のラベル + 下に `hairlineStrong` の罫線 |
 | `ListRow` | 高さ 56、下に `hairline` の罫線、画面の幅いっぱい |
-| `Chip` | 枠 1・角丸 4 の札。塗り無し。強調 (`filled`) は枠と文字を `signalText` にするだけで、`signalSoft` の地を使わない |
+| `Chip` | 枠 1・角丸 4 の札 (橙の帯の中の prefix の札だけ枠 1.5)。塗り無し。強調 (`filled`) は枠と文字を `signalText` にするだけで、`signalSoft` の地を使わない |
 | `CodeBlock` | `nightInset` の地・角丸 6。「Copy」は右上 (今は下段の行) |
 | `ProgressSegments` | 4 つの点。今いる画面だけ横に長い (幅 24)。済んだ画面と今の画面は `paper`、残りは `hairlineStrong` |
 

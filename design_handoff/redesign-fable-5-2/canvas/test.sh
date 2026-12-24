@@ -117,8 +117,8 @@ check "最後の画面の進捗は 4 つとも塗り" 0 "$(grep -o 'height: 8px;
 check "最初の画面の進捗の塗りでない点は 3 つ" 3 "$(grep -o 'height: 8px; border-radius: 4px; background: rgba' "$COPY/Main.dc.html" | wc -l | tr -d ' ')"
 
 # build.mjs: レシピのスニペットの {{ は、カンバスが値の差し込みの記法として読まない形に置き換える
-check "スニペットに {{ secrets が残らない" 0 "$(grep -c '{{ secrets' "$COPY/RecipeDetailDark.dc.html")"
-check "スニペットの {{ を置き換えた数" 3 "$(grep -o '{&#123;' "$COPY/RecipeDetailDark.dc.html" | wc -l | tr -d ' ')"
+check "スニペットに {{ が残らない" 0 "$(grep -c '{{' "$COPY/RecipeDetailDark.dc.html")"
+check "スニペットの {{ を置き換えた数" 3 "$(grep -o '{<span></span>{' "$COPY/RecipeDetailDark.dc.html" | wc -l | tr -d ' ')"
 
 # measure-and-shoot.sh: 画面の大きさを変えられない・開けない・測れない・撮れない時はどれも exit 1
 for subcommand in set open eval screenshot; do
