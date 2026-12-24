@@ -37,8 +37,8 @@ class EULATextTests(unittest.TestCase):
         self.assertEqual(eula_text("Intro.\n#3 is a reference, not a heading.\n"), "Intro.\n#3 is a reference, not a heading.\n")
 
     def test_heading_mark_removal_does_not_join_the_next_line(self):
-        """見出しの記号を外しても、次の行や空行とつながらない。"""
-        self.assertEqual(eula_text("## Title\n\nBody.\n"), "Title\n\nBody.\n")
+        """# だけの行 (後ろに空白も文も無い) は見出しとして扱わず、次の行とつなげない。"""
+        self.assertEqual(eula_text("Intro.\n##\nBody.\n"), "Intro.\n##\nBody.\n")
 
     def test_hash_in_the_middle_of_a_line_stays(self):
         """行頭でない # (条文の中の番号の表記など) は変えない。"""
