@@ -2,7 +2,7 @@
 # build.mjs が生成したアートボードの高さを実測して heights.json に書き、build.mjs を再実行して高さを固定してから、
 # 各アートボードを 2x で撮影して ../png/ に保存する (冪等: 同名の PNG と heights.json を上書きする)。
 # agent-browser のセッション名は worktree 名 (~/.claude/documents/rules/agent-browser-session-naming.md)。
-# open・撮影に 1 つでも失敗があれば exit 1 で終わる。
+# build.mjs の失敗では撮影せずに exit 1 で止まる。set viewport・open・高さの測定・撮影に 1 つでも失敗があれば、残りのアートボードを続けた後に exit 1 で終わる。
 set -u
 CANVAS="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$CANVAS/../../.." && pwd)"

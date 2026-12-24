@@ -37,13 +37,15 @@ const sans = `Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif`;
 // 数字・ラベル・コードの等幅の書体 (アプリでは SF Mono に当たる)
 const mono = `'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace`;
 
+// ベルの形の 2 本の path。bell と、ベルに波を足した waves の両方が使う
+const bellPaths = `<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/>`;
 // 24×24 の線画アイコンの SVG。size の既定 20 は、一覧の行と nav の文字 (17px) の横に並べた時に文字の高さと揃う大きさ。
 // strokeWidth の既定 1.75 は、20px の時に隣の本文 (16〜17px・太さ 400〜500) の文字の線と近い太さになる値で、出力の PNG を目で見て決めた。
 // color の既定 currentColor は、ボタンの中のアイコンを色の指定なしでボタンの文字色に合わせるため
 const icon = (name, size = 20, color = "currentColor", strokeWidth = 1.75) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${{
-    bell: `<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/>`,
-    waves: `<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M1.5 10a10 10 0 0 1 2.5-6"/><path d="M22.5 10a10 10 0 0 0-2.5-6"/>`,
+    bell: bellPaths,
+    waves: `${bellPaths}<path d="M1.5 10a10 10 0 0 1 2.5-6"/><path d="M22.5 10a10 10 0 0 0-2.5-6"/>`,
     gear: `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>`,
     chevron: `<path d="m9 6 6 6-6 6"/>`,
     back: `<path d="m15 6-6 6 6 6"/>`,
@@ -206,6 +208,20 @@ const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization
 // curl コマンドの下に出す、送るといつ鳴るかの説明
 const fireNote = "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると 9:42:10 に鳴ります。";
 
+// オンボーディングのステップ 3 (最初の API トークン) の画面。送る前と送った後で、段・題・説明の文を同じにして visual と buttons だけを変える
+const onboardingTokenStep = (theme, { visual, buttons }) =>
+  onboarding(theme, 3, {
+    eyebrow: "ステップ 3 / 3",
+    title: "最初の API トークン",
+    lead: "下記の curl コマンドで iPhone のアラームが鳴ります",
+    visual,
+    buttons,
+  });
+// 発行したトークンを置く、アクセント色を薄く敷いて縁取った面の style (背景と縁)
+const tintPanelStyle = (theme) => `background: ${theme.tint}; box-shadow: inset 0 0 0 1px ${theme.accentSoft}`;
+// 発行したトークンの右上に出す「この iPhone に保存済み」の札
+const savedBadge = (theme) =>
+  `<span style="font-size: 12px; color: ${theme.fg3}; display: flex; align-items: center; gap: 4px">${icon("check", 13, theme.fg3, 2.2)}この iPhone に保存済み</span>`;
 // 画面の名前から、その画面の本文の HTML を返す関数への対応
 const screens = {
   OnboardingConcept: (theme, ui) => {
@@ -246,12 +262,9 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
     });
   },
   OnboardingToken: (theme, ui) => {
-    return onboarding(theme, 3, {
-      eyebrow: "ステップ 3 / 3",
-      title: "最初の API トークン",
-      lead: "下記の curl コマンドで iPhone のアラームが鳴ります",
-      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${`<div style="background: ${theme.tint}; box-shadow: inset 0 0 0 1px ${theme.accentSoft}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("トークン", theme.accentText)}<span style="font-size: 12px; color: ${theme.fg3}; display: flex; align-items: center; gap: 4px">${icon("check", 13, theme.fg3, 2.2)}この iPhone に保存済み</span></div>
+    return onboardingTokenStep(theme, {
+      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${`<div style="${tintPanelStyle(theme)}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("トークン", theme.accentText)}${savedBadge(theme)}</div>
 <div data-a11y="onboarding_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
 <div style="display: flex">${ui.button("コピー", { id: "onboarding_token_copy", kind: "soft", height: 36, iconName: "copy", grow: false })}</div>
 </div>`}${ui.code(curl, { copyID: "onboarding_curl_copy" })}<div data-a11y="curl_example_fire_time" style="padding: 0 8px; font-size: 13px; line-height: 20px; color: ${theme.fg3}">${fireNote}</div></div>`,
@@ -259,12 +272,9 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
     });
   },
   OnboardingTokenSent: (theme, ui) => {
-    return onboarding(theme, 3, {
-      eyebrow: "ステップ 3 / 3",
-      title: "最初の API トークン",
-      lead: "下記の curl コマンドで iPhone のアラームが鳴ります",
+    return onboardingTokenStep(theme, {
       visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
-<div style="background: ${theme.tint}; box-shadow: inset 0 0 0 1px ${theme.accentSoft}; border-radius: 24px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+<div style="${tintPanelStyle(theme)}; border-radius: 24px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px">
 ${ui.label("リクエストを送りました", theme.accentText)}
 <div data-a11y="onboarding_usage_example_time" style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.03em; color: ${theme.accentText}">0:48</div>
 <div style="font-size: 14px; color: ${theme.fg2}; text-align: center">0:00 になるとこの iPhone のアラームが鳴ります</div>
@@ -293,7 +303,7 @@ ${ui.section("直近のアラーム")}
 ${ui.card(`<div style="padding: 2px 0">${([
       ["Deploy finished", "12月24日 9:12", tokenDisplayPrefix, "鳴りました", "rang"],
       ["Release window opens in 1 hour", "12月24日 8:30", tokenDisplayPrefix, "この iPhone に登録済み", "scheduled"],
-      ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
+      ["Front door opened", "12月23日 23:47", "alm_c31a7e05", "鳴らさない時間帯のためスキップ", "skipped"],
     ].map(([title, date, prefix, statusText, statusKind], i, histories) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
 <div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
 <div style="flex: 1; min-width: 0; padding: 14px 0; ${i < histories.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
@@ -307,7 +317,7 @@ ${ui.section("連携")}
   Tokens: (theme, ui) => {
     return `${ui.nav({ back: "Signalarm", title: "API トークン" })}
 <div style="height: 8px"></div>
-${ui.card(`<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("新しいトークン", theme.accentText)}<span style="font-size: 12px; color: ${theme.fg3}; display: flex; gap: 4px; align-items: center">${icon("check", 13, theme.fg3, 2.2)}この iPhone に保存済み</span></div>
+${ui.card(`<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("新しいトークン", theme.accentText)}${savedBadge(theme)}</div>
 <div data-a11y="api_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
 <div style="display: flex; gap: 10px">${ui.button("トークンをコピー", { id: "api_token_copy", height: 44, iconName: "copy" })}${ui.button("完了", { id: "api_token_dismiss_issued", kind: "secondary", height: 44, grow: false })}</div>`, { tint: true, pad: "16px", gap: 12 })}
 ${ui.section("トークン")}
