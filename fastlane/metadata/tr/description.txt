@@ -5,11 +5,11 @@ Bildirim değil. Signalarm, iOS 26'da AlarmKit kullanır; bu nedenle alarm Sessi
 ■ Üç adım
 - Uygulamada alarmlara izin ver ve bir API token'ı oluştur
 - HTTP isteği gönderebilen her şeyden Signalarm API'sini çağır: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Kestirmeler
-- Ayarladığın saatte iPhone'unda gerçek bir alarm çalar. Uygulamayı açman hiç gerekmez
+- Ayarladığın saatte iPhone'unda gerçek bir alarm çalar. Uygulamayı açman gerekmez
 
 ■ Şunlar için tasarlandı
-- Bir deploy veya batch işinin sonucunu kaçırmayacağın bir alarm olarak almak
-- İzleme sisteminden gelen kritik bir uyarıyla gece 3'te güvenilir biçimde uyanmak
+- Bir deploy veya batch işinin sonucunu bildirim yerine alarm olarak almak
+- İzleme sisteminden gelen kritik bir uyarıyla gece 3'te bile uyanmak
 - Ev otomasyonu etkinlikleriyle (izinsiz giriş, sensörler) telefonunu çaldırmak
 - Sunucu tarafındaki takvimden yarının uyanma alarmını planlamak
 
@@ -18,8 +18,8 @@ Bildirim değil. Signalarm, iOS 26'da AlarmKit kullanır; bu nedenle alarm Sessi
 - Her alarma bir başlık ver; böylece hangi hizmet tarafından tetiklendiğini bil
 
 ■ Planlar
-- Ücretsiz: tek API token'ı ve aylık alarm kotası
-- Pro: birden fazla token, sınırsız alarm, alarm geçmişi
+- Ücretsiz: tek API token'ı ve ayda en fazla 50 alarm
+- Pro: birden fazla token, ayda en fazla 1000 alarm, alarm geçmişi
 
 ■ Gizlilik
 - Sunucu yalnızca teslimat için gerekenleri saklar: hesap tanımlayıcısı, cihaz token'ları ve alarm istekleri. Alarm istekleri 30 gün sonra otomatik olarak silinir

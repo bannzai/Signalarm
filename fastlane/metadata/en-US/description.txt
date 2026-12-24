@@ -5,11 +5,11 @@ Not a notification. Signalarm uses AlarmKit on iOS 26, so the alarm rings throug
 ■ Three steps
 - Allow alarms in the app and create an API token
 - Call the Signalarm API from anything that can send an HTTP request: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Shortcuts
-- At the time you set, your iPhone rings a real alarm. You never have to open the app
+- At the time you set, your iPhone rings a real alarm. You don't have to open the app
 
 ■ Made for
-- Getting a deploy or batch job result as an alarm you cannot miss
-- Being reliably woken up by a critical alert from your monitoring at 3 a.m.
+- Getting a deploy or batch job result as an alarm instead of a notification
+- Being woken up by a critical alert from your monitoring, even at 3 a.m.
 - Ringing your phone from home automation events (intrusion, sensors)
 - Scheduling tomorrow's wake-up from a server-side calendar
 

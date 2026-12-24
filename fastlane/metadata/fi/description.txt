@@ -8,8 +8,8 @@ Kyse ei ole ilmoituksesta. Signalarm käyttää iOS 26:n AlarmKitia, joten häly
 - Kun asettamasi aika koittaa, iPhonesi soittaa oikean hälytyksen. Sinun ei tarvitse avata sovellusta
 
 ■ Suunniteltu tilanteisiin
-- Kun haluat saada käyttöönoton tai eräajon tuloksen hälytyksenä, jonka huomaat varmasti
-- Kun haluat herätä varmasti valvontasi kriittiseen hälytykseen 3 a.m.
+- Kun haluat saada käyttöönoton tai eräajon tuloksen hälytyksenä ilmoituksen sijaan
+- Kun haluat herätä valvontasi kriittiseen hälytykseen jopa kello 3 yöllä
 - Kun haluat saada iPhonesi soimaan kotiautomaation tapahtumista (tunkeutuminen, anturit)
 - Kun haluat ajastaa huomisen herätyksen palvelimen kalenterista
 
@@ -18,8 +18,8 @@ Kyse ei ole ilmoituksesta. Signalarm käyttää iOS 26:n AlarmKitia, joten häly
 - Anna jokaiselle hälytykselle otsikko, jotta tiedät, mikä palvelu käynnisti sen
 
 ■ Palvelupaketit
-- Ilmainen: yksi API-tunnus ja kuukausittainen hälytyskiintiö
-- Pro: useita API-tunnuksia, rajattomasti hälytyksiä ja hälytyshistoria
+- Ilmainen: yksi API-tunnus ja enintään 50 hälytystä kuukaudessa
+- Pro: useita API-tunnuksia, enintään 1000 hälytystä kuukaudessa ja hälytyshistoria
 
 ■ Yksityisyys
 - Palvelimelle tallennetaan vain toimitukseen tarvittavat tiedot: tilin tunniste, laitetunnisteet ja hälytyspyynnöt. Hälytyspyynnöt poistetaan automaattisesti 30 päivän kuluttua

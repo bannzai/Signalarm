@@ -5,11 +5,11 @@ Dit is geen melding. Signalarm gebruikt AlarmKit op iOS 26, waardoor het alarm a
 ■ Drie stappen
 - Geef de app toestemming voor alarmen en maak een API-token aan
 - Roep de Signalarm API aan vanuit alles wat een HTTP-verzoek kan versturen: GitHub Actions, Home Assistant, Grafana, Uptime Kuma, cron, Zapier, Opdrachten
-- Op het ingestelde tijdstip gaat op je iPhone een echt alarm af. Je hoeft de app nooit te openen
+- Op het ingestelde tijdstip gaat op je iPhone een echt alarm af. Je hoeft de app niet te openen
 
 ■ Voor
-- Een deploy- of batchresultaat ontvangen als een alarm dat je niet kunt missen
-- Betrouwbaar wakker worden door een kritieke melding van je monitoring om 3 uur 's nachts
+- Een deploy- of batchresultaat ontvangen als een alarm in plaats van een melding
+- Wakker worden door een kritieke melding van je monitoring, zelfs om 3 uur 's nachts
 - Je telefoon laten afgaan door gebeurtenissen in thuisautomatisering (inbraakdetectie, sensoren)
 - De wekker voor morgen plannen vanuit een agenda op de server
 
@@ -18,8 +18,8 @@ Dit is geen melding. Signalarm gebruikt AlarmKit op iOS 26, waardoor het alarm a
 - Geef elk alarm een titel, zodat je weet welke service het heeft geactiveerd
 
 ■ Pakketten
-- Gratis: één API-token en een maandelijks tegoed aan alarmen
-- Pro: meerdere tokens, onbeperkte alarmen en alarmgeschiedenis
+- Gratis: één API-token en tot 50 alarmen per maand
+- Pro: meerdere tokens, tot 1000 alarmen per maand en alarmgeschiedenis
 
 ■ Privacy
 - De server bewaart alleen wat nodig is voor bezorging: een account-ID, apparaat-tokens en alarmverzoeken. Alarmverzoeken worden na 30 dagen automatisch verwijderd

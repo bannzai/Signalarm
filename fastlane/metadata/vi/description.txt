@@ -8,8 +8,8 @@ Không phải là thông báo. Signalarm sử dụng AlarmKit trên iOS 26, nên
 - Đến thời điểm đã đặt, iPhone của bạn sẽ reo bằng một báo thức thật. Bạn không cần mở ứng dụng
 
 ■ Dành cho
-- Nhận kết quả triển khai hoặc tác vụ hàng loạt dưới dạng báo thức không thể bỏ lỡ
-- Được đánh thức chắc chắn bởi cảnh báo nghiêm trọng từ hệ thống giám sát lúc 3 giờ sáng
+- Nhận kết quả triển khai hoặc tác vụ hàng loạt dưới dạng báo thức thay vì thông báo
+- Được đánh thức bởi cảnh báo nghiêm trọng từ hệ thống giám sát, kể cả lúc 3 giờ sáng
 - Kích hoạt chuông iPhone từ các sự kiện tự động hóa nhà (phát hiện xâm nhập, cảm biến)
 - Lên lịch báo thức ngày mai từ lịch trên máy chủ
 
@@ -18,8 +18,8 @@ Không phải là thông báo. Signalarm sử dụng AlarmKit trên iOS 26, nên
 - Đặt tiêu đề cho từng báo thức để biết dịch vụ nào đã kích hoạt báo thức đó
 
 ■ Gói dịch vụ
-- Miễn phí: một API token và hạn mức báo thức hàng tháng
-- Pro: nhiều token, báo thức không giới hạn, lịch sử báo thức
+- Miễn phí: một API token và tối đa 50 báo thức mỗi tháng
+- Pro: nhiều token, tối đa 1000 báo thức mỗi tháng, lịch sử báo thức
 
 ■ Quyền riêng tư
 - Máy chủ chỉ lưu những gì cần cho việc gửi: mã định danh tài khoản, device token và yêu cầu báo thức. Các yêu cầu báo thức tự động bị xóa sau 30 ngày

@@ -8,8 +8,8 @@ Ini bukan sekadar pemberitahuan. Signalarm menggunakan AlarmKit pada iOS 26, jad
 - Pada waktu yang anda tetapkan, iPhone anda membunyikan penggera sebenar. Anda tidak perlu membuka aplikasi
 
 ■ Sesuai untuk
-- Mendapatkan hasil deploy atau kerja kelompok sebagai penggera yang tidak boleh terlepas
-- Dikejutkan dengan pasti oleh amaran kritikal daripada pemantauan anda pada 3 a.m.
+- Mendapatkan hasil deploy atau kerja kelompok sebagai penggera, bukan pemberitahuan
+- Dikejutkan oleh amaran kritikal daripada pemantauan anda walaupun pada pukul 3 pagi
 - Membunyikan telefon melalui peristiwa automasi rumah (pencerobohan, sensor)
 - Menjadualkan penggera bangun esok daripada kalendar di pelayan
 
@@ -18,8 +18,8 @@ Ini bukan sekadar pemberitahuan. Signalarm menggunakan AlarmKit pada iOS 26, jad
 - Memberikan tajuk pada setiap penggera supaya anda tahu perkhidmatan yang mencetuskannya
 
 ■ Pelan
-- Percuma: satu token API dan kuota penggera bulanan
-- Pro: berbilang token, penggera tanpa had, sejarah penggera
+- Percuma: satu token API dan sehingga 50 penggera sebulan
+- Pro: berbilang token, sehingga 1000 penggera sebulan, sejarah penggera
 
 ■ Privasi
 - Pelayan hanya menyimpan perkara yang diperlukan untuk penghantaran: pengecam akaun, token peranti dan permintaan penggera. Permintaan penggera dipadam secara automatik selepas 30 hari

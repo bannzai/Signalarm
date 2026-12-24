@@ -8,8 +8,8 @@ To nie jest powiadomienie. Signalarm korzysta z AlarmKit w iOS 26, więc alarm d
 - O wybranej godzinie iPhone uruchomi prawdziwy alarm. Nie musisz otwierać aplikacji
 
 ■ Dla
-- Otrzymywania wyniku wdrożenia lub zadania wsadowego jako alarmu, którego nie da się przeoczyć
-- Niezawodnego budzenia przez krytyczny alert z monitoringu o 3 nad ranem
+- Otrzymywania wyniku wdrożenia lub zadania wsadowego jako alarmu zamiast powiadomienia
+- Budzenia przez krytyczny alert z monitoringu nawet o 3 nad ranem
 - Uruchamiania alarmu na telefonie na podstawie zdarzeń automatyki domowej (wykrycie wtargnięcia, czujniki)
 - Planowania jutrzejszego alarmu pobudki na podstawie kalendarza po stronie serwera
 
@@ -18,8 +18,8 @@ To nie jest powiadomienie. Signalarm korzysta z AlarmKit w iOS 26, więc alarm d
 - Nadawanie każdemu alarmowi tytułu, aby wiedzieć, która usługa go uruchomiła
 
 ■ Plany
-- Bezpłatny: jeden token API i miesięczny limit alarmów
-- Pro: wiele tokenów, nielimitowane alarmy i historia alarmów
+- Bezpłatny: jeden token API i do 50 alarmów miesięcznie
+- Pro: wiele tokenów, do 1000 alarmów miesięcznie i historia alarmów
 
 ■ Prywatność
 - Serwer przechowuje tylko dane niezbędne do dostarczenia: identyfikator konta, tokeny urządzeń i żądania alarmów. Żądania alarmów są automatycznie usuwane po 30 dniach

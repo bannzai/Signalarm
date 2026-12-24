@@ -8,8 +8,8 @@ Nije riječ o obavijesti. Signalarm koristi AlarmKit u sustavu iOS 26, pa alarm 
 - U zadano vrijeme tvoj iPhone oglasit će pravi alarm. Aplikaciju ne moraš otvarati
 
 ■ Namijenjeno za
-- Primanje rezultata implementacije ili paketnog posla kao alarma koji ne možeš propustiti
-- Pouzdano buđenje zbog kritičnog upozorenja iz nadzora u 3 ujutro
+- Primanje rezultata implementacije ili paketnog posla kao alarma umjesto obavijesti
+- Buđenje zbog kritičnog upozorenja iz nadzora čak i u 3 ujutro
 - Pokretanje alarma na telefonu na temelju događaja kućne automatizacije (otkrivanje upada, senzori)
 - Zakazivanje sutrašnjeg alarma za buđenje prema kalendaru na poslužitelju
 
@@ -18,8 +18,8 @@ Nije riječ o obavijesti. Signalarm koristi AlarmKit u sustavu iOS 26, pa alarm 
 - Dodijeli svakom alarmu naslov kako bi znao koja ga je usluga pokrenula
 
 ■ Planovi
-- Besplatno: jedan API token i mjesečni limit alarma
-- Pro: više tokena, neograničen broj alarma i povijest alarma
+- Besplatno: jedan API token i do 50 alarma mjesečno
+- Pro: više tokena, do 1000 alarma mjesečno i povijest alarma
 
 ■ Privatnost
 - Poslužitelj pohranjuje samo ono što je potrebno za isporuku: identifikator računa, tokene uređaja i zahtjeve za alarme. Zahtjevi za alarme automatski se brišu nakon 30 dana

@@ -8,8 +8,8 @@ Bukan notifikasi. Signalarm menggunakan AlarmKit di iOS 26, sehingga alarm berbu
 • Pada waktu yang kamu tetapkan, iPhone kamu membunyikan alarm nyata. Kamu tidak perlu membuka aplikasi
 
 ■ Dirancang untuk
-• Mendapatkan hasil deploy atau tugas batch sebagai alarm yang tidak mungkin kamu lewatkan
-• Dibangunkan dengan andal oleh alert kritis dari sistem pemantauanmu pada pukul 3 pagi
+• Mendapatkan hasil deploy atau tugas batch sebagai alarm, bukan notifikasi
+• Dibangunkan oleh alert kritis dari sistem pemantauanmu, bahkan pada pukul 3 pagi
 • Membunyikan ponselmu melalui event otomatisasi rumah (penyusupan, sensor)
 • Menjadwalkan alarm bangun besok dari kalender di server
 
@@ -18,8 +18,8 @@ Bukan notifikasi. Signalarm menggunakan AlarmKit di iOS 26, sehingga alarm berbu
 • Memberi judul pada setiap alarm agar kamu tahu layanan mana yang memicunya
 
 ■ Paket
-• Gratis: satu token API dan kuota alarm bulanan
-• Pro: beberapa token, alarm tak terbatas, dan riwayat alarm
+• Gratis: satu token API dan hingga 50 alarm per bulan
+• Pro: beberapa token, hingga 1000 alarm per bulan, dan riwayat alarm
 
 ■ Privasi
 • Server hanya menyimpan yang diperlukan untuk pengiriman: pengenal akun, token perangkat, dan permintaan alarm. Permintaan alarm dihapus otomatis setelah 30 hari
