@@ -203,7 +203,7 @@ printf 'import { existsSync, writeFileSync } from "node:fs";\nconst mark = new U
 bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "1 回目の build.mjs の失敗の exit" "$?" 1
 check "1 回目の build.mjs の失敗で撮影しない" "$(has "$LOG" 'exit=0')" no
-check "1 回目の build.mjs の失敗で高さを測らない" "$(has "$LOG" 'HomeDark.dc.html measure failed')" no
+check "1 回目の build.mjs の失敗で高さを測らない" "$(wc -l < "$VIEWPORTS" | tr -d ' ')" 0
 check "1 回目の build.mjs の失敗で heights.json を撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
 
 # shoot-artboards.sh: 高さを書いた後の 2 回目の build.mjs が失敗すれば、撮影せず exit 1 で終わる
