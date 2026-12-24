@@ -303,6 +303,44 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.tokens.first?.quietHours)
     }
 
+    /// 表示に使う時刻の文字列は、端末のタイムゾーンに左右されず、保存した壁時計の時刻のままになること。
+    /// 文字列を作る関数だけを確かめる。`Text` が画面に描く所はユニットテストから読めないため、このテストでは守れない
+    func testQuietHoursClockTextIsTheSavedWallClockTimeInAnyDeviceTimeZone() throws {
+        let deviceTimeZone = NSTimeZone.default
+        defer { NSTimeZone.default = deviceTimeZone }
+        for identifier in ["Asia/Tokyo", "America/Los_Angeles", "UTC"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: identifier))
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "en_GB")), "23:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 7 * 60, locale: Locale(identifier: "en_GB")), "7:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "ja_JP")), "23:00", identifier)
+            // 時間帯の端の値 (1 日の最初の分と最後の分)
+            XCTAssertEqual(QuietHoursClock.text(minute: 0, locale: Locale(identifier: "en_GB")), "0:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60 + 59, locale: Locale(identifier: "en_GB")), "23:59", identifier)
+        }
+    }
+
+    /// トークンのカードに出す説明の文は、端末のタイムゾーンが日本時間でも、保存した時間帯 (23:00〜7:00) の時刻のままになること
+    /// (端末の時差の分だけずれた 8:00 と 16:00 にならない)。文を作る関数だけを確かめる。
+    /// `QuietHoursSummary` がこの関数の文を `Text` に渡して描く所は、ユニットテストから読めないため、このテストでは守れない
+    func testQuietHoursSummaryTextShowsTheSavedTimesOnAJapanTimeDevice() throws {
+        let deviceTimeZone = NSTimeZone.default
+        defer { NSTimeZone.default = deviceTimeZone }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let text = QuietHoursSummary.text(
+            quietHours: QuietHours(startMinute: 23 * 60, endMinute: 7 * 60, timeZoneIdentifier: "Asia/Tokyo"),
+            locale: Locale(identifier: "en_GB")
+        )
+        // 始まり・終わり・タイムゾーンの順に並ぶ (並びの間の言葉は表示言語で変わるため、順番で確かめる)
+        XCTAssertNotNil(
+            text.range(of: "23:00")
+                .flatMap { text.range(of: "7:00", range: $0.upperBound..<text.endIndex) }
+                .flatMap { text.range(of: "Asia/Tokyo", range: $0.upperBound..<text.endIndex) },
+            text
+        )
+        XCTAssertFalse(text.contains("8:00"), text)
+        XCTAssertFalse(text.contains("16:00"), text)
+    }
+
     /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない。
     /// 端末のタイムゾーンに夏時間があっても、その日に存在しない時刻 (2:30 等) がずれない
     func testQuietHoursClockRoundTripsMinutes() {
