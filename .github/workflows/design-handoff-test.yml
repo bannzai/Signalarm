@@ -1,0 +1,31 @@
+name: design-handoff-test
+
+# design_handoff のアートボードの生成・撮影スクリプトのテスト
+on:
+  push:
+    branches: [main]
+    paths: ['design_handoff/redesign-opus-5-5/**', '.github/workflows/design-handoff-test.yml']
+  pull_request:
+    paths: ['design_handoff/redesign-opus-5-5/**', '.github/workflows/design-handoff-test.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: bash design_handoff/redesign-opus-5-5/canvas/test/run-tests.sh
+      - run: bash design_handoff/redesign-opus-5-5/canvas/test/test-node-options-ignored.sh
