@@ -54,6 +54,9 @@ export FAKE_AB_VIEWPORTS="$VIEWPORTS"
 # build.mjs: heights.json が無い時は最小の高さ 844px、キーがある時はその高さに固定し、canvas.json のボードの高さにも書く
 fresh
 mv "$CANVAS_COPY/heights.json" "$WORK/heights.unused"
+# 写し元の生成済みの files.txt と色の表を空にし、build.mjs が書き直したことを下の確認で見る
+: > "$CANVAS_COPY/files.txt"
+perl -0pi -e 's/(<!-- colors:begin -->\n).*?(<!-- colors:end -->)/$1$2/s' "$CANVAS_COPY/../tokens.md"
 node "$CANVAS_COPY/build.mjs" > /dev/null
 check "heights.json が無い時の高さ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'min-height: 844px')" yes
 check "heights.json が無い時のボードの高さ" "$(jq '.boards["HomeDark.dc.html"].h' "$CANVAS_COPY/canvas.json")" 844
@@ -79,6 +82,15 @@ for marker in begin end; do
   node "$CANVAS_COPY/build.mjs" > /dev/null 2> "$WORK/build.err"
   check "colors:$marker の無い tokens.md の exit" "$?" 1
   check "colors:$marker の無い tokens.md の理由" "$(has "$WORK/build.err" 'に <!-- colors:begin --> と <!-- colors:end --> の行が無い')" yes
+done
+
+# build.mjs: rows に並べた画面と screens の画面が食い違う時 (rows にだけある・rows に無い) は、理由を出して exit 1
+for edit in 's/Paywall: "ペイウォール" \}/Paywall: "ペイウォール", Extra: "x" }/' 's/, Paywall: "ペイウォール" \}/ }/'; do
+  fresh
+  perl -pi -e "$edit" "$CANVAS_COPY/build.mjs"
+  node "$CANVAS_COPY/build.mjs" > /dev/null 2> "$WORK/build.err"
+  check "rows と screens の食い違い ($edit) の exit" "$?" 1
+  check "rows と screens の食い違い ($edit) の理由" "$(has "$WORK/build.err" 'と screens の画面')" yes
 done
 
 # shoot-artboards.sh: すべて成功すれば exit 0 で全アートボードを撮影し、表紙を除いて測った高さを heights.json に書く。

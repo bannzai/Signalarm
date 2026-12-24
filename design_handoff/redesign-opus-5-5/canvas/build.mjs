@@ -205,7 +205,8 @@ const fireNote = "このコマンドを送ると、1 分後にこの iPhone の�
 // 画面の名前から、その画面の本文の HTML を返す関数への対応
 const screens = {
   OnboardingConcept: (theme, ui) => {
-    // 仕組みの図の 1 段 (アイコンの台・題・補足)。hot は強調する段、subMono は補足を等幅にする、last は下へ伸ばす線を描かない
+    // 仕組みの図の 1 段 (アイコンの台・題・補足)。hot は強調する段、subMono は補足を等幅にする、last は下へ伸ばす線を描かない。
+    // 既定をすべて false にしたのは、5 段のうち強調・等幅・線なしの段がそれぞれ 1 段だけで、残りの段を指定なしで書けるため
     const node = (iconName, title, sub, { hot = false, subMono = false, last = false } = {}) =>
       `<div style="display: flex; gap: 16px; align-items: stretch">
 <div style="display: flex; flex-direction: column; align-items: center; width: 52px; flex-shrink: 0">
@@ -289,9 +290,9 @@ ${ui.card(`<div style="padding: 2px 0">${([
       ["Deploy finished", "12月24日 9:12", secret.slice(0, 8), "鳴りました", "rang"],
       ["Release window opens in 1 hour", "12月24日 8:30", secret.slice(0, 8), "この iPhone に登録済み", "scheduled"],
       ["Front door opened", "12月23日 23:47", "alm_c31a", "鳴らさない時間帯のためスキップ", "skipped"],
-    ].map(([title, date, prefix, statusText, statusKind], i, hist) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
-<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < hist.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
-<div style="flex: 1; min-width: 0; padding: 14px 0; ${i < hist.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
+    ].map(([title, date, prefix, statusText, statusKind], i, histories) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
+<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
+<div style="flex: 1; min-width: 0; padding: 14px 0; ${i < histories.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
 <span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${title}</span>
 <div style="display: flex; gap: 10px; align-items: center; font-size: 12px; color: ${theme.fg3}"><span>${date}</span><span style="font-family: ${mono}">${prefix}</span></div>
 <div style="font-size: 13px; color: ${theme.fg2}; font-weight: 500">${statusText}</div>
@@ -316,7 +317,7 @@ ${ui.row({ title: `<span style="font-size: 15px">23:00〜7:00 は鳴らさない
 ${ui.divider(0)}
 <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">${ui.code(curl, { copyID: "api_token_curl_copy_&lt;id&gt;" })}<div data-a11y="curl_example_fire_time" style="font-size: 13px; line-height: 20px; color: ${theme.fg3}">${fireNote}</div></div>
 ${ui.divider(0)}
-<div style="padding: 14px 16px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; color: ${theme.fg3}; margin-right: 4px">レシピ</span>${["GitHub Actions", "Home Assistant", "Shortcuts"].map((n) => ui.chip(n, { id: "api_token_recipe_&lt;rawValue&gt;" })).join("")}</div>`)}
+<div style="padding: 14px 16px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; color: ${theme.fg3}; margin-right: 4px">レシピ</span>${["GitHub Actions", "Home Assistant", "Shortcuts"].map((recipeName) => ui.chip(recipeName, { id: "api_token_recipe_&lt;rawValue&gt;" })).join("")}</div>`)}
 <div style="height: 24px"></div>
 <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 10px">
 <input data-a11y="api_token_name" aria-label="名前" placeholder="名前 (任意。例: GitHub Actions)" style="height: 52px; border: 0; border-radius: 16px; background: ${theme.panel}; box-shadow: inset 0 0 0 1px ${theme.hair2}; padding: 0 16px; font-family: ${sans}; font-size: 16px; color: ${theme.fg}">
@@ -459,28 +460,24 @@ ${rowOf(themes.light, "LIGHT")}
   });
 };
 
-// 画面の名前から、アートボードの題への対応
-const titles = {
-  OnboardingConcept: "オンボーディング コンセプト",
-  OnboardingAlarms: "オンボーディング アラームの許可",
-  OnboardingPush: "オンボーディング 通知の許可",
-  OnboardingToken: "オンボーディング 最初の API トークン",
-  OnboardingTokenSent: "オンボーディング リクエスト送信後",
-  Home: "ホーム",
-  Tokens: "API トークン",
-  Recipes: "連携レシピ",
-  RecipeDetail: "レシピ詳細 GitHub Actions",
-  Settings: "設定",
-  ContactUs: "お問い合わせ",
-  Paywall: "ペイウォール",
-};
-// キャンバスの 1 行に並べる画面の組と、行の見出し
+// キャンバスの 1 行に並べる画面の組と、行の見出し。画面は名前からアートボードの題への対応
 const rows = [
-  ["オンボーディング", ["OnboardingConcept", "OnboardingAlarms", "OnboardingPush", "OnboardingToken", "OnboardingTokenSent"]],
-  ["ホームと API トークン", ["Home", "Tokens"]],
-  ["連携レシピ", ["Recipes", "RecipeDetail"]],
-  ["設定・お問い合わせ・ペイウォール", ["Settings", "ContactUs", "Paywall"]],
+  ["オンボーディング", {
+    OnboardingConcept: "オンボーディング コンセプト",
+    OnboardingAlarms: "オンボーディング アラームの許可",
+    OnboardingPush: "オンボーディング 通知の許可",
+    OnboardingToken: "オンボーディング 最初の API トークン",
+    OnboardingTokenSent: "オンボーディング リクエスト送信後",
+  }],
+  ["ホームと API トークン", { Home: "ホーム", Tokens: "API トークン" }],
+  ["連携レシピ", { Recipes: "連携レシピ", RecipeDetail: "レシピ詳細 GitHub Actions" }],
+  ["設定・お問い合わせ・ペイウォール", { Settings: "設定", ContactUs: "お問い合わせ", Paywall: "ペイウォール" }],
 ];
+// 画面の名前から、アートボードの題への対応
+const titles = Object.assign({}, ...rows.map(([, rowScreens]) => rowScreens));
+if (Object.keys(titles).sort().join() !== Object.keys(screens).sort().join()) {
+  throw new Error(`rows の画面 (${Object.keys(titles).join(", ")}) と screens の画面 (${Object.keys(screens).join(", ")}) が一致しない`);
+}
 
 const files = ["Main.dc.html"];
 writeFileSync(join(outDir, "Main.dc.html"), mainBoard());
@@ -498,13 +495,14 @@ const boards = { "Main.dc.html": { x: 0, y: 0, ...mainSize, title: "表紙: 案�
 const notes = {};
 const order = ["Main.dc.html"];
 for (const theme of Object.values(themes)) {
-  // ダークのページは表紙の下に 360 空けて最初の行を置き、表紙の無いライトのページは見出しの分の 300 から始める
-  let y = theme.page === "dark" ? mainSize.h + 360 : 300;
-  rows.forEach(([rowTitle, screenNames], rowIndex) => {
+  // ダークのページは表紙の下に、行の間と同じ余白 120 と見出しの 240 を空けて最初の行を置く。
+  // 表紙の無いライトのページは、見出しの 240 にページの上端からの余白 60 を足した位置から始める
+  let y = theme.page === "dark" ? mainSize.h + 120 + 240 : 240 + 60;
+  rows.forEach(([rowTitle, rowScreens], rowIndex) => {
     // 見出しは行の 240 上に置く。maxW の 2310 は、最も長い 5 枚の行の幅 (390 × 5 + 80 × 4 = 2270) に余白を足した幅
     notes[`${theme.page}_row${rowIndex}`] = { x: 0, y: y - 240, text: rowTitle, kind: "title1", maxW: 2310, page: theme.page };
     let x = 0, rowHeight = 0;
-    for (const screenName of screenNames) {
+    for (const screenName of Object.keys(rowScreens)) {
       const file = `${screenName}${theme.id}.dc.html`;
       const boardHeight = heights[file] || minHeight;
       boards[file] = { x, y, w: screenWidth, h: boardHeight, title: `${titles[screenName]} (${theme.pageName})`, page: theme.page };
@@ -518,7 +516,9 @@ for (const theme of Object.values(themes)) {
   });
 }
 writeFileSync(join(outDir, "canvas.json"), JSON.stringify({
+  // デザインキャンバスの型が読む canvas.json の形式の版 (型の説明書が書く版 3)
   v: 3,
+  // 作った時刻は、生成し直しても canvas.json が変わらないよう (冪等) 最初に生成した時刻に固定する
   createdOnFiles: { v: 1, at: "2026-12-24T08:30:00Z" },
   title: "Signalarm Redesign (Opus 5.5)",
   launch: { view: "canvas", page: "dark" },

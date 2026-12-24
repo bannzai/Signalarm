@@ -20,17 +20,17 @@ echo '{}' > "$CANVAS/heights.json"
 node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
 printf '{\n' > "$CANVAS/heights.tmp"
 first=1
-while read -r f; do
-  [ "$f" = "Main.dc.html" ] && continue
+while read -r artboard_file; do
+  [ "$artboard_file" = "Main.dc.html" ] && continue
   # 高さを測る大きさは、heights.json を空にして生成した canvas.json のアートボードの幅と最小の高さ。1x で測る
-  ab set viewport $(jq -r --arg f "$f" '.boards[$f] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 1 || failed=1
-  ab open "file://$CANVAS/$f" || { echo "$f open failed" >> "$LOG"; failed=1; continue; }
+  ab set viewport $(jq -r --arg artboard_file "$artboard_file" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 1 || failed=1
+  ab open "file://$CANVAS/$artboard_file" || { echo "$artboard_file open failed" >> "$LOG"; failed=1; continue; }
   # Google Fonts の Web フォントが読み込まれて行の折り返しが決まるのを待つ。600ms で測った高さが 2 回目の撮影の見た目と一致した (PNG で確かめた)
   ab wait 600
-  h="$(agent-browser --session "$SESSION" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
-  [ -n "$h" ] || { echo "$f measure failed" >> "$LOG"; failed=1; continue; }
+  artboard_height="$(agent-browser --session "$SESSION" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
+  [ -n "$artboard_height" ] || { echo "$artboard_file measure failed" >> "$LOG"; failed=1; continue; }
   [ "$first" = 1 ] || printf ',\n' >> "$CANVAS/heights.tmp"
-  printf '  "%s": %s' "$f" "$h" >> "$CANVAS/heights.tmp"
+  printf '  "%s": %s' "$artboard_file" "$artboard_height" >> "$CANVAS/heights.tmp"
   first=0
 done < "$CANVAS/files.txt"
 printf '\n}\n' >> "$CANVAS/heights.tmp"
@@ -38,14 +38,14 @@ mv "$CANVAS/heights.tmp" "$CANVAS/heights.json"
 node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
 
 # 2 回目: 高さを固定した状態で撮影する
-while read -r f; do
-  name="${f%.dc.html}"
+while read -r artboard_file; do
+  artboard_name="${artboard_file%.dc.html}"
   # 撮る大きさは build.mjs が canvas.json に書いたアートボードの幅と高さ (高さは heights.json を反映した後の値)
-  ab set viewport $(jq -r --arg f "$f" '.boards[$f] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 2 || failed=1
-  ab open "file://$CANVAS/$f" || { echo "$name open failed" >> "$LOG"; failed=1; continue; }
+  ab set viewport $(jq -r --arg artboard_file "$artboard_file" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 2 || failed=1
+  ab open "file://$CANVAS/$artboard_file" || { echo "$artboard_name open failed" >> "$LOG"; failed=1; continue; }
   # viewport を変えた後の再描画とフォントの読み込みの分、高さを測る時より 200ms 長く待つ。800ms で 25 枚とも文字が既定の書体のまま写ったものは無かった
   ab wait 800
-  if ab screenshot "$PNG/$name.png"; then echo "$name exit=0" >> "$LOG"; else echo "$name screenshot failed" >> "$LOG"; failed=1; fi
+  if ab screenshot "$PNG/$artboard_name.png"; then echo "$artboard_name exit=0" >> "$LOG"; else echo "$artboard_name screenshot failed" >> "$LOG"; failed=1; fi
 done < "$CANVAS/files.txt"
 ab close
 echo "ok=$(grep -c 'exit=0' "$LOG") failed=$failed"
