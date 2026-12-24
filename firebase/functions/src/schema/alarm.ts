@@ -61,5 +61,11 @@ export const alarmSchema = z.object({
    * 既存ドキュメントには無いフィールドのため optional。無い時は空と同じ
    */
   cancelPushPendingDeviceIDs: z.array(z.string()).optional(),
+  /**
+   * 取り消しを確定した時に登録済みだった端末の id (取り消した端末を含む)。status が canceled の時だけ意味を持つ。
+   * 全端末に届いた取り消しをもう一度送る時の送り先にし、取り消しの後に初めて登録した端末 (アラームが届いていない) へは送らない。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は、送り先を登録済みの全端末とみなす
+   */
+  cancelTargetDeviceIDs: z.array(z.string()).optional(),
 });
 export type Alarm = z.infer<typeof alarmSchema>;

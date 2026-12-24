@@ -372,7 +372,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
           suppressedByQuietHours,
           deliveredToDevices,
-          // 前の登録の取り消しの送り直しは、新しい登録で不要になる (送ると新しい登録を消してしまう)
+          // 取り消し前の状態に戻すため、前の取り消しの未達は持ち越さない (送り直すと、新しい登録が届いた端末からも消してしまう)
           cancelPushPendingDeviceIDs: [],
         });
         return { limitExceeded: null, created: false, plan, deliveredToDevices };

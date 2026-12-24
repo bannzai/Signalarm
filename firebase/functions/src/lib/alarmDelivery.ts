@@ -277,7 +277,8 @@ export interface CanceledAlarm {
  * 届かなかった端末と、配送結果を書く前に処理が止まった時の端末は残り、トークンの失効の送り直し (cancelPendingAlarms) と
  * 端末の登録し直し (resendPendingCancels) で送り直す。送っている途中の端末にも取り消しの push が 2 回届くことがあるが、
  * 取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
- * push は届いていない端末へ送る。全端末に届いた後の再送では、登録済みの全端末へ送る (FCM が受け付けても、端末が受け取れないことがあるため)。
+ * push は届いていない端末へ送る。全端末に届いた後の再送では、取り消しを確定した時に登録済みだった
+ * 端末 (cancelTargetDeviceIDs) へ送る (FCM が受け付けても、端末が受け取れないことがあるため)。
  * reportingDeviceID は、その端末で取り消した時の端末。既定の null は外部の API とトークンの失効からの取り消しで、
  * 取り消した端末が無いため全端末へ送る。端末を指定した時は、その端末へは取り消しの push を送らず、登録済みの端末なら
  * 取り消しを反映済みとして deviceReports に記録する。記録は取り消しの確定と同じトランザクションで書き、
@@ -286,7 +287,7 @@ export interface CanceledAlarm {
  * トークン (tokenId) と比べ、別のトークンが同じ id で登録し直していたら取り消さずに null を返す。既定の null は
  * 外部の API とアプリからの id を指定した取り消しで、登録したトークンを問わずに取り消す。
  * resendOnly が true なら、取り消し済みのアラームへの push の送り直しだけを行い、取り消し済みでなければ (同じ id で登録し直された時を含む)
- * 取り消さずに null を返す。既定を false にするのは、端末の登録し直し (resendPendingCancels) 以外の呼び出し元
+ * 取り消さずに null を返す。届いていない端末がもう無い時 (並行した送り直しが先に届けた時) も、送らずに null を返す。既定を false にするのは、端末の登録し直し (resendPendingCancels) 以外の呼び出し元
  * (外部の API・アプリ・トークンの失効) は、アラームを取り消すこと自体が目的のため。
  * 配送結果と cancelPushPendingDeviceIDs は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * アラームが無ければ null を返す
@@ -319,10 +320,14 @@ export async function cancelAlarm(
     const pendingDeviceIDs = (
       alarmSnapshot.get("status") !== "canceled" ? deviceIDs : pendingDeviceIDsOf(alarmSnapshot)
     ).filter((deviceID) => deviceID !== reportingDeviceID);
+    if (resendOnly && pendingDeviceIDs.length === 0) {
+      return null;
+    }
     transaction.update(alarmRef, { cancelPushPendingDeviceIDs: pendingDeviceIDs });
     if (alarmSnapshot.get("status") !== "canceled") {
       transaction.update(alarmRef, {
         status: "canceled",
+        cancelTargetDeviceIDs: deviceIDs,
         updatedAt: Timestamp.fromDate(now),
         // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
         expiresAt: expiresAfter(now),
@@ -340,7 +345,12 @@ export async function cancelAlarm(
     }
     return {
       snapshot: alarmSnapshot,
-      pendingDeviceIDs,
+      recipientDeviceIDs:
+        pendingDeviceIDs.length > 0
+          ? pendingDeviceIDs
+          : alarmSnapshot.get("status") !== "canceled"
+            ? deviceIDs
+            : (alarmSnapshot.get("cancelTargetDeviceIDs") as string[] | undefined),
       // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
       generation:
         alarmSnapshot.get("status") !== "canceled" ? Timestamp.fromDate(now) : (alarmSnapshot.get("updatedAt") as Timestamp),
@@ -349,7 +359,7 @@ export async function cancelAlarm(
   if (!canceled) {
     return null;
   }
-  const { snapshot, pendingDeviceIDs, generation } = canceled;
+  const { snapshot, recipientDeviceIDs, generation } = canceled;
   const state = await currentAlarmState(deps, uid, alarmID, {
     status: "canceled",
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
@@ -369,7 +379,7 @@ export async function cancelAlarm(
       .filter(
         (device) =>
           device.deviceId === reportingDeviceID ||
-          (pendingDeviceIDs.length > 0 && !pendingDeviceIDs.includes(device.deviceId)),
+          (recipientDeviceIDs !== undefined && !recipientDeviceIDs.includes(device.deviceId)),
       )
       .map((device) => device.deviceId),
     // 取り消す文書は既にある

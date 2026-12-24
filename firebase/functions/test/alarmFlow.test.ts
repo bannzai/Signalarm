@@ -2649,6 +2649,24 @@ describe("トークンの失効とアラームの取り消し", () => {
     return `00000000-0000-4000-8000-${`${index}`.padStart(12, "0")}`;
   }
 
+  /** 直接保存するアラームの文書。既定は token-1 が登録し、FIRE_AT に鳴る取り消し前のアラーム。overrides のフィールドで上書きする */
+  function alarmDocument(overrides: Record<string, unknown>): Record<string, unknown> {
+    return {
+      title: null,
+      fireAt: Timestamp.fromDate(FIRE_AT),
+      status: "scheduled",
+      tokenId: "token-1",
+      createdAt: Timestamp.fromDate(TEST_NOW),
+      updatedAt: Timestamp.fromDate(TEST_NOW),
+      expiresAt: Timestamp.fromDate(LATER_FIRE_AT),
+      delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+      deviceReports: {},
+      suppressedByQuietHours: false,
+      deliveredToDevices: true,
+      ...overrides,
+    };
+  }
+
   /**
    * 1 回の要求で扱う件数の上限より 1 件多いアラームを、overridesOf が index ごとに返すフィールドで上書きして直接保存する。
    * API で登録すると月の上限に当たるため、登録済みの状態を書く。id は numberedAlarmID
@@ -2658,20 +2676,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     for (let index = 0; index <= PENDING_ALARM_PAGE_SIZE; index += 1) {
       batch.set(
         userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(numberedAlarmID(index)),
-        {
-          title: null,
-          fireAt: Timestamp.fromDate(FIRE_AT),
-          status: "scheduled",
-          tokenId: "token-1",
-          createdAt: Timestamp.fromDate(TEST_NOW),
-          updatedAt: Timestamp.fromDate(TEST_NOW),
-          expiresAt: Timestamp.fromDate(LATER_FIRE_AT),
-          delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
-          deviceReports: {},
-          suppressedByQuietHours: false,
-          deliveredToDevices: true,
-          ...overridesOf(index),
-        },
+        alarmDocument(overridesOf(index)),
       );
     }
     await batch.commit();
@@ -3307,6 +3312,60 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a-new", { id: alarmID, action: "cancel" }]]);
   });
 
+  it("全端末に届いた取り消しをもう一度送る時は、取り消しの後に初めて登録した端末へは送らない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await cancelFromService(issued.token, alarmID).expect(200);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    const sentBefore = context.sentBatches.length;
+
+    await cancelFromService(issued.token, alarmID).expect(200);
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+  });
+
+  it("端末の登録による送り直しは、問い合わせの後に並行した送り直しが先に届けていたら、もう送らない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await cancelFromService(issued.token, alarmID).expect(200);
+    const sentBefore = context.sentBatches.length;
+
+    // 並行した送り直しが届けた後の状態 (未達の端末が無い) で、送り直しだけを求める
+    expect(await cancelAlarm(context.deps, context.uid, alarmID, null, null, true)).toBeNull();
+
+    expect(sentSince(sentBefore)).toEqual([]);
+  });
+
+  it("取り消しが届かなかった端末のアプリで取り消したら、その端末を未達から外し、取り消しを送らない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.failNextPush();
+    await cancelFromService(issued.token, alarmID).expect(200);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+    const sentBefore = context.sentBatches.length;
+
+    await cancelFromApp(alarmID, { device_id: "device-a" }).expect(200);
+
+    expect(sentSince(sentBefore)).toEqual([]);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("別のトークンで登録したアラームの取り消しの未達は、残りに数えない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const { first, second } = await issueTwoTokens();
+    await userRef(context.deps.firestore, context.uid)
+      .collection(collections.alarms)
+      .doc(numberedAlarmID(1))
+      .set(alarmDocument({ status: "canceled", tokenId: second.id, cancelPushPendingDeviceIDs: ["device-a"] }));
+
+    expect((await pendingCount(first.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+    expect((await pendingCount(second.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+  });
+
   it("取り消しを確定する直前に新しい端末が登録され、同じ id で登録し直されたアラームも、その端末へ取り消しを送る", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueApiToken();
@@ -3469,24 +3528,12 @@ describe("トークンの失効とアラームの取り消し", () => {
     // 時間帯が明けると鳴る登録。status は scheduled のまま、端末へは届けていない
     await userRef(context.deps.firestore, context.uid)
       .collection(collections.alarms)
-      .doc("00000000-0000-4000-8000-000000000001")
-      .set({
-        title: null,
-        fireAt: Timestamp.fromDate(FIRE_AT),
-        status: "scheduled",
-        tokenId: issued.id,
-        createdAt: Timestamp.fromDate(TEST_NOW),
-        updatedAt: Timestamp.fromDate(TEST_NOW),
-        expiresAt: Timestamp.fromDate(LATER_FIRE_AT),
-        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
-        deviceReports: {},
-        suppressedByQuietHours: true,
-        deliveredToDevices: false,
-      });
+      .doc(numberedAlarmID(1))
+      .set(alarmDocument({ tokenId: issued.id, suppressedByQuietHours: true, deliveredToDevices: false }));
 
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
     await revoke(issued.id, true).expect(204);
-    expect(await alarmStatus("00000000-0000-4000-8000-000000000001")).toBe("canceled");
+    expect(await alarmStatus(numberedAlarmID(1))).toBe("canceled");
   });
 
   it("cancel_alarms が true / false 以外なら 400", async () => {
