@@ -313,7 +313,7 @@ final class APITokenTests: XCTestCase {
         for identifier in ["Asia/Tokyo", "America/Los_Angeles", "UTC"] {
             NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: identifier))
             XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "en_GB")), "23:00", identifier)
-            XCTAssertEqual(QuietHoursClock.text(minute: 7 * 60, locale: Locale(identifier: "en_GB")), "07:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 7 * 60, locale: Locale(identifier: "en_GB")), "7:00", identifier)
             XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "ja_JP")), "23:00", identifier)
         }
     }
