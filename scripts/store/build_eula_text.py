@@ -12,13 +12,13 @@ Markdown の記法が文字のまま読まれても意味が通る本文にす�
 
 条文そのものは変えない。
 
-使い方: python3 scripts/store/build_eula_text.py
-出力: tmp/eula/Terms-en.txt (fastlane/in_app_purchases/appstore.config.json の eula.agreementTextFile が指す)。
+使い方: python3 scripts/store/build_eula_text.py (出力先は OUTPUT_PATH)。
 冪等: 入力が同じなら同じ内容を書き直すだけ。
 """
 import pathlib
 import re
 
+# このリポジトリの最上位のディレクトリ (このファイルは scripts/store/ にある)。
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
 # fastlane/in_app_purchases/appstore.config.json の eula.agreementTextFile と同じ場所 (test_build_eula_text.py が一致を確かめる)。
 OUTPUT_PATH = REPOSITORY_ROOT / "tmp" / "eula" / "Terms-en.txt"

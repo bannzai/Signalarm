@@ -50,6 +50,13 @@ class EULATextTests(unittest.TestCase):
             "Article 1\n1. A\n2. B\n\nArticle 2\n1. C\n2. D\n",
         )
 
+    def test_numbering_restarts_after_a_paragraph_without_a_blank_line(self):
+        """空行をはさまずに段落や見出しが続いても、並びはそこで終わり、次の並びは書かれた番号から始まる。"""
+        self.assertEqual(
+            eula_text("1. A\n1. B\nA paragraph right after the list.\n1. C\n1. D\n## Next\n1. E\n"),
+            "1. A\n2. B\nA paragraph right after the list.\n1. C\n2. D\nNext\n1. E\n",
+        )
+
     def test_list_continued_after_a_blank_line_starts_from_its_written_number(self):
         """空行の後に「6.」から書き始めた並びは、6 から 1 ずつ増える。"""
         self.assertEqual(eula_text("1. A\n1. B\n  - nested\n\n6. C\n1. D\n"), "1. A\n2. B\n  - nested\n\n6. C\n7. D\n")
