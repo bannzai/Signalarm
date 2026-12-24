@@ -70,7 +70,8 @@ check "アートボードの枚数" "$(wc -l < "$CANVAS_COPY/files.txt" | tr -d 
 check "ボードの枚数" "$(jq '.boards | length' "$CANVAS_COPY/canvas.json")" "$ARTBOARDS"
 printf '{ "HomeDark.dc.html": 1234 }\n' > "$CANVAS_COPY/heights.json"
 node "$CANVAS_COPY/build.mjs" > /dev/null
-check "キーがある時の高さ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'height: 1234px')" yes
+check "キーがある時の高さ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'width: 390px; height: 1234px;')" yes
+check "キーがある時に最小の高さにしない" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'min-height: 1234px')" no
 check "キーがある時のボードの高さ" "$(jq '.boards["HomeDark.dc.html"].h' "$CANVAS_COPY/canvas.json")" 1234
 check "キーが無いアートボードの高さ" "$(has "$CANVAS_COPY/HomeLight.dc.html" 'min-height: 844px')" yes
 check "表紙のボードの大きさ" "$(jq -c '.boards["Main.dc.html"] | [.w, .h]' "$CANVAS_COPY/canvas.json")" "[1120,640]"

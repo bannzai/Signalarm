@@ -12,7 +12,10 @@ const outDir = dirname(fileURLToPath(import.meta.url));
 const heightsPath = join(outDir, "heights.json");
 const heights = existsSync(heightsPath) ? JSON.parse(readFileSync(heightsPath, "utf8")) : {};
 
-// テーマごとの色。キーは ../tokens.md の色の表の「この案の名前」
+// テーマ (ダーク・ライト) ごとの、アートボードを描く値。
+// id はアートボードのファイル名の末尾 (HomeDark.dc.html の Dark)、page はキャンバスのページの id、pageName はページとアートボードの題に出す名前、
+// scheme は HTML の color-scheme、appleBg・appleFg は Sign in with Apple のボタンの背景と文字の色 (Apple の決まりで白か黒)。
+// それ以外のキーは色で、キーは ../tokens.md の色の表の「この案の名前」
 const themes = {
   dark: {
     id: "Dark", page: "dark", pageName: "ダーク",
@@ -285,7 +288,7 @@ ${ui.code(curl, { copyID: "onboarding_curl_copy" })}</div>`,
   },
   Home: (theme, ui) => {
     // 履歴の状態の種類から、状態の点の色
-    const status = (kind) => ({ rang: theme.accent, scheduled: theme.info, skipped: theme.fg4, failed: theme.danger }[kind]);
+    const statusDotColor = (kind) => ({ rang: theme.accent, scheduled: theme.info, skipped: theme.fg4, failed: theme.danger }[kind]);
     // 連携の 2 枚のタイルの 1 枚 (アイコン・題・値)。id は accessibilityIdentifier
     const tile = (iconName, title, value, id) => `<a href="#" data-a11y="${id}" style="flex: 1; background: ${theme.panel}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 18px; color: ${theme.fg}; text-decoration: none"><div style="display: flex; justify-content: space-between; align-items: flex-start">${ui.iconTile(iconName, { accent: true, size: 40 })}${ui.chevronIcon()}</div><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">${title}</span>${value ? `<span style="font-family: ${mono}; font-size: 12px; color: ${theme.fg3}">${value}</span>` : `<span style="height: 18px"></span>`}</div></a>`;
     return `${ui.nav({ large: "Signalarm", trailing: `<span data-a11y="open_settings" aria-label="設定" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("gear", 22, theme.accentText)}</span>` })}
@@ -305,7 +308,7 @@ ${ui.card(`<div style="padding: 2px 0">${([
       ["Release window opens in 1 hour", "12月24日 8:30", tokenDisplayPrefix, "この iPhone に登録済み", "scheduled"],
       ["Front door opened", "12月23日 23:47", "alm_c31a7e05", "鳴らさない時間帯のためスキップ", "skipped"],
     ].map(([title, date, prefix, statusText, statusKind], i, histories) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
-<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${status(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
+<div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${statusDotColor(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
 <div style="flex: 1; min-width: 0; padding: 14px 0; ${i < histories.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
 <span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${title}</span>
 <div style="display: flex; gap: 10px; align-items: center; font-size: 12px; color: ${theme.fg3}"><span>${date}</span><span style="font-family: ${mono}">${prefix}</span></div>
@@ -397,7 +400,7 @@ ${ui.divider()}
 ${ui.divider()}
 ${ui.row({ title: "お問い合わせ", id: "settings_contact_us" })}`)}
 ${ui.section("法務情報")}
-${ui.card(["利用規約", "プライバシーポリシー", "特定商取引法に基づく表記", "OSS ライセンス"].map((legalTitle, i) => (i ? ui.divider() : "") + ui.row({ title: legalTitle, id: i === 3 ? "settings_oss_licenses" : "" })).join(""))}
+${ui.card([["利用規約", ""], ["プライバシーポリシー", ""], ["特定商取引法に基づく表記", ""], ["OSS ライセンス", "settings_oss_licenses"]].map(([legalTitle, legalID], i) => (i ? ui.divider() : "") + ui.row({ title: legalTitle, id: legalID })).join(""))}
 <div style="height: 28px"></div>
 <div style="padding: 0 16px">${ui.button("アカウントを削除", { id: "settings_delete_account", kind: "danger", height: 52 })}</div>`;
   },
@@ -493,18 +496,8 @@ if (Object.keys(titles).sort().join() !== Object.keys(screens).sort().join()) {
   throw new Error(`rows の画面 (${Object.keys(titles).join(", ")}) と screens の画面 (${Object.keys(screens).join(", ")}) が一致しない`);
 }
 
-const files = ["Main.dc.html"];
+// ---- アートボードと canvas.json : ページ「ダーク」「ライト」に、行ごとの見出しを付けて並べる ----
 writeFileSync(join(outDir, "Main.dc.html"), mainBoard());
-for (const theme of Object.values(themes)) {
-  for (const [name, screenBody] of Object.entries(screens)) {
-    const file = `${name}${theme.id}.dc.html`;
-    writeFileSync(join(outDir, file), page(theme, `${titles[name]} (${theme.pageName})`, screenBody(theme, components(theme)), file));
-    files.push(file);
-  }
-}
-writeFileSync(join(outDir, "files.txt"), files.join("\n") + "\n");
-
-// ---- canvas.json : ページ「ダーク」「ライト」に、行ごとの見出しを付けて並べる ----
 const boards = { "Main.dc.html": { x: 0, y: 0, ...mainSize, title: "表紙: 案の名前とトークン", page: "dark" } };
 const notes = {};
 const order = ["Main.dc.html"];
@@ -520,6 +513,7 @@ for (const theme of Object.values(themes)) {
       const file = `${screenName}${theme.id}.dc.html`;
       const boardHeight = heights[file] || minHeight;
       boards[file] = { x, y, w: screenWidth, h: boardHeight, title: `${titles[screenName]} (${theme.pageName})`, page: theme.page };
+      writeFileSync(join(outDir, file), page(theme, boards[file].title, screens[screenName](theme, components(theme)), file));
       order.push(file);
       // アートボードの幅に、隣との間の 80 を足す
       x += screenWidth + 80;
@@ -529,6 +523,8 @@ for (const theme of Object.values(themes)) {
     y += rowHeight + 120 + 240;
   });
 }
+// shoot-artboards.sh が撮るアートボードの一覧は、キャンバスに並べる順と同じにする
+writeFileSync(join(outDir, "files.txt"), order.join("\n") + "\n");
 writeFileSync(join(outDir, "canvas.json"), JSON.stringify({
   // デザインキャンバスの型が読む canvas.json の形式の版 (型の説明書が書く版 3)
   v: 3,
@@ -579,4 +575,4 @@ writeFileSync(tokensPath, [
   ...colorRoles.map(([key, current, usage]) => `| ${key} | ${current} | ${describeColor(themes.dark[key], themes.dark)} | ${describeColor(themes.light[key], themes.light)} | ${usage} |\n`),
   rest.slice(rest.indexOf("<!-- colors:end -->")),
 ].join(""));
-console.log(`wrote ${files.length} artboards`);
+console.log(`wrote ${order.length} artboards`);
