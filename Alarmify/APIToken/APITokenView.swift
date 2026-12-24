@@ -432,12 +432,19 @@ struct QuietHoursSummary: View {
 
     var body: some View {
         if let quietHours {
-            // ja: %1$@〜%2$@ は鳴らさない (%3$@)
-            Text("Quiet \(QuietHoursClock.text(minute: quietHours.startMinute, locale: locale))–\(QuietHoursClock.text(minute: quietHours.endMinute, locale: locale)) (\(quietHours.timeZoneIdentifier))")
+            Text(Self.text(quietHours: quietHours, locale: locale))
         } else {
             // ja: いつでも鳴らす
             Text("Rings any time")
         }
+    }
+}
+
+extension QuietHoursSummary {
+    /// `quietHours` の説明の文 (例: Quiet 23:00–7:00 (Asia/Tokyo))。時刻は `locale` の書式で、保存した壁時計の値のまま出す
+    static func text(quietHours: QuietHours, locale: Locale) -> String {
+        // ja: %1$@〜%2$@ は鳴らさない (%3$@)
+        String(localized: "Quiet \(QuietHoursClock.text(minute: quietHours.startMinute, locale: locale))–\(QuietHoursClock.text(minute: quietHours.endMinute, locale: locale)) (\(quietHours.timeZoneIdentifier))")
     }
 }
 
