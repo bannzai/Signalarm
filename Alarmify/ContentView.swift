@@ -203,7 +203,7 @@ struct ContentView: View {
     }
 
     /// 登録済みアラームの一覧 (`scheduledAlarmsList`) を開く行。件数を添える。
-    /// アプリ内から登録済みアラームを取り消せる導線として App Store 版にも残す (アカウント削除後の案内文が指す「アラーム一覧」)
+    /// アプリ内から登録済みアラームを取り消せる導線として App Store 版にも残す (アカウント削除後の案内文が指す「登録済みのアラーム」)
     private var scheduledAlarmsRow: some View {
         NavigationLink {
             scheduledAlarmsList

@@ -29,9 +29,35 @@ final class PushNotificationLocalizationTests: XCTestCase {
             XCTAssertEqual(bundle.localizedString(forKey: key, value: nil, table: "Localizable"), japaneseBody)
         }
     }
+}
 
-    /// アプリのバンドルのうち、language の lproj だけを読むバンドル。lproj が無ければ nil
-    private func localizationBundle(language: String) -> Bundle? {
-        Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
+/// 英語の原文 (キー) と違う英語を表示する文言と、件数で言い分ける文言を、ビルドしたアプリのバンドルが英語の文に引けることのテスト。
+/// String Catalog の `en` の値は、キーの代わりに英語の表示に使われる
+final class EnglishDisplayLocalizationTests: XCTestCase {
+    /// `en` の値を持つキーは、英語のバンドルでキーではなくその値に引けること
+    func testEnglishValueReplacesKey() throws {
+        let bundle = try XCTUnwrap(localizationBundle(language: "en"))
+        XCTAssertEqual(bundle.localizedString(forKey: "Switch to your Apple account?", value: nil, table: "Localizable"), "Switch to your Apple Account?")
+        XCTAssertEqual(bundle.localizedString(forKey: "No upcoming alarm", value: nil, table: "Localizable"), "No upcoming alarms")
     }
+
+    /// 件数を含む文言は、1 件では単数形、2 件では複数形に引けること
+    func testEnglishPluralFollowsCount() throws {
+        let format = try XCTUnwrap(localizationBundle(language: "en")).localizedString(
+            forKey: "Revoked the token, but couldn't cancel %lld alarms. Please try again.", value: nil, table: "Localizable"
+        )
+        XCTAssertEqual(
+            String(format: format, locale: Locale(identifier: "en"), 1),
+            "Revoked the token, but couldn't cancel 1 alarm. Please try again."
+        )
+        XCTAssertEqual(
+            String(format: format, locale: Locale(identifier: "en"), 2),
+            "Revoked the token, but couldn't cancel 2 alarms. Please try again."
+        )
+    }
+}
+
+/// アプリのバンドルのうち、language の lproj だけを読むバンドル。lproj が無ければ nil
+private func localizationBundle(language: String) -> Bundle? {
+    Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
 }
