@@ -303,8 +303,8 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(model.tokens.first?.quietHours)
     }
 
-    /// 時間帯の端の表示は、端末のタイムゾーンに関わらず、保存した壁時計の時刻のままになること
-    /// (23:00 を保存した時間帯が、日本時間の端末で 8:00 と表示されていた)
+    /// 表示に使う時刻の文字列は、端末のタイムゾーンに左右されず、保存した壁時計の時刻のままになること。
+    /// 文字列を作る関数だけを確かめる。`Text` が画面に描く所はユニットテストから読めないため、このテストでは守れない
     func testQuietHoursClockTextIsTheSavedWallClockTimeInAnyDeviceTimeZone() throws {
         let deviceTimeZone = NSTimeZone.default
         defer { NSTimeZone.default = deviceTimeZone }
@@ -320,7 +320,8 @@ final class APITokenTests: XCTestCase {
     }
 
     /// トークンのカードに出す説明の文は、端末のタイムゾーンが日本時間でも、保存した時間帯 (23:00〜7:00) の時刻のままになること
-    /// (端末の時差の分だけずれた 8:00 と 16:00 にならない)
+    /// (端末の時差の分だけずれた 8:00 と 16:00 にならない)。文を作る関数だけを確かめる。
+    /// `QuietHoursSummary` がこの関数の文を `Text` に渡して描く所は、ユニットテストから読めないため、このテストでは守れない
     func testQuietHoursSummaryTextShowsTheSavedTimesOnAJapanTimeDevice() throws {
         let deviceTimeZone = NSTimeZone.default
         defer { NSTimeZone.default = deviceTimeZone }

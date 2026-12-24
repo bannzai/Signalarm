@@ -472,8 +472,10 @@ enum QuietHoursClock {
     }
 
     /// 0 時から `minute` 分後の壁時計の時刻を、`locale` の書式の文字列にする (例: 1380 分は 23:00)。
-    /// `Text` に `Date` と書式を渡すと、SwiftUI が書式のタイムゾーンを環境の値 (端末のタイムゾーン) で置き換え、
-    /// 時刻が端末の時差の分だけずれて表示されるため、文字列にしてから `Text` に渡す
+    /// `Text` の補間に `Date` と GMT の書式を渡していた時は、23:00〜7:00 を保存した時間帯が、日本時間の端末で
+    /// 8:00〜16:00 (端末の時差の分のずれ) と表示された (2026-12-24 に iOS 27.1 の simulator で実測)。
+    /// 文字列にしてから `Text` に渡すと保存した時刻のまま表示された。SwiftUI が書式のタイムゾーンを環境の値で
+    /// 置き換えるためと見ているが、SwiftUI の実装は確かめていない
     static func text(minute: Int, locale: Locale) -> String {
         date(minute: minute).formatted(format.locale(locale))
     }
