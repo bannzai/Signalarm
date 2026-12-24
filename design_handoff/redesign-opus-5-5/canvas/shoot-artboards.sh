@@ -28,7 +28,7 @@ cp "$CANVAS/heights.json" "$ROOT/tmp/heights.before-shoot.json"
 measure_failed=0
 echo '{}' > "$CANVAS/heights.json"
 node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || { mv "$ROOT/tmp/heights.before-shoot.json" "$CANVAS/heights.json"; node "$CANVAS/build.mjs" >> "$LOG" 2>&1; exit 1; }
-printf '{\n' > "$CANVAS/heights.tmp"
+printf '{\n' > "$ROOT/tmp/heights.tmp"
 first=1
 while read -r artboard_file; do
   [ "$artboard_file" = "Main.dc.html" ] && continue
@@ -40,12 +40,12 @@ while read -r artboard_file; do
   artboard_height="$(agent-browser --session "$SESSION" eval "Math.ceil(document.querySelector('[data-root]').scrollHeight)" 2>>"$LOG" | tail -1 | tr -dc '0-9')"
   [ -n "$artboard_height" ] || { echo "$artboard_file measure failed" >> "$LOG"; failed=1; measure_failed=1; continue; }
   fonts_loaded || { echo "$artboard_file fonts not loaded" >> "$LOG"; failed=1; measure_failed=1; continue; }
-  [ "$first" = 1 ] || printf ',\n' >> "$CANVAS/heights.tmp"
-  printf '  "%s": %s' "$artboard_file" "$artboard_height" >> "$CANVAS/heights.tmp"
+  [ "$first" = 1 ] || printf ',\n' >> "$ROOT/tmp/heights.tmp"
+  printf '  "%s": %s' "$artboard_file" "$artboard_height" >> "$ROOT/tmp/heights.tmp"
   first=0
 done < "$CANVAS/files.txt"
-printf '\n}\n' >> "$CANVAS/heights.tmp"
-if [ "$measure_failed" = 1 ]; then mv "$ROOT/tmp/heights.before-shoot.json" "$CANVAS/heights.json"; else mv "$CANVAS/heights.tmp" "$CANVAS/heights.json"; fi
+printf '\n}\n' >> "$ROOT/tmp/heights.tmp"
+if [ "$measure_failed" = 1 ]; then mv "$ROOT/tmp/heights.before-shoot.json" "$CANVAS/heights.json"; else mv "$ROOT/tmp/heights.tmp" "$CANVAS/heights.json"; fi
 node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
 
 # 2 回目: 高さを固定した状態で撮影する

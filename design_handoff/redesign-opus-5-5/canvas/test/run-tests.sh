@@ -183,6 +183,7 @@ check "Web フォントが読み込めていないならアートボードも撮
 fresh
 FAKE_AB_FAIL=wait bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "wait の失敗の exit" "$?" 1
+check "高さの測定の失敗の後に canvas に作業用のファイルを残さない" "$(ls "$CANVAS_COPY" | grep -c '\.tmp$')" 0
 check "wait の失敗なら高さを撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
 
 # shoot-artboards.sh の document.fonts の式: 偽の document.fonts (face の状態の配列に status と size を足したもの) に当てて true / false を見る
