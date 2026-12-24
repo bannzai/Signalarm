@@ -305,6 +305,19 @@ final class APITokenTests: XCTestCase {
 
     /// 時間帯の端 (0 時からの経過分) は DatePicker の時刻と往復しても変わらない。
     /// 端末のタイムゾーンに夏時間があっても、その日に存在しない時刻 (2:30 等) がずれない
+    /// 時間帯の端の表示は、端末のタイムゾーンに関わらず、保存した壁時計の時刻のままになること
+    /// (23:00 を保存した時間帯が、日本時間の端末で 8:00 と表示されていた)
+    func testQuietHoursClockTextIsTheSavedWallClockTimeInAnyDeviceTimeZone() throws {
+        let deviceTimeZone = NSTimeZone.default
+        defer { NSTimeZone.default = deviceTimeZone }
+        for identifier in ["Asia/Tokyo", "America/Los_Angeles", "UTC"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: identifier))
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "en_GB")), "23:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 7 * 60, locale: Locale(identifier: "en_GB")), "07:00", identifier)
+            XCTAssertEqual(QuietHoursClock.text(minute: 23 * 60, locale: Locale(identifier: "ja_JP")), "23:00", identifier)
+        }
+    }
+
     func testQuietHoursClockRoundTripsMinutes() {
         for minute in [0, 2 * 60 + 30, 7 * 60, 12 * 60 + 30, 23 * 60 + 59] {
             XCTAssertEqual(QuietHoursClock.minute(date: QuietHoursClock.date(minute: minute)), minute)

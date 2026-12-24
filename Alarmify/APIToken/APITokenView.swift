@@ -427,10 +427,13 @@ struct QuietHoursSummary: View {
     /// 表示するトークンの時間帯。nil は未設定 (いつでも鳴らす)
     let quietHours: QuietHours?
 
+    /// 時刻の書式 (12 時間制か 24 時間制か) を決める表示の地域
+    @Environment(\.locale) private var locale
+
     var body: some View {
         if let quietHours {
             // ja: %1$@〜%2$@ は鳴らさない (%3$@)
-            Text("Quiet \(QuietHoursClock.date(minute: quietHours.startMinute), format: QuietHoursClock.format)–\(QuietHoursClock.date(minute: quietHours.endMinute), format: QuietHoursClock.format) (\(quietHours.timeZoneIdentifier))")
+            Text("Quiet \(QuietHoursClock.text(minute: quietHours.startMinute, locale: locale))–\(QuietHoursClock.text(minute: quietHours.endMinute, locale: locale)) (\(quietHours.timeZoneIdentifier))")
         } else {
             // ja: いつでも鳴らす
             Text("Rings any time")
@@ -459,6 +462,13 @@ enum QuietHoursClock {
     /// 基準日 (1970-01-01 の 0 時 GMT) から `minute` 分後の時刻。表示と DatePicker の値に使う
     static func date(minute: Int) -> Date {
         Date(timeIntervalSince1970: TimeInterval(minute * 60))
+    }
+
+    /// 0 時から `minute` 分後の壁時計の時刻を、`locale` の書式の文字列にする (例: 1380 分は 23:00)。
+    /// `Text` に `Date` と書式を渡すと、SwiftUI が書式のタイムゾーンを環境の値 (端末のタイムゾーン) で置き換え、
+    /// 時刻が端末の時差の分だけずれて表示されるため、文字列にしてから `Text` に渡す
+    static func text(minute: Int, locale: Locale) -> String {
+        date(minute: minute).formatted(format.locale(locale))
     }
 
     /// `date` の GMT の時と分を 0 時からの経過分にする
