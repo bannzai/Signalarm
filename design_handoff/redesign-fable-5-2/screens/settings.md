@@ -26,5 +26,6 @@
 ## 描いていない状態
 
 - Apple アカウントに連携済みの表示 (`settings_apple_account`)・連携のエラー (`settings_apple_sign_in_error`)・権限のエラー (`settings_permission_error`)・上限に達した時 (`settings_monthly_usage_limit_reached`): 行の下の補足の文字 (13) として出す。エラーと上限は `destructive`
-- アカウントの切り替えの確認 (`account_switch_confirm`・`account_switch_cancel`)・削除の確認 (`settings_delete_confirm`・`settings_delete_manage_subscription`・`settings_delete_error`): システムの確認ダイアログとシートのまま。シートの地は `night`
+- アカウントの切り替えの確認 (`account_switch_confirm`・`account_switch_cancel`)・削除の確認 (`settings_delete_confirm`・`settings_delete_manage_subscription`): システムの確認ダイアログとシートのまま。シートの地は `night`
+- 削除の失敗 (`settings_delete_error`): 確認の中ではなく、今と同じく設定の画面の「Delete account」の行の下に `destructive` の補足の文字 (13) で出す
 - お問い合わせ (`Alarmify/ContactUs/ContactUsView.swift`): 頭は押し込んで進む画面と同じ。入力欄は下線だけ (本文の `TextEditor` は `hairlineStrong` の枠・角丸 6)、種別の選択は標準の `Picker`、送信は主ボタン

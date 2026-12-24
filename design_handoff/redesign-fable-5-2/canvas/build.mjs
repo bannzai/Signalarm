@@ -105,11 +105,11 @@ function textButton(theme, text) {
   return `<button type="button" style="width: 100%; min-height: 44px; border: 0; background: none; color: ${theme.fg3}; font-family: ${BODY}; font-size: 17px">${text}</button>`;
 }
 
-/** コードの紙片。等幅のコードと、右上の「Copy」。`wraps` が false のコードは折り返さず横にはみ出す分を隠す */
+/** コードの紙片。等幅のコードと、右上の「Copy」。`wraps` が false のコードは折り返さず、横にはみ出す分は紙片の中で横にスクロールする (スクロールバーは出さない) */
 function codeSlip(theme, code, wraps) {
   return `<div style="background: ${theme.inset}; border-radius: 6px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
   <div style="display: flex; justify-content: flex-end"><button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 28px; border: 0; background: none; color: ${theme.fg}; font-family: ${BODY}; font-size: 14px; font-weight: 600; padding: 0">${icon('copy', 15, theme.fg)}Copy</button></div>
-  <pre style="margin: 0; font-family: ${MONO}; font-size: 12.5px; line-height: 19px; color: ${theme.fg2}; white-space: ${wraps ? 'pre-wrap' : 'pre'}; overflow-wrap: anywhere; overflow: hidden">${code}</pre>
+  <pre style="margin: 0; font-family: ${MONO}; font-size: 12.5px; line-height: 19px; color: ${theme.fg2}; white-space: ${wraps ? 'pre-wrap' : 'pre'}; overflow-wrap: anywhere; overflow-x: auto; scrollbar-width: none">${code}</pre>
 </div>`;
 }
 
@@ -240,7 +240,7 @@ const SAMPLE_CURL = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Author
 
 /** curl の例の下に出す、いつ鳴るかの注記 */
 function fireTimeNote(theme) {
-  return `<p style="margin: 0; font-size: 13px; line-height: 18px; color: ${theme.fg3}">Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at 7:31 AM.</p>`;
+  return `<p style="margin: 0; font-size: 13px; line-height: 18px; color: ${theme.fg3}">Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at 7:31:05 AM.</p>`;
 }
 
 /** オンボーディング 4: 最初の API トークン */
@@ -324,7 +324,7 @@ ${sectionLabel(theme, 'Tokens')}
   <button type="button" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; border-top: 1px solid ${theme.rule}; border-bottom: 1px solid ${theme.rule}; background: none; font-family: ${BODY}; width: 100%">${icon('moon', 18, theme.fg3)}<span style="flex-grow: 1; text-align: left; font-size: 15px; color: ${theme.fg}">Quiet 11:00 PM–7:00 AM (Asia/Tokyo)</span>${icon('chevronRight', 16, theme.fg4)}</button>
   ${secondaryButton(theme, `${icon('copy', 16, theme.fg)}Copy token`, 44, theme.fg)}
   ${codeSlip(theme, SAMPLE_CURL, true)}
-  <p style="margin: 0; font-size: 13px; line-height: 18px; color: ${theme.fg3}">Send this command and this iPhone's alarm rings 1 minute later. Sent now, that's 7:31 AM, unless it falls in this token's quiet hours.</p>
+  <p style="margin: 0; font-size: 13px; line-height: 18px; color: ${theme.fg3}">Send this command and this iPhone's alarm rings 1 minute later. Sent now, it rings at 7:31:05 AM.</p>
   <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
     <span style="font-size: 15px; color: ${theme.fg3}">Recipes</span>
     <a href="RecipeDetail${theme.suffix}.dc.html" style="display: inline-flex; min-height: 44px; align-items: center">${chip('GitHub Actions', theme.fg2, theme.ruleStrong)}</a>
