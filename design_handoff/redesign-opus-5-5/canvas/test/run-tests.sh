@@ -91,6 +91,7 @@ check "測った高さ" "$(jq '."HomeDark.dc.html"' "$CANVAS_COPY/heights.json")
 check "表紙の高さを測らない" "$(jq 'has("Main.dc.html")' "$CANVAS_COPY/heights.json")" false
 check "表紙を撮る大きさ" "$(has "$VIEWPORTS" '1120 640 2')" yes
 check "画面を撮る大きさ" "$(has "$VIEWPORTS" '390 900 2')" yes
+check "画面の高さを測る大きさ" "$(has "$VIEWPORTS" '390 844 1')" yes
 
 # shoot-artboards.sh: set viewport・open・高さの測定・撮影のどれかが失敗すれば exit 1 で、ログに失敗を書く
 for scale in 1 2; do
@@ -118,12 +119,14 @@ FAKE_AB_FAIL=screenshot bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "撮影の失敗の exit" "$?" 1
 check "撮影の失敗のログ" "$(has "$LOG" 'HomeDark screenshot failed')" yes
 
-# shoot-artboards.sh: 1 回目の build.mjs が失敗すれば、高さを測らず撮影もせず exit 1 で終わる
+# shoot-artboards.sh: 1 回目の build.mjs だけが失敗すれば、高さを測らず撮影もせず exit 1 で終わる (2 回目は成功する build.mjs にする)
 fresh
-printf 'throw new Error("build failed");\n' > "$CANVAS_COPY/build.mjs"
+mv "$CANVAS_COPY/build.mjs" "$CANVAS_COPY/build.real.mjs"
+printf 'import { existsSync, writeFileSync } from "node:fs";\nconst mark = new URL("./build.ran", import.meta.url);\nif (!existsSync(mark)) { writeFileSync(mark, ""); throw new Error("first build failed"); }\nawait import("./build.real.mjs");\n' > "$CANVAS_COPY/build.mjs"
 bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "1 回目の build.mjs の失敗の exit" "$?" 1
 check "1 回目の build.mjs の失敗で撮影しない" "$(has "$LOG" 'exit=0')" no
+check "1 回目の build.mjs の失敗で高さを測らない" "$(jq -c . "$CANVAS_COPY/heights.json")" "{}"
 
 # shoot-artboards.sh: 高さを書いた後の 2 回目の build.mjs が失敗すれば、撮影せず exit 1 で終わる
 fresh

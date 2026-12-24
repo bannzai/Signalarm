@@ -18,12 +18,12 @@ ab() { agent-browser --session "$SESSION" "$@" >> "$LOG" 2>&1; }
 # 1 回目: 高さを測る (heights.json を空にしてから生成し直し、min-height の状態で測る)
 echo '{}' > "$CANVAS/heights.json"
 node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
-# 高さを測る幅は iPhone の画面の幅 390、高さは build.mjs の最小の高さ 844 と同じにし、1x で測る
-ab set viewport 390 844 1 || failed=1
 printf '{\n' > "$CANVAS/heights.tmp"
 first=1
 while read -r f; do
   [ "$f" = "Main.dc.html" ] && continue
+  # 高さを測る大きさは、heights.json を空にして生成した canvas.json のアートボードの幅と最小の高さ。1x で測る
+  ab set viewport $(jq -r --arg f "$f" '.boards[$f] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 1 || failed=1
   ab open "file://$CANVAS/$f" || { echo "$f open failed" >> "$LOG"; failed=1; continue; }
   # Google Fonts の Web フォントが読み込まれて行の折り返しが決まるのを待つ。600ms で測った高さが 2 回目の撮影の見た目と一致した (PNG で確かめた)
   ab wait 600

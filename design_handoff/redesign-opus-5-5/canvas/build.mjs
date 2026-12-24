@@ -123,13 +123,15 @@ const components = (theme) => {
   };
 };
 
-// 高さを実測していないアートボードの最小の高さ (px)。アートボードの幅 390 と同じ iPhone 14 の画面 (390×844pt) の高さに揃え、1 画面に収まる画面は端末の画面と同じ大きさで見せる
+// 高さを実測していないアートボードの最小の高さ (px)。screenWidth と同じ iPhone 14 の画面 (390×844pt) の高さに揃え、1 画面に収まる画面は端末の画面と同じ大きさで見せる
 const minHeight = 844;
 
-// 1 枚のアートボードの .dc.html の全文。高さは heights.json の実測値 (無ければ minHeight 以上) にする
-const page = (theme, title, body, file) => {
-  const h = heights[file];
-  return `<!doctype html>
+// 画面のアートボードの幅 (px)。iPhone 14 の画面の幅 390pt に揃える
+const screenWidth = 390;
+
+// アートボードの .dc.html の全文。title は題、css は <style> の中身、rootStyle は [data-root] の style、body は [data-root] の中身の HTML、
+// width と height はデザインキャンバスでの見本の大きさ (px)。Web フォントと data-dc-script の雛形はすべてのアートボードで同じ
+const artboardDocument = ({ title, css, rootStyle, body, width, height }) => `<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -141,16 +143,13 @@ const page = (theme, title, body, file) => {
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;600;700&amp;display=swap">
 <style>
-body{margin:0;background:${theme.bg};-webkit-font-smoothing:antialiased;color-scheme:${theme.scheme}}
-*{box-sizing:border-box}
-a{color:${theme.accentText};text-decoration:none}a:hover{color:${theme.accentText}}
+${css}
 </style>
 </helmet>
-<div data-root style="width: 390px; ${h ? `height: ${h}px` : `min-height: ${minHeight}px`}; background: ${theme.bg}; color: ${theme.fg}; font-family: ${sans}; display: flex; flex-direction: column; padding-bottom: 40px; overflow: hidden">
-${body}
-</div>
+<div data-root style="${rootStyle}">
+${body}</div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":${h || minHeight}}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${width},"height":${height}}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }
@@ -158,7 +157,19 @@ renderVals() { return {}; }
 </body>
 </html>
 `;
-};
+
+// 1 枚のアートボードの .dc.html の全文。高さは heights.json の実測値 (無ければ minHeight 以上) にする
+const page = (theme, title, body, file) =>
+  artboardDocument({
+    title,
+    css: `body{margin:0;background:${theme.bg};-webkit-font-smoothing:antialiased;color-scheme:${theme.scheme}}
+*{box-sizing:border-box}
+a{color:${theme.accentText};text-decoration:none}a:hover{color:${theme.accentText}}`,
+    rootStyle: `width: ${screenWidth}px; ${heights[file] ? `height: ${heights[file]}px` : `min-height: ${minHeight}px`}; background: ${theme.bg}; color: ${theme.fg}; font-family: ${sans}; display: flex; flex-direction: column; padding-bottom: 40px; overflow: hidden`,
+    body: `${body}\n`,
+    width: screenWidth,
+    height: heights[file] || minHeight,
+  });
 
 // ---- オンボーディング共通 ----
 // オンボーディングの 1 ページの本文の HTML。step は 0 から 3 のページの番号で、上端の進み具合の点と `01 / 04` の表示に使う。
@@ -176,11 +187,11 @@ ${visual}
 <div style="flex-grow: 1; min-height: 24px"></div>
 <div style="padding: 0 24px; display: flex; flex-direction: column; gap: 4px">${buttons}</div>`;
 
-// オンボーディングの権限の説明カード。rows は許可すると何ができるかの文の配列
-const permissionCard = (theme, iconName, header, rows) => {
+// オンボーディングの権限の説明カード。permissionTexts は許可すると何ができるかの文の配列
+const permissionCard = (theme, iconName, header, permissionTexts) => {
   const ui = components(theme);
   return ui.card(`<div style="display: flex; align-items: center; gap: 12px; padding: 18px 18px 6px">${ui.iconTile(iconName, { accent: true, size: 44 })}<span style="font-size: 17px; font-weight: 600">${header}</span></div>
-${rows.map((r) => `<div style="display: flex; gap: 12px; align-items: flex-start; padding: 10px 18px"><span style="width: 22px; height: 22px; border-radius: 11px; background: ${theme.accentSoft}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px">${icon("check", 13, theme.accentText, 2.4)}</span><span style="font-size: 15px; line-height: 23px">${r}</span></div>`).join("")}
+${permissionTexts.map((permissionText) => `<div style="display: flex; gap: 12px; align-items: flex-start; padding: 10px 18px"><span style="width: 22px; height: 22px; border-radius: 11px; background: ${theme.accentSoft}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px">${icon("check", 13, theme.accentText, 2.4)}</span><span style="font-size: 15px; line-height: 23px">${permissionText}</span></div>`).join("")}
 <div style="height: 10px"></div>`);
 };
 
@@ -338,7 +349,7 @@ ${ui.section("手順")}
 ${ui.card(([
       "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません",
       "job の末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります",
-    ]).map((s, i) => `${i ? ui.divider(56) : ""}<div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: ${theme.accent}; color: ${theme.onAccent}; font-family: ${mono}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">${i + 1}</span><span style="font-size: 15px; line-height: 24px">${s}</span></div>`).join(""))}
+    ]).map((stepText, i) => `${i ? ui.divider(56) : ""}<div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: ${theme.accent}; color: ${theme.onAccent}; font-family: ${mono}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">${i + 1}</span><span style="font-size: 15px; line-height: 24px">${stepText}</span></div>`).join(""))}
 ${snippet("gh secret set", "gh secret set SIGNALARM_TOKEN", 0)}
 ${snippet("API token (paste at the prompt)", secret, 1)}
 ${snippet(".github/workflows/deploy.yml", `      - name: Ring my iPhone
@@ -431,40 +442,21 @@ const mainBoard = () => {
   const swatch = (name, hex, theme) => `<div style="display: flex; flex-direction: column; gap: 6px"><span style="width: 100%; height: 56px; border-radius: 14px; background: ${hex}; box-shadow: inset 0 0 0 1px ${theme.hair2}"></span><span style="font-family: ${mono}; font-size: 11px; color: ${dark.fg2}">${name}</span><span style="font-family: ${mono}; font-size: 11px; color: ${dark.fg3}">${hex}</span></div>`;
   // 1 つのテーマの色見本を横に並べた行
   const rowOf = (theme, label) => `<div style="display: flex; flex-direction: column; gap: 10px"><span style="font-family: ${mono}; font-size: 11px; letter-spacing: 0.12em; color: ${dark.fg3}">${label}</span><div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px">${swatch("bg", theme.bg, theme)}${swatch("panel", theme.panel, theme)}${swatch("inset", theme.inset, theme)}${swatch("tint", theme.tint, theme)}${swatch("accent", theme.accent, theme)}${swatch("accentText", theme.accentText, theme)}${swatch("info", theme.info, theme)}${swatch("danger", theme.danger, theme)}</div></div>`;
-  return `<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<title>Signalarm 再デザイン案 Signal Console</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;600;700&amp;display=swap">
-<style>
-body{margin:0}
-*{box-sizing:border-box}
-</style>
-</helmet>
-<div data-root style="width: ${mainSize.w}px; height: ${mainSize.h}px; background: ${dark.bg}; color: ${dark.fg}; font-family: ${sans}; padding: 56px 64px; display: flex; flex-direction: column; gap: 28px">
-<div style="display: flex; justify-content: space-between; align-items: flex-end">
+  return artboardDocument({
+    title: "Signalarm 再デザイン案 Signal Console",
+    css: "body{margin:0}\n*{box-sizing:border-box}",
+    rootStyle: `width: ${mainSize.w}px; height: ${mainSize.h}px; background: ${dark.bg}; color: ${dark.fg}; font-family: ${sans}; padding: 56px 64px; display: flex; flex-direction: column; gap: 28px`,
+    body: `<div style="display: flex; justify-content: space-between; align-items: flex-end">
 <div style="display: flex; flex-direction: column; gap: 10px"><span style="font-family: ${mono}; font-size: 12px; letter-spacing: 0.16em; color: ${dark.accentText}">SIGNALARM · REDESIGN · OPUS 5.5</span><h1 style="margin: 0; font-size: 56px; line-height: 64px; font-weight: 700; letter-spacing: -0.03em">Signal Console</h1><p style="margin: 0; font-size: 17px; line-height: 27px; color: ${dark.fg2}; max-width: 640px">情報・操作・文言は今のアプリのまま。枠線をやめて面の明暗で区切り、数字と記号を等幅で揃え、ボタンをカプセル形にした案です。</p></div>
 <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: ${mono}; font-size: 64px; font-weight: 500; letter-spacing: -0.04em; color: ${dark.accentText}">11:30</span><span style="color: ${dark.fg2}">午前 · 今日</span></div>
 </div>
 ${rowOf(dark, "DARK")}
 ${rowOf(themes.light, "LIGHT")}
 <div style="display: flex; gap: 32px; font-size: 13px; color: ${dark.fg2}"><span>本文 Inter / Noto Sans JP (アプリでは SF Pro とヒラギノ)</span><span style="font-family: ${mono}">数字・ラベル JetBrains Mono (アプリでは SF Mono)</span><span>角丸 カード 20 / ボタン カプセル</span></div>
-</div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${mainSize.w},"height":${mainSize.h}}}'>
-class Component extends DCLogic {
-renderVals() { return {}; }
-}
-</script>
-</body>
-</html>
-`;
+`,
+    width: mainSize.w,
+    height: mainSize.h,
+  });
 };
 
 // 画面の名前から、アートボードの題への対応
@@ -508,21 +500,21 @@ const order = ["Main.dc.html"];
 for (const theme of Object.values(themes)) {
   // ダークのページは表紙の下に 360 空けて最初の行を置き、表紙の無いライトのページは見出しの分の 300 から始める
   let y = theme.page === "dark" ? mainSize.h + 360 : 300;
-  rows.forEach(([rowTitle, names], ri) => {
+  rows.forEach(([rowTitle, screenNames], rowIndex) => {
     // 見出しは行の 240 上に置く。maxW の 2310 は、最も長い 5 枚の行の幅 (390 × 5 + 80 × 4 = 2270) に余白を足した幅
-    notes[`${theme.page}_row${ri}`] = { x: 0, y: y - 240, text: rowTitle, kind: "title1", maxW: 2310, page: theme.page };
-    let x = 0, rowH = 0;
-    for (const n of names) {
-      const file = `${n}${theme.id}.dc.html`;
-      const h = heights[file] || minHeight;
-      boards[file] = { x, y, w: 390, h, title: `${titles[n]} (${theme.pageName})`, page: theme.page };
+    notes[`${theme.page}_row${rowIndex}`] = { x: 0, y: y - 240, text: rowTitle, kind: "title1", maxW: 2310, page: theme.page };
+    let x = 0, rowHeight = 0;
+    for (const screenName of screenNames) {
+      const file = `${screenName}${theme.id}.dc.html`;
+      const boardHeight = heights[file] || minHeight;
+      boards[file] = { x, y, w: screenWidth, h: boardHeight, title: `${titles[screenName]} (${theme.pageName})`, page: theme.page };
       order.push(file);
-      // アートボードの幅 390 (iPhone の画面の幅) に、隣との間の 80 を足す
-      x += 390 + 80;
-      rowH = Math.max(rowH, h);
+      // アートボードの幅に、隣との間の 80 を足す
+      x += screenWidth + 80;
+      rowHeight = Math.max(rowHeight, boardHeight);
     }
     // 行の下に 120 空け、次の行の見出しの 240 を足す
-    y += rowH + 120 + 240;
+    y += rowHeight + 120 + 240;
   });
 }
 writeFileSync(join(outDir, "canvas.json"), JSON.stringify({
