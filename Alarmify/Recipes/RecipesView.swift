@@ -165,7 +165,7 @@ extension IntegrationRecipe {
             // ja: スクリプト・crontab・CI から 1 行の curl で鳴らす
             Text("One curl line for scripts, crontab and CI jobs")
         case .githubActions:
-            // ja: workflow の完了・失敗時に鳴らす
+            // ja: ワークフローの完了・失敗時に鳴らす
             Text("Ring when a workflow finishes or fails")
         case .homeAssistant:
             // ja: 任意のオートメーションから呼べる rest_command
@@ -208,7 +208,7 @@ extension IntegrationRecipe {
                 Text("Define the rest_command in 'configuration.yaml' and restart Home Assistant."),
                 // ja: オートメーションの actions から `rest_command.signalarm_alarm` を `fire_in` と `title` 付きで呼びます
                 Text("Call 'rest_command.signalarm_alarm' from an automation's actions with 'fire_in' and 'title'."),
-                // ja: 以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します
+                // ja: 以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します。
                 Text("If an earlier version of this recipe is already set up, add 'signalarm_authorization' to 'secrets.yaml' and 'signalarm_alarm' under the existing 'rest_command:' key instead of adding a second one. Keep the 'alarmify_' entries until every automation that calls them is updated."),
             ]
         case .shortcuts:
@@ -237,7 +237,7 @@ extension IntegrationRecipe {
             [
                 // ja: Settings > Notifications で Webhook 通知を追加し、Post URL を設定します
                 Text("Settings > Notifications: add a Webhook notification with the Post URL."),
-                // ja: Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にトークンを貼り付けます
+                // ja: Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にヘッダーを貼り付けます
                 Text("Set Request Body to Custom Body, paste the template, and paste the headers into Additional Headers."),
                 // ja: 鳴らしたいモニターで通知を有効にし、Test で確認します。UP でも鳴ります (タイトルが "is up" になります)
                 Text("Enable the notification on the monitors that should wake you, then press Test. UP events ring too, with an 'is up' title."),

@@ -9,11 +9,11 @@ Signalarm（提供者: bannzai）のアカウントと、提供者のサーバ�
 3. 確認画面で削除を実行します
 4. Sign in with Apple を連携している場合は、削除の前に Sign in with Apple の認証を求められます。認証すると、Apple のトークンを失効させてからアカウントを削除します。認証の画面を閉じた場合や、トークンの失効に失敗した場合、アカウントは削除されません<!-- source: Alarmify/Account/AccountSession.swift: deleteAccount() は appleIDLinked なら revokeAppleToken() (Sign in with Apple をやり直して authorization code を受け取り Auth.auth().revokeToken(withAuthorizationCode:)) を済ませてから apiClient.deleteAccount() を呼び、失効に失敗したらエラーを投げて削除に進まない。Alarmify/Settings/SettingsView.swift: シートを閉じた ASAuthorizationError.canceled は削除をやめたものとして扱う -->
 
-削除は即時に実行され、取り消せません。
+削除は即時に実行され、元に戻せません。
 
-## Pro の購読はアカウントの削除では解約されません
+## Pro のサブスクリプションはアカウントの削除では解約されません
 
-App Store で購入した Pro の購読は、アカウントを削除しても自動では解約されず、App Store の請求が続きます。購読を止める場合は、削除の確認画面の「購読を管理」、または iPhone の「設定」アプリで自分の名前 →「サブスクリプション」→ Signalarm →「サブスクリプションをキャンセル」から解約してください（手順の出典: https://support.apple.com/ja-jp/118428 ）。
+App Store で購入した Pro のサブスクリプションは、アカウントを削除しても自動では解約されず、App Store の請求が続きます。止める場合は、削除の確認画面の「サブスクリプションを管理」、または iPhone の「設定」アプリで自分の名前 →「サブスクリプション」→ Signalarm →「サブスクリプションをキャンセル」から解約してください（手順の出典: https://support.apple.com/ja-jp/118428 ）。
 
 ## 削除されるデータ
 
@@ -29,4 +29,4 @@ App Store で購入した Pro の購読は、アカウントを削除しても�
 - サーバーのバックアップに含まれる削除済みデータは、削除から最大 30 日でバックアップの世代交代により消去されます
 - 削除処理の完了を確認するための記録 (アカウント識別子のみ。他のデータは含みません) は、通常は削除から 3 時間以内に自動的に消去されます (消去処理が失敗した場合は 1 時間ごとに再試行し、成功した時点で消去されます)
 
-端末内に登録済みの AlarmKit のアラームはアカウント削除では解除されません。Signalarm のアラーム一覧から個別に取り消してください。アプリをアンインストールしても、アカウントとサーバー上のデータは削除されません。
+端末内に登録済みの AlarmKit のアラームはアカウント削除では取り消されません。Signalarm の「登録済みのアラーム」から個別に取り消してください。アプリをアンインストールしても、アカウントとサーバー上のデータは削除されません。

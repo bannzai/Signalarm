@@ -146,7 +146,7 @@ struct OnboardingView: View {
                 // ja: アラームを許可
                 Text("Allow alarms")
                     .font(.largeTitle.bold())
-                // ja: Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可が無いと何も鳴りません。
+                // ja: Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可がないと何も鳴りません。
                 lead(Text("Signalarm rings through AlarmKit, the same system as the built-in Clock. Nothing can ring without this permission."))
             case .push:
                 stepEyebrow(2)
@@ -205,14 +205,14 @@ struct OnboardingView: View {
         case .push:
             permissionCard(
                 systemImage: "iphone",
-                // ja: push の用途
+                // ja: 通知の用途
                 title: Text("What push is used for"),
                 lines: [
                     // ja: サービスからのアラーム依頼を届ける
                     Text("Deliver alarm requests from your services"),
                     // ja: バックグラウンドでアラームを登録する
                     Text("Schedule the alarm in the background"),
-                    // ja: 宣伝や無関係なバナーは送らない
+                    // ja: 宣伝や無関係な通知は送らない
                     Text("No marketing and no unrelated banners"),
                 ]
             )

@@ -73,7 +73,7 @@ struct APITokenView: View {
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                 .padding(.top, 12)
                 if !ProEntitlement.isPro {
-                    // ja: 無料プランはトークン 1 つと月 50 回のアラームまで
+                    // ja: 無料プランはトークン 1 つと月 50 件のアラームまで
                     Text("The free plan includes one token and 50 alarms a month")
                         .font(.footnote)
                         .foregroundStyle(Color.paperTertiary)
@@ -123,7 +123,7 @@ struct APITokenView: View {
         }
         // 鳴る前のアラームが無いトークンの確認。今までと同じ 2 択
         .confirmationDialog(
-            // ja: このトークンを失効させますか?
+            // ja: このトークンを失効させますか？
             Text("Revoke this token?"),
             isPresented: Binding(
                 get: { revoking?.pendingAlarmCount == 0 },
@@ -135,7 +135,7 @@ struct APITokenView: View {
             Button(role: .destructive) {
                 Task { await model.revoke(id: token.id, cancelsAlarms: false) }
             } label: {
-                // ja: 失効する
+                // ja: 失効させる
                 Text("Revoke")
             }
             .accessibilityIdentifier("api_token_revoke_confirm")
@@ -145,13 +145,13 @@ struct APITokenView: View {
                 Text("Cancel")
             }
         } message: { _ in
-            // ja: このトークンを使っているサービスからの登録は届かなくなります。取り消せません。
+            // ja: このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は元に戻せません。
             Text("Requests from services using this token will stop arriving. This cannot be undone.")
         }
         // 鳴る前のアラームがあるトークンの確認。アラームを削除して失効・残して失効・失効しない、の 3 択。
         // 「失効しない」を、ほかの 2 つと並ぶボタンとして見せたいため alert にする
         .alert(
-            // ja: このトークンを失効させますか?
+            // ja: このトークンを失効させますか？
             Text("Revoke this token?"),
             isPresented: Binding(
                 get: { (revoking?.pendingAlarmCount ?? 0) > 0 },
@@ -179,7 +179,7 @@ struct APITokenView: View {
                 Text("Cancel")
             }
         } message: { revoking in
-            // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。
+            // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は元に戻せません。
             Text("There are \(revoking.pendingAlarmCount) alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone.")
         }
     }
@@ -242,7 +242,7 @@ struct APITokenView: View {
                         .foregroundStyle(Color.paperTertiary)
                     Group {
                         if let lastUsedAt = token.lastUsedAt {
-                            // ja: 最後に使われた日時: %@
+                            // ja: 最終利用: %@
                             Text("Last used \(lastUsedAt, format: .dateTime.month(.abbreviated).day().hour().minute())")
                         } else {
                             // ja: まだ使われていません
@@ -263,7 +263,7 @@ struct APITokenView: View {
                     }
                 } label: {
                     // 灰色の文字だけだとトークンの状態の表示に見えるため、破壊的な操作の色と枠でボタンだと分かるようにする
-                    // ja: 失効する
+                    // ja: 失効させる
                     Text("Revoke")
                         .font(.subheadline)
                         .foregroundStyle(Color.destructive)
@@ -520,7 +520,7 @@ struct QuietHoursView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 0) {
                     Toggle(isOn: $enabled) {
-                        // ja: 鳴らさない時間帯を設ける
+                        // ja: 鳴らさない時間帯を設定する
                         Text("Set quiet hours")
                             .font(.body)
                             .foregroundStyle(Color.paper)
@@ -576,7 +576,7 @@ struct QuietHoursView: View {
                     .padding(.top, 12)
 
                 if enabled, isSameTime {
-                    // ja: 開始と終了に違う時刻を選んでください
+                    // ja: 開始と終了には異なる時刻を選んでください
                     Text("Choose different start and end times")
                         .font(.footnote)
                         .foregroundStyle(Color.destructive)

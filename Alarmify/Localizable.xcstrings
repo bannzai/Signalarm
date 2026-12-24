@@ -1558,7 +1558,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "発火時刻を過ぎました"
+            "value" : "設定時刻を過ぎました"
           }
         }
       }
@@ -2948,7 +2948,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "job の末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります"
+            "value" : "ジョブの末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります"
           }
         },
         "ko" : {
@@ -3057,6 +3057,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將步驟加到作業末尾。'if: always()' 失敗後也會響起；'if: failure()' 只有發生問題時才會響起。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the step at the end of the job. 'if: always()' also rings after a failure; 'if: failure()' rings only when the job fails."
           }
         }
       }
@@ -3185,7 +3191,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。"
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。"
           }
         },
         "ko" : {
@@ -3294,6 +3300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這部 iPhone 上已設定的鬧鐘會保留。如果你不再需要，請從鬧鐘列表中取消。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms already scheduled on this iPhone remain. Cancel them from Scheduled alarms if you no longer need them."
           }
         }
       }
@@ -3613,7 +3625,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上のデータがすべて削除され、取り消せません。"
+            "value" : "サーバー上のデータがすべて削除され、元に戻せません。"
           }
         },
         "ko" : {
@@ -5717,7 +5729,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取り消しの push がこの iPhone に届いていない可能性があります"
+            "value" : "取り消しの通知がこの iPhone に届いていない可能性があります"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cancellation notification may not have reached this iPhone"
           }
         }
       }
@@ -6185,7 +6203,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月額で続ける"
+            "value" : "月額プランで続ける"
           }
         }
       }
@@ -6195,7 +6213,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年額で続ける"
+            "value" : "年額プランで続ける"
           }
         }
       }
@@ -6963,7 +6981,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購入をアカウントに結び付けられませんでした。通信状態を確認してもう一度お試しください。"
+            "value" : "購入をアカウントに連携できませんでした。通信状態を確認してもう一度お試しください。"
           }
         },
         "ko" : {
@@ -7952,220 +7970,6 @@
         }
       }
     },
-    "Deleting your account permanently removes your API tokens, device information, and alarm history from the server. This cannot be undone.\n\nAlarms already scheduled on this iPhone are not cancelled. Cancel them individually from the alarm list." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يؤدي حذف حسابك إلى إزالة رموز API ومعلومات الجهاز وسجل المنبهات نهائيًا من الخادم. لا يمكن التراجع عن ذلك.\n\nلن تُلغى المنبهات المجدولة مسبقًا على هذا الـ iPhone. ألغِ كل منبه على حدة من قائمة المنبهات."
-          }
-        },
-        "ca" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En suprimir el compte, s'eliminaran permanentment del servidor els teus tokens d'API, la informació del dispositiu i l'historial d'alarmes. Aquesta acció no es pot desfer.\n\nLes alarmes que ja estan programades en aquest iPhone no es cancel·laran. Cancel·la-les individualment des de la llista d'alarmes."
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Smazáním účtu se ze serveru trvale odstraní tvé API tokeny, informace o zařízení a historie alarmů. Tuto akci nelze vrátit zpět.\n\nAlarmy, které už jsou naplánované na tomto iPhonu, se nezruší. Zruš je jednotlivě ze seznamu alarmů."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ved sletning af din konto fjernes dine API-tokens, enhedsoplysninger og alarmhistorik permanent fra serveren. Dette kan ikke fortrydes.\n\nAlarmer, der allerede er planlagt på denne iPhone, annulleres ikke. Annuller dem enkeltvis fra alarmlisten."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durch das Löschen deines Kontos werden deine API-Tokens, Geräteinformationen und dein Alarmverlauf dauerhaft vom Server entfernt. Dies kann nicht rückgängig gemacht werden.\n\nAlarme, die bereits auf diesem iPhone geplant sind, werden nicht abgebrochen. Brich sie einzeln in der Alarmliste ab."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Η διαγραφή του λογαριασμού σου αφαιρεί οριστικά από τον διακομιστή τα API token σου, τις πληροφορίες της συσκευής και το ιστορικό συναγερμών. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.\n\nΟι συναγερμοί που έχουν ήδη προγραμματιστεί σε αυτό το iPhone δεν ακυρώνονται. Ακύρωσέ τους ξεχωριστά από τη λίστα συναγερμών."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al eliminar tu cuenta, se borran permanentemente del servidor tus tokens de API, la información del dispositivo y el historial de alarmas. Esta acción no se puede deshacer.\n\nLas alarmas ya programadas en este iPhone no se cancelan. Cancélalas individualmente desde la lista de alarmas."
-          }
-        },
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al eliminar tu cuenta, se borran permanentemente del servidor tus tokens de API, la información del dispositivo y el historial de alarmas. Esta acción no se puede deshacer.\n\nLas alarmas ya programadas en este iPhone no se cancelan. Cancélalas individualmente desde la lista de alarmas."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tilin poistaminen poistaa API-tunnuksesi, laitetietosi ja hälytyshistoriasi pysyvästi palvelimelta. Tätä ei voi kumota.\n\nTälle iPhonelle jo ajastettuja hälytyksiä ei peruta. Peru ne yksitellen hälytyslistasta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La suppression de votre compte supprime définitivement du serveur vos jetons d’API, les informations de votre appareil et l’historique des alarmes. Cette action est irréversible.\n\nLes alarmes déjà programmées sur cet iPhone ne sont pas annulées. Annulez-les individuellement depuis la liste des alarmes."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מחיקת החשבון שלך מסירה לצמיתות מהשרת את אסימוני ה-API שלך, את פרטי המכשיר ואת היסטוריית ההתראות. אי אפשר לבטל פעולה זו.\n\nהתראות שכבר תוזמנו ב-iPhone הזה לא יבוטלו. בטל אותן בנפרד מרשימת ההתראות."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपका खाता हटाने से आपके API टोकन, डिवाइस की जानकारी और अलार्म इतिहास सर्वर से स्थायी रूप से हट जाते हैं। इसे पूर्ववत नहीं किया जा सकता।\n\nइस iPhone पर पहले से शेड्यूल किए गए अलार्म रद्द नहीं किए जाएंगे। उन्हें अलार्म सूची से एक-एक करके रद्द करें।"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brisanjem računa s poslužitelja se trajno uklanjaju tvoji API tokeni, podaci o uređaju i povijest alarma. To se ne može poništiti.\n\nAlarmi koji su već zakazani na ovom iPhoneu neće se otkazati. Otkaži ih pojedinačno na popisu alarma."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A fiókod törlése véglegesen eltávolítja a szerverről az API-tokenjeidet, az eszközadataidat és a riasztási előzményeidet. Ez nem vonható vissza.\n\nAz ezen az iPhone-on már beállított riasztások nem lesznek törölve. Töröld őket egyenként a riasztási listából."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menghapus akun akan menghapus token API, informasi perangkat, dan riwayat alarm kamu secara permanen dari server. Tindakan ini tidak dapat dibatalkan.\n\nAlarm yang sudah dijadwalkan di iPhone ini tidak akan dibatalkan. Batalkan satu per satu dari daftar alarm."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'eliminazione del tuo account rimuove definitivamente dal server i tuoi token API, le informazioni sul dispositivo e la cronologia degli allarmi. Questa operazione non può essere annullata.\n\nGli allarmi già programmati su questo iPhone non vengono annullati. Annullali singolarmente dall'elenco degli allarmi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除すると、サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。\n\nこの iPhone に登録済みのアラームは解除されません。アラーム一覧から個別に取り消してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계정을 삭제하면 서버에서 API 토큰, 기기 정보 및 알람 기록이 영구적으로 삭제돼요. 이 작업은 되돌릴 수 없어요.\n\n이 iPhone에 이미 예약된 알람은 취소되지 않아요. 알람 목록에서 하나씩 취소하세요."
-          }
-        },
-        "ms" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memadam akaun anda akan mengalih keluar token API, maklumat peranti dan sejarah penggera anda secara kekal daripada pelayan. Tindakan ini tidak boleh dibuat asal.\n\nPenggera yang telah dijadualkan pada iPhone ini tidak akan dibatalkan. Batalkan setiap penggera secara berasingan daripada senarai penggera."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Når du sletter kontoen din, fjernes API-tokenene dine, enhetsinformasjonen og alarmhistorikken din permanent fra serveren. Dette kan ikke angres.\n\nAlarmer som allerede er planlagt på denne iPhonen, blir ikke avlyst. Avlys dem enkeltvis fra alarmlisten."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als je je account verwijdert, worden je API-tokens, apparaatgegevens en alarmgeschiedenis permanent van de server verwijderd. Dit kan niet ongedaan worden gemaakt.\n\nAlarmer die al op deze iPhone zijn gepland, worden niet geannuleerd. Annuleer ze afzonderlijk vanuit de alarmlijst."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usunięcie konta trwale usuwa z serwera twoje tokeny API, informacje o urządzeniu i historię alarmów. Tej czynności nie można cofnąć.\n\nAlarmy zaplanowane już na tym iPhonie nie zostaną anulowane. Anuluj je pojedynczo z listy alarmów."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ao excluir sua conta, seus tokens de API, as informações do dispositivo e o histórico de alarmes serão removidos permanentemente do servidor. Não é possível desfazer essa ação.\n\nOs alarmes já programados neste iPhone não serão cancelados. Cancele-os individualmente na lista de alarmes."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ao eliminar a tua conta, os teus tokens de API, as informações do dispositivo e o histórico de alarmes serão removidos permanentemente do servidor. Não é possível anular esta ação.\n\nOs alarmes já agendados neste iPhone não serão cancelados. Cancela-os individualmente na lista de alarmes."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ștergerea contului elimină definitiv de pe server tokenurile API, informațiile despre dispozitiv și istoricul alarmelor. Această acțiune nu poate fi anulată.\n\nAlarmele deja programate pe acest iPhone nu sunt anulate. Anulează-le individual din lista de alarme."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удаление аккаунта навсегда удалит с сервера ваши API-токены, информацию об устройстве и историю будильников. Это действие нельзя отменить.\n\nБудильники, уже запланированные на этом iPhone, не отменяются. Отменяйте их по отдельности в списке будильников."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odstránením účtu sa zo servera natrvalo odstránia tvoje API tokeny, informácie o zariadení a história alarmov. Túto akciu nemožno vrátiť späť.\n\nAlarmy, ktoré už boli naplánované na tomto iPhone, sa nezrušia. Zruš ich jednotlivo v zozname alarmov."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "När du raderar kontot tas dina API-token, enhetsinformation och larmloggen permanent bort från servern. Det går inte att ångra.\n\nAlarm som redan har schemalagts på den här iPhonen avbryts inte. Avbryt dem en och en från alarmlistan."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การลบบัญชีจะลบโทเค็น API ข้อมูลอุปกรณ์ และประวัติการปลุกของคุณออกจากเซิร์ฟเวอร์อย่างถาวร การดำเนินการนี้ไม่สามารถยกเลิกได้\n\nการปลุกที่ตั้งเวลาไว้แล้วบน iPhone เครื่องนี้จะไม่ถูกยกเลิก ยกเลิกทีละรายการจากรายการการปลุก"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hesabını silmek, API jetonlarını, cihaz bilgilerini ve alarm geçmişini sunucudan kalıcı olarak kaldırır. Bu işlem geri alınamaz.\n\nBu iPhone'da zaten planlanmış alarmlar iptal edilmez. Bunları alarm listesinden tek tek iptal et."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видалення облікового запису назавжди видаляє із сервера ваші API-токени, інформацію про пристрій та історію будильників. Цю дію неможливо скасувати.\n\nБудильники, уже заплановані на цьому iPhone, не скасовуються. Скасовуйте їх окремо зі списку будильників."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Xóa tài khoản sẽ xóa vĩnh viễn các token API, thông tin thiết bị và lịch sử báo thức của bạn khỏi máy chủ. Không thể hoàn tác thao tác này.\n\nCác báo thức đã được lên lịch trên iPhone này sẽ không bị hủy. Hãy hủy từng báo thức từ danh sách báo thức."
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除帳戶會永久從伺服器移除你的 API 權杖、裝置資料及鬧鐘記錄。此操作無法復原。\n\n這部 iPhone 上已排程的鬧鐘不會被取消。請從鬧鐘列表逐一取消。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除账户会永久从服务器移除你的 API 令牌、设备信息和闹钟记录。此操作无法撤销。\n\n这台 iPhone 上已安排的闹钟不会被取消。请从闹钟列表中逐一取消。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除帳戶會永久從伺服器移除你的 API 權杖、裝置資訊和鬧鐘記錄。此操作無法復原。\n\n這部 iPhone 上已排程的鬧鐘不會被取消。請從鬧鐘列表中逐一取消。"
-          }
-        }
-      }
-    },
     "Deletion steps and the data that is deleted" : {
       "localizations" : {
         "ar" : {
@@ -8491,7 +8295,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拒否"
+            "value" : "拒否済み"
           }
         },
         "ko" : {
@@ -9496,6 +9300,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "どのレシピも最後は %@ への 1 リクエストです。スニペットにはトークンが埋め込まれています。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every recipe ends with one request to %@. The snippets already include your token."
           }
         }
       }
@@ -11969,7 +11779,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "もっと多くのサービスと すべてのアラームの記録を"
+            "value" : "もっと多くのサービスと、すべてのアラームの記録を"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More services and full alarm history"
           }
         }
       }
@@ -11979,7 +11795,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します"
+            "value" : "この iPhone の端末情報の移行が完了していません。アプリを開き直すと再試行します。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving this iPhone to your Apple Account isn't finished yet. It will retry when you reopen the app."
           }
         }
       }
@@ -12233,7 +12055,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "宣伝や無関係なバナーは送らない"
+            "value" : "宣伝や無関係な通知は送らない"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No marketing or unrelated notifications"
           }
         }
       }
@@ -12673,6 +12501,12 @@
             "state" : "translated",
             "value" : "次に鳴るアラームはありません"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming alarms"
+          }
         }
       }
     },
@@ -12991,7 +12825,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未確認"
+            "value" : "未設定"
           }
         },
         "ko" : {
@@ -13100,6 +12934,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未確定"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
           }
         }
       }
@@ -13775,6 +13615,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "それより前の履歴は Pro で見られます"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See older alarms with Pro"
           }
         }
       }
@@ -15335,7 +15181,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro では月 1000 件のアラームを登録でき トークン数と履歴件数の上限がなくなります。"
+            "value" : "Pro では月 1000 件のアラームを登録でき、トークン数と履歴件数の上限がなくなります。"
           }
         }
       }
@@ -15356,6 +15202,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pro の購入には Sign in with Apple が必要です。メールアドレスと氏名は求めません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchasing Pro requires Sign in with Apple. We won't ask for your email or name."
           }
         }
       }
@@ -15685,7 +15537,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購入はまだ準備できていません。しばらくしてからお試しください。"
+            "value" : "購入の準備がまだできていません。しばらくしてからもう一度お試しください。"
           }
         },
         "ko" : {
@@ -16017,7 +15869,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "push を配送できませんでした"
+            "value" : "通知を届けられませんでした"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification couldn't be delivered"
           }
         }
       }
@@ -17457,7 +17315,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "料金を再読み込み"
+            "value" : "価格を再読み込み"
           }
         },
         "ko" : {
@@ -17575,7 +17433,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを使っているサービスからの登録は届かなくなります。取り消せません。"
+            "value" : "このトークンを使っているサービスからのリクエストは受け付けられなくなります。この操作は元に戻せません。"
           }
         }
       }
@@ -18119,7 +17977,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失効する"
+            "value" : "失効させる"
           }
         },
         "ko" : {
@@ -18237,7 +18095,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンを失効させますか?"
+            "value" : "このトークンを失効させますか？"
           }
         }
       }
@@ -18258,6 +18116,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "サイレントモードと集中モードでも鳴る"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring in Silent mode and any Focus"
           }
         }
       }
@@ -18363,7 +18227,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "workflow の完了・失敗時に鳴らす"
+            "value" : "ワークフローの完了・失敗時に鳴らす"
           }
         },
         "ko" : {
@@ -18930,6 +18794,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックグラウンドでアラームを登録する"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schedule alarms in the background"
           }
         }
       }
@@ -19931,7 +19801,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にトークンを貼り付けます"
+            "value" : "Request Body を Custom Body にしてテンプレートを貼り付け、Additional Headers にヘッダーを貼り付けます"
           }
         },
         "ko" : {
@@ -20938,7 +20808,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可が無いと何も鳴りません。"
+            "value" : "Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可がないと何も鳴りません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signalarm rings through AlarmKit, the same system as the built-in Clock app. Alarms can't ring without this permission."
           }
         }
       }
@@ -21716,7 +21592,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません"
+            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」は値の入力を求めるので、トークンがシェルの履歴に残りません"
           }
         },
         "ko" : {
@@ -22720,7 +22596,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無料プランはトークン 1 つと月 50 回のアラームまで"
+            "value" : "無料プランはトークン 1 つと月 50 件のアラームまで"
           }
         }
       }
@@ -22730,7 +22606,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無料プランではトークン 1 つ・月 50 回までアラームを登録できます。%@"
+            "value" : "無料プランではトークン 1 つ・月 50 件までアラームを登録できます。%@"
           }
         }
       }
@@ -23393,6 +23269,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買已完成，但無法確認 Pro。請稍後再嘗試回復購買項目。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The purchase completed, but Pro couldn't be confirmed. Please try restoring purchases later."
           }
         }
       }
@@ -24105,6 +23987,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "残ったアラームの取り消しをやり直す"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try canceling the remaining alarms again"
           }
         }
       }
@@ -25488,7 +25376,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "push の用途"
+            "value" : "通知の用途"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What notifications are used for"
           }
         }
       }
@@ -25732,7 +25626,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not canceled."
           }
         }
       }
@@ -26008,6 +25908,12 @@
             "state" : "translated",
             "value" : "0:00 になるとこの iPhone のアラームが鳴ります"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone's alarm rings when the countdown reaches 0:00"
+          }
         }
       }
     },
@@ -26047,6 +25953,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不具合の場合はどの画面で何が起きたかを教えてください"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a bug, tell us which screen you were on and what happened"
           }
         }
       }
@@ -26088,6 +26000,12 @@
             "state" : "translated",
             "value" : "メールで問い合わせる"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefer email?"
+          }
         }
       }
     },
@@ -26117,6 +26035,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内容を確認してメールで返信します"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We'll read your message and reply by email"
           }
         }
       }
@@ -26157,6 +26081,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "メールアドレスの形式を確認してください"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a valid email address"
           }
         }
       }
@@ -26328,6 +26258,12 @@
             "state" : "translated",
             "value" : "いつでも鳴らす"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rings anytime"
+          }
         }
       }
     },
@@ -26336,7 +26272,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鳴らさない時間帯を設ける"
+            "value" : "鳴らさない時間帯を設定する"
           }
         }
       }
@@ -26378,6 +26314,12 @@
             "state" : "translated",
             "value" : "アラームの時刻がこの時間帯に入るリクエストは受け付けますが、この iPhone では鳴らしません。履歴には「鳴らさない時間帯のためスキップ」と残ります。"
           }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests with an alarm time in this window are accepted but won't ring on your iPhone. They appear in history as skipped for quiet hours."
+          }
         }
       }
     },
@@ -26386,7 +26328,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開始と終了に違う時刻を選んでください"
+            "value" : "開始と終了には異なる時刻を選んでください"
           }
         }
       }
@@ -26463,7 +26405,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアプリを確認できませんでした。最新版に更新してからもう一度お試しください。"
+            "value" : "アプリを検証できませんでした。最新版に更新してからもう一度お試しください。"
           }
         }
       }
@@ -26485,7 +26427,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登録できる端末の数の上限に達しました。"
+            "value" : "登録できる端末数の上限に達しました。"
           }
         }
       }
@@ -26549,7 +26491,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。"
+            "value" : "iPhone の「設定」アプリで自分の名前 →「サブスクリプション」を開いて解約するまで、自動更新されます。価格はお住まいの地域の通貨で表示されます。"
           }
         }
       }
@@ -26559,7 +26501,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今月のアラームの上限に達したため、アラームを登録できませんでした"
+            "value" : "今月の上限に達したため、アラームを登録できませんでした"
           }
         }
       }
@@ -26589,7 +26531,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか? このトークンを使っているサービスからの登録は届かなくなり、失効は取り消せません。"
+            "value" : "このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は元に戻せません。"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There is %lld alarm registered with this token that hasn't rung yet. Delete it? Requests from services using this token will stop arriving, and revoking cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There are %lld alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone."
+                }
+              }
+            }
           }
         }
       }
@@ -26599,7 +26559,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最後に使われた日時: %@"
+            "value" : "最終利用: %@"
           }
         }
       }
@@ -26661,6 +26621,24 @@
             "state" : "translated",
             "value" : "トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。"
           }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Revoked the token, but couldn't cancel %lld alarm. Please try again."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Revoked the token, but couldn't cancel %lld alarms. Please try again."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -26670,6 +26648,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アラームが許可されていないため、サービスからのアラームが鳴りません"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarm permission is off, so alarms from your services won't ring"
           }
         }
       }
@@ -26689,7 +26673,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone をアラームの配送先に登録できませんでした: %@"
+            "value" : "この iPhone をアラームの受信先として登録できませんでした: %@"
           }
         }
       }
@@ -26769,7 +26753,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購読を管理"
+            "value" : "サブスクリプションを管理"
           }
         }
       }
@@ -26779,7 +26763,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、取り消せません。この iPhone に登録済みのアラームは解除されません。Pro の購読は自動では解約されず、請求が続きます。止める場合は「購読を管理」から解約してください。"
+            "value" : "サーバー上の API トークン・端末情報・アラーム履歴がすべて消え、元に戻せません。この iPhone に登録済みのアラームは取り消されません。Pro のサブスクリプションは自動では解約されず、請求が続きます。止める場合は「サブスクリプションを管理」から解約してください。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your API tokens, device information, and alarm history are permanently removed from the server. This cannot be undone. Alarms already scheduled on this iPhone are not canceled. Your Pro subscription is not canceled automatically and will keep billing; to stop it, cancel it from Manage Subscription."
           }
         }
       }
@@ -26789,7 +26779,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合はアラーム一覧から取り消してください。Pro の購読は解約されていないため、止める場合は「購読を管理」から解約してください。"
+            "value" : "この iPhone に登録済みのアラームは残っています。不要な場合は「登録済みのアラーム」から取り消してください。Pro のサブスクリプションは解約されていないため、止める場合は「サブスクリプションを管理」から解約してください。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms already scheduled on this iPhone remain. Cancel them from Scheduled alarms if you no longer need them. Your Pro subscription has not been canceled; to stop it, cancel it from Manage Subscription."
           }
         }
       }
@@ -26799,7 +26795,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今月のアラームの登録"
+            "value" : "今月のアラーム登録数"
           }
         }
       }
@@ -26839,7 +26835,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でだけアラームが鳴ります。"
+            "value" : "複数の iPhone で同じ API トークンを使う時や機種変更で引き継ぐ時にサインインします。無料プランでは、このアカウントに最後に追加した iPhone でのみアラームが鳴ります。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to use the same API token on multiple iPhones or to move to a new iPhone. On the free plan, alarms ring only on the iPhone most recently added to this account."
           }
         }
       }
@@ -26849,7 +26851,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple アカウントに切り替えますか?"
+            "value" : "Apple アカウントに切り替えますか？"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to your Apple Account?"
           }
         }
       }
@@ -26869,7 +26877,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した次の API トークンとアラーム履歴が削除され、取り消せません: %@"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴と、この iPhone で発行した次の API トークンが削除され、元に戻せません: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching permanently deletes this iPhone's alarm history and the following API tokens issued on this iPhone: %@"
           }
         }
       }
@@ -26879,7 +26893,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、取り消せません。この iPhone で発行した API トークンはありません。"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone のアラーム履歴が削除され、元に戻せません。この iPhone で発行した API トークンはありません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching deletes this iPhone's alarm history. This cannot be undone. There are no API tokens issued on this iPhone."
           }
         }
       }
@@ -26889,7 +26909,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、取り消せません。"
+            "value" : "この Apple アカウントは別の iPhone で使われています。切り替えると、この iPhone で発行した API トークンとアラーム履歴がすべて削除され、元に戻せません。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple Account is already used on another iPhone. Switching deletes all API tokens issued on this iPhone and its alarm history. This cannot be undone."
           }
         }
       }
