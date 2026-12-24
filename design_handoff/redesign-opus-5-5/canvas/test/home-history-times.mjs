@@ -2,5 +2,10 @@
 // 使い方: node home-history-times.mjs <Home*.dc.html のパス>
 import { readFileSync } from "node:fs";
 
-const rows = readFileSync(process.argv[2], "utf8").split('data-a11y="home_history_&lt;id&gt;"').slice(1);
-console.log(rows.map((row) => row.match(/<span>(\d+月\d+日 [^<]+)<\/span>/)[1]).join(" / "));
+console.log(
+  readFileSync(process.argv[2], "utf8")
+    .split('data-a11y="home_history_&lt;id&gt;"')
+    .slice(1)
+    .map((row) => row.match(/<span>(\d+月\d+日 [^<]+)<\/span>/)[1])
+    .join(" / "),
+);

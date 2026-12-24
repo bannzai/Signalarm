@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const [scriptPath, faceStatuses, status] = process.argv.slice(2);
-const expression = readFileSync(scriptPath, "utf8").match(/eval "(document\.fonts.*)" 2>>/)[1];
 const faces = faceStatuses.split(",").filter(Boolean).map((faceStatus) => ({ status: faceStatus }));
-console.log(runInNewContext(expression, { document: { fonts: Object.assign(faces, { status, size: faces.length }) } }));
+console.log(
+  runInNewContext(readFileSync(scriptPath, "utf8").match(/eval "(document\.fonts.*)" 2>>/)[1], {
+    document: { fonts: Object.assign(faces, { status, size: faces.length }) },
+  }),
+);
