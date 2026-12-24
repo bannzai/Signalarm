@@ -307,9 +307,9 @@ ${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; lin
 <div style="margin-top: 12px">${ui.card(ui.row({ title: "登録済みのアラーム", value: "2", id: "home_scheduled_alarms", lead: ui.iconTile("alarm", { size: 32 }) }))}</div>
 ${ui.section("直近のアラーム")}
 ${ui.card(`<div style="padding: 2px 0">${([
-      ["Release window opens in 1 hour", "12月24日 11:30", tokenDisplayPrefix, "この iPhone に登録済み", "scheduled"],
-      ["Deploy finished", "12月24日 9:12", tokenDisplayPrefix, "鳴りました", "rang"],
-      ["Front door opened", "12月23日 23:47", tokenDisplayPrefix, "鳴らさない時間帯のためスキップ", "skipped"],
+      ["Release window opens in 1 hour", "12月24日 午前11:30", tokenDisplayPrefix, "この iPhone に登録済み", "scheduled"],
+      ["Deploy finished", "12月24日 午前9:12", tokenDisplayPrefix, "鳴りました", "rang"],
+      ["Front door opened", "12月23日 午後11:47", tokenDisplayPrefix, "鳴らさない時間帯のためスキップ", "skipped"],
     ].map(([title, date, prefix, statusText, statusKind], i, histories) => `<div data-a11y="home_history_&lt;id&gt;" style="display: flex; gap: 14px; padding: 0 16px">
 <div style="display: flex; flex-direction: column; align-items: center; width: 10px; padding-top: 21px"><span style="width: 10px; height: 10px; border-radius: 5px; background: ${statusDotColor(statusKind)}; flex-shrink: 0"></span>${i < histories.length - 1 ? `<span style="flex: 1; width: 2px; background: ${theme.hair}; margin-top: 6px"></span>` : ""}</div>
 <div style="flex: 1; min-width: 0; padding: 14px 0; ${i < histories.length - 1 ? `border-bottom: 1px solid ${theme.hair}` : ""}; display: flex; flex-direction: column; gap: 4px">
@@ -558,7 +558,7 @@ const colorRoles = [
   ["accentText", "`signalText`", "見出しラベル・戻るボタン・リンク"],
   ["accentSoft", "`signalSoft`", "アイコンの台・コピーボタン・tint のカードの縁"],
   ["onAccent", "`onSignal`", "オレンジの上の文字 (Light も黒にして、白より読みやすくした)"],
-  ["info", "(新規)", "履歴の「この iPhone に登録済み」の点"],
+  ["info", "(新規)", "履歴の登録済み・反映待ちの点"],
   ["danger", "`destructive`", "失効・アカウント削除・拒否・失敗と配送できずの点・上限に達した時の進捗バー"],
 ];
 // rgba の値を「fg の 76%」「#F97316 の 16%」の形にする。hex はそのまま返す

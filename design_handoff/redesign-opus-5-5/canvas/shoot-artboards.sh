@@ -16,8 +16,10 @@ failed=0
 board_size() { jq -r --arg artboard_file "$1" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json"; }
 # この作業用のセッションで agent-browser を実行し、出力をログへ足す
 run_agent_browser() { agent-browser --session "$SESSION" "$@" >> "$LOG" 2>&1; }
-# 開いているページの Web フォントが読み込み終わっていれば exit 0。待った後も読み込み中なら、既定の書体の高さ・見た目になるため失敗にする
-fonts_loaded() { agent-browser --session "$SESSION" eval "document.fonts.status" 2>>"$LOG" | tail -1 | grep -q loaded; }
+# 開いているページの Web フォントが 1 つ以上読み込めていて、読み込み中・失敗のものが無ければ exit 0。
+# document.fonts.status は face が 0 個 (スタイルシートを取得できなかった時) でも loaded になるため、face の数と各 face の状態も見る。
+# 3 書体すべてを必須にしないのは、Noto Sans JP が unicode-range で分割され、使う文字の無い書体は読み込まれないため
+fonts_loaded() { agent-browser --session "$SESSION" eval "document.fonts.status === 'loaded' && document.fonts.size > 0 && [...document.fonts].every(f => f.status !== 'error') && [...document.fonts].some(f => f.status === 'loaded')" 2>>"$LOG" | tail -1 | grep -qx true; }
 
 # 1 回目: 高さを測る (heights.json を空にしてから生成し直し、min-height の状態で測る)
 echo '{}' > "$CANVAS/heights.json"

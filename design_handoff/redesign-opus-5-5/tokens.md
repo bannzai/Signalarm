@@ -21,7 +21,7 @@
 | accentText | `signalText` | #FF8A3D | #AD3808 | 見出しラベル・戻るボタン・リンク |
 | accentSoft | `signalSoft` | #F97316 の 16% | #F97316 の 14% | アイコンの台・コピーボタン・tint のカードの縁 |
 | onAccent | `onSignal` | #14161A | #14161A | オレンジの上の文字 (Light も黒にして、白より読みやすくした) |
-| info | (新規) | #6AB4FF | #1D6FD1 | 履歴の「この iPhone に登録済み」の点 |
+| info | (新規) | #6AB4FF | #1D6FD1 | 履歴の登録済み・反映待ちの点 |
 | danger | `destructive` | #FF5A4E | #D92D20 | 失効・アカウント削除・拒否・失敗と配送できずの点・上限に達した時の進捗バー |
 <!-- colors:end -->
 

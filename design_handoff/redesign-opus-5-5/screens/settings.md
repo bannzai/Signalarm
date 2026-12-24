@@ -19,4 +19,4 @@
 
 - 種別の 3 行 (`contact_us_type_<rawValue>`) を、横に並ぶ 3 つのカプセルの選択ボタンに変える。選んだものはオレンジの塗りとチェック。行からボタンへの形の変更で、識別子はそのまま使える
 - 内容 (`contact_us_content`) と返信先 (`contact_us_email`) の入力欄は panel の面・縁 hair2・角丸 20 / 16
-- 送信 (`contact_us_submit`) は主ボタン。送信中は主ボタンの中に ProgressView を出し、失敗 (`contact_us_error`) はボタンの上に danger の文字で置く。メールで問い合わせる (`contact_us_email_link`) は先頭にメールのアイコンの台を置いた行
+- 送信 (`contact_us_submit`) は主ボタン。送信中は主ボタンの中に ProgressView を出し、失敗 (`contact_us_error`) はボタンの下 (今と同じ位置) に danger の文字で置く。メールで問い合わせる (`contact_us_email_link`) は先頭にメールのアイコンの台を置いた行
