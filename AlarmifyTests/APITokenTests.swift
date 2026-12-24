@@ -330,9 +330,12 @@ final class APITokenTests: XCTestCase {
             locale: Locale(identifier: "en_GB")
         )
         // 始まり・終わり・タイムゾーンの順に並ぶ (並びの間の言葉は表示言語で変わるため、順番で確かめる)
-        let start = try XCTUnwrap(text.range(of: "23:00"), text)
-        let end = try XCTUnwrap(text.range(of: "7:00", range: start.upperBound..<text.endIndex), text)
-        XCTAssertNotNil(text.range(of: "Asia/Tokyo", range: end.upperBound..<text.endIndex), text)
+        XCTAssertNotNil(
+            text.range(of: "23:00")
+                .flatMap { text.range(of: "7:00", range: $0.upperBound..<text.endIndex) }
+                .flatMap { text.range(of: "Asia/Tokyo", range: $0.upperBound..<text.endIndex) },
+            text
+        )
         XCTAssertFalse(text.contains("8:00"), text)
         XCTAssertFalse(text.contains("16:00"), text)
     }
