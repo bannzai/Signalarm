@@ -3298,6 +3298,8 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(
       (await userRef(context.deps.firestore, context.uid).collection(collections.devices).doc("device-a").get()).exists,
     ).toBe(false);
+    // device-a が登録し直せるよう、場所を譲る端末を作る
+    await clearFCMTokens(context.uid, ["fcm-token-1"]);
     const sentBefore = context.sentBatches.length;
 
     await registerDevice("device-a", "fcm-token-a-new");
