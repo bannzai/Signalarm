@@ -373,7 +373,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           suppressedByQuietHours,
           deliveredToDevices,
           // 前の登録の取り消しの送り直しは、新しい登録で不要になる (送ると新しい登録を消してしまう)
-          cancelPushPending: false,
+          cancelPushPendingDeviceIDs: [],
         });
         return { limitExceeded: null, created: false, plan, deliveredToDevices };
       }
@@ -410,7 +410,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     if (state.suppressedByQuietHours && !state.deliveredToDevices) {
       res
         .status(created ? 201 : 200)
-        .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] }));
+        .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [], deliveredFCMTokens: [], unregisteredFCMTokens: [] }));
       return;
     }
     const { state: deliveredState, delivery } = await deliverCurrentState(

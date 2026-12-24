@@ -56,10 +56,10 @@ export const alarmSchema = z.object({
    */
   deliveredToDevices: z.boolean().optional(),
   /**
-   * 取り消したが、取り消しの push の未達が残っているか (立てる・下ろす条件は cancelAlarm)。
-   * トークンの失効の送り直しと、端末の登録し直しで、取り消しの push を送り直す対象にする。
-   * 既存ドキュメントには無いフィールドのため optional。無い時は false と同じ (届かなかったことを記録する前の取り消し)
+   * 取り消しの push がまだ届いていない端末の id (devices の文書の id)。入れる・外す条件は cancelAlarm。
+   * トークンの失効の送り直しと、端末の登録し直しで、取り消しの push を送り直す相手にする。端末の文書が消えても残し、同じ id で登録し直した時に送る。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は空と同じ
    */
-  cancelPushPending: z.boolean().optional(),
+  cancelPushPendingDeviceIDs: z.array(z.string()).optional(),
 });
 export type Alarm = z.infer<typeof alarmSchema>;

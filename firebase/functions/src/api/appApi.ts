@@ -240,8 +240,7 @@ export function createAppApi(deps: Deps): Express {
         updatedAt: Timestamp.fromDate(now),
       });
     });
-    // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す。
-    // 端末数の上限で文書を消された端末は、初めて登録する端末と見分けられないため、登録し直しても送り直さない
+    // 送り直せなくても登録は済んでいるため失敗にしない。未達の記録は残り、アプリの次の起動時の登録でまた送り直す
     await resendPendingCancels(deps, uid).catch((error: unknown) => {
       console.error("failed to resend pending cancels", error);
     });
@@ -374,8 +373,7 @@ export function createAppApi(deps: Deps): Express {
       return moved;
     });
     // 届かなかった取り消しは、ここでは送り直さない。アプリは統合の後に続けて端末を登録し (AccountSession の registerDeviceAndLinkPurchases)、
-    // その登録が送り直す。Apple 側に同じ端末の文書があれば createdAt を引き継ぐため、統合の前から登録していた端末として扱われる。
-    // 無ければ今登録した端末になり、Apple 側のアラームは残っていないため送り直しの対象にならない
+    // その登録が送り直す。Apple 側のアラームが、取り消しの届いていない端末として同じ端末の id を持っている時だけ送り直しの対象になる
     await deps.deleteUserAccount(anonymous.uid);
     await accountMergeRef.delete();
     res.status(200).json({ moved_devices: movedDevices });
@@ -477,7 +475,8 @@ export function createAppApi(deps: Deps): Express {
   });
 
   // 失効させる前の確認に使う、そのトークンで登録してまだ鳴っていないアラームのうち、取り消し前のものと
-  // どの端末にも取り消しの push が届かなかったものの数 (countPendingAlarms)。失効済みのトークンでも数える
+  // push を送れる端末のどれかに取り消しが届いていないものの数 (countPendingAlarms)。push を送れない端末にだけ届いていないものは、
+  // その端末が登録し直されるまで数えない。失効済みのトークンでも数える
   // (失効だけが済んで取り消しが途中で止まった後に、残りを確かめられるようにする)
   app.get("/v1/api-tokens/:tokenId/pending-alarm-count", async (req, res) => {
     const uid = currentUid(res);
@@ -493,7 +492,8 @@ export function createAppApi(deps: Deps): Express {
 
   // 失効させる。既に失効済みでも 204 を返す (冪等)。
   // cancel_alarms=true なら、そのトークンで登録してまだ鳴っていないアラームのうち取り消しが端末へ届いていないものも
-  // 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、端末へ取り消しの push を送る (どの端末にも届かなかった取り消しも送り直す)。
+  // 1 回の要求で最大 PENDING_ALARM_PAGE_SIZE 件取り消し、端末へ取り消しの push を送る (push を送れる端末のどれかに届いていない取り消しも、
+  // 届いていない端末へ送り直す)。push を送れない端末へは、その端末が登録し直した時に送り直す (POST /v1/devices)。
   // 失効を先に確定させてから取り消す。アプリは pending-alarm-count で残りを確かめ、
   // 残っていれば同じ要求を送り直して続きを取り消す (失効済みのトークンに残ったアラームも取り消す)
   app.delete("/v1/api-tokens/:tokenId", async (req, res) => {
