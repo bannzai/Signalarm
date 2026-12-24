@@ -3226,6 +3226,46 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 
+  it("取り消しが届かなかった端末を削除して同じ device_id で登録し直したら、その登録で取り消しを送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.failNextPush();
+    await revoke(issued.id, true).expect(204);
+    await request(appApi)
+      .delete("/v1/devices/device-a")
+      .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
+      .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
+      .expect(204);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-a", "fcm-token-a");
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+  });
+
+  it("取り消しを確定する直前に新しい端末が登録され、同じ id で登録し直されたアラームも、その端末へ取り消しを送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+
+    await withInterruptionBeforeTransaction(
+      async () => {
+        context.setNow(new Date(TEST_NOW.getTime() + 1000));
+        await registerDevice("device-b", "fcm-token-b");
+        await postFromService(issued.token, { id: alarmID, fire_at: toIso8601Seconds(LATER_FIRE_AT) }).expect(200);
+      },
+      () => cancelAlarm(context.deps, context.uid, alarmID),
+    );
+
+    expect(await alarmStatus(alarmID)).toBe("canceled");
+    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([
+      ["fcm-token-a", { id: alarmID, action: "cancel" }],
+      ["fcm-token-b", { id: alarmID, action: "cancel" }],
+    ]);
+  });
+
   it("取り消しが届かなかった後に同じ id で登録し直したアラームは、送り直しの対象から外れる", async () => {
     await registerDevice();
     const issued = await issueApiToken();
