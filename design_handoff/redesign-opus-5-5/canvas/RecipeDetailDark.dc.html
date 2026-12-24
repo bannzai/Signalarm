@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>レシピ詳細 GitHub Actions (ダーク)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0B0D10;-webkit-font-smoothing:antialiased;color-scheme:dark}
+*{box-sizing:border-box}
+a{color:#FF8A3D;text-decoration:none}a:hover{color:#FF8A3D}
+</style>
+</helmet>
+<div data-root style="width: 390px; height: 1018px; background: #0B0D10; color: #EEF0F3; font-family: Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif; display: flex; flex-direction: column; padding-bottom: 40px; overflow: hidden">
+<div style="height: 54px; flex-shrink: 0"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px; flex-shrink: 0">
+<span style="width: 112px; display: flex; align-items: center; color: #FF8A3D; font-size: 17px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>連携レシピ</span>
+<span style="font-size: 17px; font-weight: 600">GitHub Actions</span>
+<span style="width: 112px; display: flex; justify-content: flex-end; color: #FF8A3D"><span data-a11y="recipe_open_web" aria-label="Web でこのレシピを見る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v6H5V6h6"/></svg></span></span>
+</div>
+<div style="padding: 0 24px; margin: 28px 0 10px; display: flex; justify-content: space-between; align-items: center"><div style="font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; color: rgba(238,240,243,0.60)">手順</div></div>
+<div style="margin: 0 16px; background: #14171C; border-radius: 20px; padding: 0; display: flex; flex-direction: column; gap: 0px; overflow: hidden"><div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: #F97316; color: #14161A; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">1</span><span style="font-size: 15px; line-height: 24px">トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません</span></div><div style="height: 1px; background: rgba(238,240,243,0.08); margin-left: 56px"></div><div style="display: flex; gap: 14px; padding: 14px 16px"><span style="width: 26px; height: 26px; border-radius: 13px; background: #F97316; color: #14161A; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0">2</span><span style="font-size: 15px; line-height: 24px">job の末尾にステップを追加します。「if: always()」で失敗時にも鳴り、「if: failure()」なら失敗時だけ鳴ります</span></div></div>
+<div style="padding: 20px 24px 8px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(238,240,243,0.76)">gh secret set</div><div style="padding: 0 16px"><div style="background: #1B1F26; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #EEF0F3; white-space: pre; overflow-x: auto">gh secret set SIGNALARM_TOKEN</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px"><button data-a11y="recipe_copy_githubActions_0" style="padding: 0 16px; flex-shrink: 0; height: 32px; border: 0; border-radius: 999px; background: rgba(249,115,22,0.16); color: #FF8A3D; font-weight: 600; font-family: Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>コピー</button></div></div></div>
+<div style="padding: 20px 24px 8px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(238,240,243,0.76)">API token (paste at the prompt)</div><div style="padding: 0 16px"><div style="background: #1B1F26; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #EEF0F3; white-space: pre; overflow-x: auto">alm_9f2c4e1b7a03d8f6c2b19e5a4d7f0c3e8b6a2d</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px"><button data-a11y="recipe_copy_githubActions_1" style="padding: 0 16px; flex-shrink: 0; height: 32px; border: 0; border-radius: 999px; background: rgba(249,115,22,0.16); color: #FF8A3D; font-weight: 600; font-family: Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>コピー</button></div></div></div>
+<div style="padding: 20px 24px 8px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: rgba(238,240,243,0.76)">.github/workflows/deploy.yml</div><div style="padding: 0 16px"><div style="background: #1B1F26; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 19px; color: #EEF0F3; white-space: pre; overflow-x: auto">      - name: Ring my iPhone
+        if: always()
+        env:
+          SIGNALARM_TOKEN: ${{ secrets.SIGNALARM_TOKEN }}
+          WORKFLOW: ${{ github.workflow }}
+          STATUS: ${{ job.status }}
+        run: |
+          curl -sS --fail-with-body -X POST https://api.signalarm.app/v1/alarms \
+            -H "Authorization: Bearer $SIGNALARM_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px"><button data-a11y="recipe_copy_githubActions_2" style="padding: 0 16px; flex-shrink: 0; height: 32px; border: 0; border-radius: 999px; background: rgba(249,115,22,0.16); color: #FF8A3D; font-weight: 600; font-family: Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>コピー</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1018}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-24T08:30:00Z"
+  },
+  "title": "Signalarm Redesign (Opus 5.5)",
+  "launch": {
+    "view": "canvas",
+    "page": "dark"
+  },
+  "pages": [
+    {
+      "id": "dark",
+      "name": "ダーク"
+    },
+    {
+      "id": "light",
+      "name": "ライト"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1120,
+      "h": 640,
+      "title": "表紙: 案の名前とトークン",
+      "page": "dark"
+    },
+    "OnboardingConceptDark.dc.html": {
+      "x": 0,
+      "y": 1000,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング コンセプト (ダーク)",
+      "page": "dark"
+    },
+    "OnboardingAlarmsDark.dc.html": {
+      "x": 470,
+      "y": 1000,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング アラームの許可 (ダーク)",
+      "page": "dark"
+    },
+    "OnboardingPushDark.dc.html": {
+      "x": 940,
+      "y": 1000,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 通知の許可 (ダーク)",
+      "page": "dark"
+    },
+    "OnboardingTokenDark.dc.html": {
+      "x": 1410,
+      "y": 1000,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 最初の API トークン (ダーク)",
+      "page": "dark"
+    },
+    "OnboardingTokenSentDark.dc.html": {
+      "x": 1880,
+      "y": 1000,
+      "w": 390,
+      "h": 1030,
+      "title": "オンボーディング リクエスト送信後 (ダーク)",
+      "page": "dark"
+    },
+    "HomeDark.dc.html": {
+      "x": 0,
+      "y": 2390,
+      "w": 390,
+      "h": 1158,
+      "title": "ホーム (ダーク)",
+      "page": "dark"
+    },
+    "TokensDark.dc.html": {
+      "x": 470,
+      "y": 2390,
+      "w": 390,
+      "h": 1037,
+      "title": "API トークン (ダーク)",
+      "page": "dark"
+    },
+    "RecipesDark.dc.html": {
+      "x": 0,
+      "y": 3908,
+      "w": 390,
+      "h": 844,
+      "title": "連携レシピ (ダーク)",
+      "page": "dark"
+    },
+    "RecipeDetailDark.dc.html": {
+      "x": 470,
+      "y": 3908,
+      "w": 390,
+      "h": 1018,
+      "title": "レシピ詳細 GitHub Actions (ダーク)",
+      "page": "dark"
+    },
+    "SettingsDark.dc.html": {
+      "x": 0,
+      "y": 5286,
+      "w": 390,
+      "h": 1209,
+      "title": "設定 (ダーク)",
+      "page": "dark"
+    },
+    "ContactUsDark.dc.html": {
+      "x": 470,
+      "y": 5286,
+      "w": 390,
+      "h": 844,
+      "title": "お問い合わせ (ダーク)",
+      "page": "dark"
+    },
+    "PaywallDark.dc.html": {
+      "x": 940,
+      "y": 5286,
+      "w": 390,
+      "h": 1068,
+      "title": "ペイウォール (ダーク)",
+      "page": "dark"
+    },
+    "OnboardingConceptLight.dc.html": {
+      "x": 0,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング コンセプト (ライト)",
+      "page": "light"
+    },
+    "OnboardingAlarmsLight.dc.html": {
+      "x": 470,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング アラームの許可 (ライト)",
+      "page": "light"
+    },
+    "OnboardingPushLight.dc.html": {
+      "x": 940,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 通知の許可 (ライト)",
+      "page": "light"
+    },
+    "OnboardingTokenLight.dc.html": {
+      "x": 1410,
+      "y": 300,
+      "w": 390,
+      "h": 844,
+      "title": "オンボーディング 最初の API トークン (ライト)",
+      "page": "light"
+    },
+    "OnboardingTokenSentLight.dc.html": {
+      "x": 1880,
+      "y": 300,
+      "w": 390,
+      "h": 1030,
+      "title": "オンボーディング リクエスト送信後 (ライト)",
+      "page": "light"
+    },
+    "HomeLight.dc.html": {
+      "x": 0,
+      "y": 1690,
+      "w": 390,
+      "h": 1158,
+      "title": "ホーム (ライト)",
+      "page": "light"
+    },
+    "TokensLight.dc.html": {
+      "x": 470,
+      "y": 1690,
+      "w": 390,
+      "h": 1037,
+      "title": "API トークン (ライト)",
+      "page": "light"
+    },
+    "RecipesLight.dc.html": {
+      "x": 0,
+      "y": 3208,
+      "w": 390,
+      "h": 844,
+      "title": "連携レシピ (ライト)",
+      "page": "light"
+    },
+    "RecipeDetailLight.dc.html": {
+      "x": 470,
+      "y": 3208,
+      "w": 390,
+      "h": 1018,
+      "title": "レシピ詳細 GitHub Actions (ライト)",
+      "page": "light"
+    },
+    "SettingsLight.dc.html": {
+      "x": 0,
+      "y": 4586,
+      "w": 390,
+      "h": 1209,
+      "title": "設定 (ライト)",
+      "page": "light"
+    },
+    "ContactUsLight.dc.html": {
+      "x": 470,
+      "y": 4586,
+      "w": 390,
+      "h": 844,
+      "title": "お問い合わせ (ライト)",
+      "page": "light"
+    },
+    "PaywallLight.dc.html": {
+      "x": 940,
+      "y": 4586,
+      "w": 390,
+      "h": 1068,
+      "title": "ペイウォール (ライト)",
+      "page": "light"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "OnboardingConceptDark.dc.html",
+    "OnboardingAlarmsDark.dc.html",
+    "OnboardingPushDark.dc.html",
+    "OnboardingTokenDark.dc.html",
+    "OnboardingTokenSentDark.dc.html",
+    "HomeDark.dc.html",
+    "TokensDark.dc.html",
+    "RecipesDark.dc.html",
+    "RecipeDetailDark.dc.html",
+    "SettingsDark.dc.html",
+    "ContactUsDark.dc.html",
+    "PaywallDark.dc.html",
+    "OnboardingConceptLight.dc.html",
+    "OnboardingAlarmsLight.dc.html",
+    "OnboardingPushLight.dc.html",
+    "OnboardingTokenLight.dc.html",
+    "OnboardingTokenSentLight.dc.html",
+    "HomeLight.dc.html",
+    "TokensLight.dc.html",
+    "RecipesLight.dc.html",
+    "RecipeDetailLight.dc.html",
+    "SettingsLight.dc.html",
+    "ContactUsLight.dc.html",
+    "PaywallLight.dc.html"
+  ],
+  "notes": {
+    "dark_row0": {
+      "x": 0,
+      "y": 760,
+      "text": "オンボーディング",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "dark"
+    },
+    "dark_row1": {
+      "x": 0,
+      "y": 2150,
+      "text": "ホームと API トークン",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "dark"
+    },
+    "dark_row2": {
+      "x": 0,
+      "y": 3668,
+      "text": "連携レシピ",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "dark"
+    },
+    "dark_row3": {
+      "x": 0,
+      "y": 5046,
+      "text": "設定・お問い合わせ・ペイウォール",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "dark"
+    },
+    "light_row0": {
+      "x": 0,
+      "y": 60,
+      "text": "オンボーディング",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "light"
+    },
+    "light_row1": {
+      "x": 0,
+      "y": 1450,
+      "text": "ホームと API トークン",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "light"
+    },
+    "light_row2": {
+      "x": 0,
+      "y": 2968,
+      "text": "連携レシピ",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "light"
+    },
+    "light_row3": {
+      "x": 0,
+      "y": 4346,
+      "text": "設定・お問い合わせ・ペイウォール",
+      "kind": "title1",
+      "maxW": 2310,
+      "page": "light"
+    }
+  },
+  "designSystems": []
+}
