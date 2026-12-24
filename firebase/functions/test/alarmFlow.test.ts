@@ -3566,6 +3566,32 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
   });
 
+  it("1 回の失効で扱う件数の上限は、取り消し前のアラームと取り消しの未達を合わせて数える", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    // 最初の 1 件だけが取り消し前で、残りの PENDING_ALARM_PAGE_SIZE 件は取り消しの未達
+    await saveAlarmsOverPageSize((index) => ({
+      fireAt: Timestamp.fromDate(new Date(FIRE_AT.getTime() + index * 60 * 1000)),
+      tokenId: issued.id,
+      ...(index === 0 ? {} : { status: "canceled", cancelPushPendingDeviceIDs: ["device-a"] }),
+    }));
+
+    await revoke(issued.id, true).expect(204);
+    expect(await alarmStatus(numberedAlarmID(0))).toBe("canceled");
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 1 });
+
+    await revoke(issued.id, true).expect(204);
+    expect((await pendingCount(issued.id).expect(200)).body).toEqual({ pending_alarm_count: 0 });
+  });
+
+  it("push を送れる端末が無い時の送り直しは、何も送らずに終わる", async () => {
+    await saveAlarmsOverPageSize(() => ({ status: "canceled", cancelPushPendingDeviceIDs: ["device-a"] }));
+
+    await resendPendingCancels(context.deps, context.uid);
+
+    expect(context.sentBatches).toEqual([]);
+  });
+
   it("鳴らさない時間帯で端末へ届けていない登録も鳴る前のアラームに数え、cancel_alarms=true で取り消す", async () => {
     await registerDevice();
     const issued = await issueApiToken();
