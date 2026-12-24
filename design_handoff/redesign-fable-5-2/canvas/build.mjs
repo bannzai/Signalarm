@@ -392,9 +392,10 @@ ${recipeSnippet(theme, '.github/workflows/deploy.yml', `      - name: Ring my iP
             -H "Content-Type: application/json" \\
             -d "$(jq -cn --arg title "$WORKFLOW: $STATUS" '{fire_in: 0, title: $title}')"`
     // カンバスは `{{ path }}` を値の差し込みとして読む (カンバスの型の reference/format.md「Holes」) ため、GitHub Actions の `${{ }}` の
-    // 2 つの `{` の間に空の要素を挟み、HTML の文字列としても 1 つの文字の並びとしても `{{` が続かないようにする。
-    // support.js はカンバスが配るファイルで手元には無く、カンバスの上でこの形が文字のまま出るかは確かめていない。
-    // 確かめたのは、support.js の無い手元のブラウザで撮った png/RecipeDetail*.png に `${{ github.workflow }}` がそのまま出ること
+    // 2 つの `{` の間に空の要素を挟む。カンバスの実行時のコード (カンバスの型の dc-runtime.js) は、雛形を HTML として読んだ後の
+    // 文字のノード 1 つずつを `{{…}}` で分けるので、ノードが分かれていれば差し込みとして読まれない (文字参照 `&#123;` は
+    // HTML として読んだ時点で `{` に戻るため効かない)。support.js はカンバスが配るファイルで手元には無く、カンバスの画面での
+    // 表示は目で確かめていない。確かめたのは上のコードの読み取りと、手元のブラウザで撮った png/RecipeDetail*.png の表示
     .replaceAll('{{', '{<span></span>{'))}
 <div style="height: 40px; flex-shrink: 0"></div>`);
 }
