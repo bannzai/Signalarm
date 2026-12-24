@@ -8,6 +8,8 @@ WORK="$(cd "$SRC/../.." && pwd)/tmp/redesign-opus-5-5-test"
 LOG="$WORK/repo/tmp/shoot-redesign-opus-5-5.log"
 # 偽の agent-browser が set viewport の引数を 1 行ずつ書くファイル
 VIEWPORTS="$WORK/viewports.txt"
+# 偽の agent-browser が撮影の回の open と screenshot の引数を 1 行ずつ書くファイル
+SHOTS="$WORK/shots.txt"
 # アートボードの枚数の期待値。表紙 1 枚と、12 画面をダーク・ライトで描いた 24 枚 (issue #285 の完了条件の画面とその前後の画面)
 ARTBOARDS=25
 pass=0
@@ -26,6 +28,7 @@ fresh() {
   rsync -a --delete "$SRC/" "$WORK/repo/design_handoff/redesign-opus-5-5/"
   CANVAS_COPY="$WORK/repo/design_handoff/redesign-opus-5-5/canvas"
   : > "$VIEWPORTS"
+  : > "$SHOTS"
 }
 
 mkdir -p "$WORK/bin"
@@ -33,11 +36,13 @@ cat > "$WORK/bin/agent-browser" <<'FAKE'
 #!/usr/bin/env bash
 # 偽の agent-browser。引数は --session <名前> <操作> ...。FAKE_AB_FAIL に並べた操作だけ失敗する (eval は空の出力で失敗を表す)。
 # set viewport と open は直前に設定した倍率で分け、高さを測る回を set:1・open:1、撮影の回を set:2・open:2 と書く。
-# set viewport の引数は FAKE_AB_VIEWPORTS のファイルに 1 行ずつ書き、最後の行の倍率をその後の open の回とする
+# set viewport の引数は FAKE_AB_VIEWPORTS のファイルに 1 行ずつ書き、最後の行の倍率をその後の open の回とする。
+# 撮影の回の open と screenshot は「操作 引数」の形で FAKE_AB_SHOTS のファイルに 1 行ずつ書く
 op="$3"
 key="$op"
 if [ "$op" = set ]; then echo "${*:5}" >> "$FAKE_AB_VIEWPORTS"; key="set:${!#}"; fi
 [ "$op" = open ] && key="open:$(tail -1 "$FAKE_AB_VIEWPORTS" | awk '{print $NF}')"
+{ [ "$key" = open:2 ] || [ "$op" = screenshot ]; } && echo "$op $4" >> "$FAKE_AB_SHOTS"
 case " ${FAKE_AB_FAIL:-} " in
   *" $key "*) [ "$op" = eval ] && exit 0; exit 1 ;;
 esac
@@ -50,6 +55,7 @@ FAKE
 chmod +x "$WORK/bin/agent-browser"
 export PATH="$WORK/bin:$PATH"
 export FAKE_AB_VIEWPORTS="$VIEWPORTS"
+export FAKE_AB_SHOTS="$SHOTS"
 
 # build.mjs: heights.json が無い時は最小の高さ 844px、キーがある時はその高さに固定し、canvas.json のボードの高さにも書く
 fresh
@@ -68,6 +74,21 @@ check "キーがある時の高さ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'heig
 check "キーがある時のボードの高さ" "$(jq '.boards["HomeDark.dc.html"].h' "$CANVAS_COPY/canvas.json")" 1234
 check "キーが無いアートボードの高さ" "$(has "$CANVAS_COPY/HomeLight.dc.html" 'min-height: 844px')" yes
 check "表紙のボードの大きさ" "$(jq -c '.boards["Main.dc.html"] | [.w, .h]' "$CANVAS_COPY/canvas.json")" "[1120,640]"
+
+# build.mjs: canvas.json の配置。行の中は幅 390 と間の 80 で右へ並べ、次の行は前の行の最も高いボードの下に 120 と見出しの 240 を空ける。
+# ダークの最初の行は表紙 (高さ 640) の下に 360、ライトの最初の行は 300 から始め、見出しは行の 240 上に置く
+printf '{ "HomeDark.dc.html": 1200, "TokensDark.dc.html": 1000 }\n' > "$CANVAS_COPY/heights.json"
+node "$CANVAS_COPY/build.mjs" > /dev/null
+# ボードのファイル名を受け取り、canvas.json のそのボードの [x, y] を出す
+position() { jq -c --arg board "$1" '.boards[$board] | [.x, .y]' "$CANVAS_COPY/canvas.json"; }
+check "ダークの最初の行の 1 枚目" "$(position OnboardingConceptDark.dc.html)" "[0,1000]"
+check "ダークの最初の行の 2 枚目" "$(position OnboardingAlarmsDark.dc.html)" "[470,1000]"
+check "ダークの最初の行の 5 枚目" "$(position OnboardingTokenSentDark.dc.html)" "[1880,1000]"
+check "ダークの 2 行目" "$(position TokensDark.dc.html)" "[470,2204]"
+check "高さの違うボードの行の次の行" "$(position RecipesDark.dc.html)" "[0,3764]"
+check "ライトの最初の行" "$(position OnboardingConceptLight.dc.html)" "[0,300]"
+check "ダークの 2 行目の見出し" "$(jq -c '.notes.dark_row1 | [.x, .y, .text]' "$CANVAS_COPY/canvas.json")" '[0,1964,"ホームと API トークン"]'
+check "ライトの最初の行の見出し" "$(jq -c '.notes.light_row0 | [.x, .y, .page]' "$CANVAS_COPY/canvas.json")" '[0,60,"light"]'
 
 # build.mjs: tokens.md の色の表を themes から書く。rgba は fg なら「fg の N%」、ほかの色なら「#RRGGBB の N%」、hex はそのまま
 check "rgba を fg の割合で書く" "$(has "$CANVAS_COPY/../tokens.md" '| fg2 | `paperSecondary` | fg の 76% |')" yes
@@ -96,8 +117,14 @@ done
 # shoot-artboards.sh: すべて成功すれば exit 0 で全アートボードを撮影し、表紙を除いて測った高さを heights.json に書く。
 # 表紙は 1120x640、画面は測った高さで撮る
 fresh
+# 写し元の PNG を消し、撮影で書いた PNG だけを数える
+find "$CANVAS_COPY/../png" -name '*.png' -exec mv {} "$WORK/" \;
 bash "$CANVAS_COPY/shoot-artboards.sh" > "$WORK/shoot.out"
 check "成功の exit" "$?" 0
+# 撮影の回は、開いた X.dc.html のすぐ後に png/X.png を撮る
+check "開いたアートボードと PNG の名前の対応" "$(awk -v png="$CANVAS_COPY/../png" '$1 == "open" { n = $2; sub(/^.*\//, "", n); sub(/\.dc\.html$/, "", n); next } $1 == "screenshot" && $2 == png "/" n ".png" { ok++ } END { print ok + 0 }' "$SHOTS")" "$ARTBOARDS"
+check "撮影の回に開いたアートボード" "$(awk '$1 == "open" { sub(/^.*\//, "", $2); print $2 }' "$SHOTS" | sort | tr '\n' ' ')" "$(sort "$CANVAS_COPY/files.txt" | tr '\n' ' ')"
+check "png に書いた PNG の枚数" "$(find "$CANVAS_COPY/../png" -name '*.png' | wc -l | tr -d ' ')" "$ARTBOARDS"
 check "成功の件数" "$(cat "$WORK/shoot.out")" "ok=$ARTBOARDS failed=0"
 check "測った高さ" "$(jq '."HomeDark.dc.html"' "$CANVAS_COPY/heights.json")" 900
 check "表紙の高さを測らない" "$(jq 'has("Main.dc.html")' "$CANVAS_COPY/heights.json")" false

@@ -38,7 +38,8 @@ const sans = `Inter, 'Noto Sans JP', -apple-system, system-ui, sans-serif`;
 const mono = `'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace`;
 
 // 24×24 の線画アイコンの SVG。size の既定 20 は、一覧の行と nav の文字 (17px) の横に並べた時に文字の高さと揃う大きさ。
-// strokeWidth の既定 1.75 は、20px の時に隣の本文 (16〜17px・太さ 400〜500) の文字の線と近い太さになる値で、出力の PNG を目で見て決めた
+// strokeWidth の既定 1.75 は、20px の時に隣の本文 (16〜17px・太さ 400〜500) の文字の線と近い太さになる値で、出力の PNG を目で見て決めた。
+// color の既定 currentColor は、ボタンの中のアイコンを色の指定なしでボタンの文字色に合わせるため
 const icon = (name, size = 20, color = "currentColor", strokeWidth = 1.75) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${{
     bell: `<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/>`,
@@ -81,7 +82,7 @@ const components = (theme) => {
   // カードの中の区切り線の HTML。inset は線の左端の字下げ (px)。inset の既定 16 は、カードの行の左の余白 (row の padding 16px) に区切り線の始まりを揃えるため
   const divider = (inset = 16) => `<div style="height: 1px; background: ${theme.hair}; margin-left: ${inset}px"></div>`;
   // 行の右端のシェブロンの HTML
-  const chev = () => `<span style="display: flex; color: ${theme.fg4}">${icon("chevron", 16, theme.fg4, 2)}</span>`;
+  const chevronIcon = () => `<span style="display: flex; color: ${theme.fg4}">${icon("chevron", 16, theme.fg4, 2)}</span>`;
   // 行の先頭のアイコンの台の HTML。name は icon() のアイコンの名前、accent でオレンジの台にし、size は一辺 (px)。
   // accent の既定 false は、オレンジの台を主な行だけに使うため。size の既定 36 は、行の最小の高さ 52px の中で上下に 8px の余白が残る大きさ
   const iconTile = (name, { accent = false, size = 36 } = {}) =>
@@ -89,10 +90,10 @@ const components = (theme) => {
   // カードの中の 1 行 (先頭のアイコン・題・値・シェブロン) の HTML。id は accessibilityIdentifier。
   // chevron の既定 true は、行の多くが押すと別の画面へ進むため。titleColor の既定 fg は通常の題の色で、danger の行だけが変える。ほかの既定 "" は出さないことを表す
   const row = ({ title, value = "", lead = "", chevron = true, id = "", sub = "", titleColor = theme.fg, trail = "" }) =>
-    `<a href="#" data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; text-decoration: none; color: ${titleColor}">${lead}<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px">${title}</span>${sub ? `<span style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">${sub}</span>` : ""}</span>${value ? `<span style="font-size: 15px; color: ${theme.fg3}">${value}</span>` : ""}${trail}${chevron ? chev() : ""}</a>`;
+    `<a href="#" data-a11y="${id}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; text-decoration: none; color: ${titleColor}">${lead}<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px">${title}</span>${sub ? `<span style="font-size: 13px; line-height: 18px; color: ${theme.fg3}">${sub}</span>` : ""}</span>${value ? `<span style="font-size: 15px; color: ${theme.fg3}">${value}</span>` : ""}${trail}${chevron ? chevronIcon() : ""}</a>`;
   // カプセル形のボタンの HTML。kind は見た目の種類 (primary・secondary・soft・text・danger)、grow で横幅いっぱいにし、id は accessibilityIdentifier。
   // kind の既定 primary と grow の既定 true は、ボタンの多くが画面の下端に置く全幅の主操作だから。height の既定 54 は tokens.md の「主ボタンの高さ」。現行の 52pt より 2pt 高くし、全幅のカプセルを画面の主操作として目立たせる
-  const btn = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true } = {}) =>
+  const button = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true } = {}) =>
     `<button data-a11y="${id}" style="${grow ? "width: 100%; flex: 1 1 auto; " : "padding: 0 16px; flex-shrink: 0; "}height: ${height}px; border: 0; border-radius: 999px; ${{
       primary: `background: ${theme.accent}; color: ${theme.onAccent}; font-weight: 600`,
       secondary: `background: ${theme.panel}; color: ${theme.fg}; box-shadow: inset 0 0 0 1px ${theme.hair2}; font-weight: 500`,
@@ -106,7 +107,7 @@ const components = (theme) => {
   // コマンド・スニペットのコードブロックと、その下のコピーボタンの HTML。copyID はコピーボタンの accessibilityIdentifier。
   // wrap の既定 true は、短いコマンドを画面の幅で折り返して横スクロールを出さないため
   const code = (text, { copyID = "", wrap = true } = {}) =>
-    `<div style="background: ${theme.inset}; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: ${mono}; font-size: 12px; line-height: 19px; color: ${theme.fg}; white-space: ${wrap ? "pre-wrap; word-break: break-all" : "pre; overflow-x: auto"}">${text}</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px">${btn("コピー", { id: copyID, kind: "soft", height: 32, iconName: "copy", grow: false })}</div></div>`;
+    `<div style="background: ${theme.inset}; border-radius: 14px; overflow: hidden"><pre style="margin: 0; padding: 14px 16px 6px; font-family: ${mono}; font-size: 12px; line-height: 19px; color: ${theme.fg}; white-space: ${wrap ? "pre-wrap; word-break: break-all" : "pre; overflow-x: auto"}">${text}</pre><div style="display: flex; justify-content: flex-end; padding: 4px 10px 10px">${button("コピー", { id: copyID, kind: "soft", height: 32, iconName: "copy", grow: false })}</div></div>`;
   // 画面上端のステータスバーの余白とナビゲーションバーの HTML。back は戻るボタンの文言、title は中央の題、large は大きな題、trailing は右端の要素で、どれも "" の時は出さない
   const nav = ({ back = "", title = "", large = "", trailing = "" }) =>
     `<div style="height: 54px; flex-shrink: 0"></div>
@@ -116,7 +117,7 @@ const components = (theme) => {
 <span style="width: 112px; display: flex; justify-content: flex-end; color: ${theme.accentText}">${trailing}</span>
 </div>${large ? `<div style="padding: 2px 24px 8px; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em">${large}</div>` : ""}`;
   return {
-    label, section, card, divider, chev, iconTile, row, btn, chip, code, nav,
+    label, section, card, divider, chevronIcon, iconTile, row, button, chip, code, nav,
     // カードの下の注記の HTML。color の既定 fg3 は注記を本文より弱くするため、align の既定 left は本文の行頭に揃えるため (中央に置くのはペイウォールの注記だけ)
     footnote: (text, color = theme.fg3, align = "left") =>
       `<div style="padding: 8px 24px 0; font-size: 13px; line-height: 19px; color: ${color}; text-align: ${align}">${text}</div>`,
@@ -172,7 +173,7 @@ a{color:${theme.accentText};text-decoration:none}a:hover{color:${theme.accentTex
   });
 
 // ---- オンボーディング共通 ----
-// オンボーディングの 1 ページの本文の HTML。step は 0 から 3 のページの番号で、上端の進み具合の点と `01 / 04` の表示に使う。
+// オンボーディングの 1 ページの本文の HTML。step は 0 から 3 のページの番号で、上端の進み具合のバー 4 本と `01 / 04` の表示に使う。
 // eyebrow・title・lead は見出しの文言、visual はページの中ほどに置く図の HTML、buttons は下端に並べるボタンの HTML
 const onboarding = (theme, step, { eyebrow, title, lead, visual, buttons }) =>
   `<div style="height: 54px; flex-shrink: 0"></div>
@@ -220,7 +221,7 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
       title: "HTTP リクエストで本物のアラームを",
       lead: "サービスから HTTP リクエストを 1 つ送るだけで、この iPhone が鳴ります。通知ではなくアラームなので、サイレントモードや集中モードでも、アプリを閉じていても鳴ります。",
       visual: `<div style="padding: 0 32px">${node("server", "あなたのサービス", "GitHub Actions · Home Assistant · cron")}${node("terminal", "Signalarm API", "POST /v1/alarms", { subMono: true })}${node("bell", "この iPhone が鳴る", "ロック画面に AlarmKit のアラーム", { hot: true, last: true })}</div>`,
-      buttons: ui.btn("はじめる", { id: "onboarding_get_started" }) + `<div style="height: 44px"></div>`,
+      buttons: ui.button("はじめる", { id: "onboarding_get_started" }) + `<div style="height: 44px"></div>`,
     });
   },
   OnboardingAlarms: (theme, ui) => {
@@ -229,7 +230,7 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
       title: "アラームを許可",
       lead: "Signalarm は標準の時計と同じ AlarmKit で鳴ります。この許可が無いと何も鳴りません。",
       visual: permissionCard(theme, "bell", "アラームにできること", ["サイレントモードと集中モードでも鳴る", "ロック画面に全画面で表示", "止めるまで鳴り続ける"]),
-      buttons: ui.btn("アラームを許可", { id: "onboarding_allow_alarms" }) + ui.btn("あとで", { id: "onboarding_not_now", kind: "text", height: 44 }),
+      buttons: ui.button("アラームを許可", { id: "onboarding_allow_alarms" }) + ui.button("あとで", { id: "onboarding_not_now", kind: "text", height: 44 }),
     });
   },
   OnboardingPush: (theme, ui) => {
@@ -238,7 +239,7 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
       title: "通知を許可",
       lead: "サービスからのアラームの依頼は、通知としてこの iPhone に届きます。通知を許可しないと、サービスからのアラームは鳴りません。",
       visual: permissionCard(theme, "phone", "push の用途", ["サービスからのアラーム依頼を届ける", "バックグラウンドでアラームを登録する", "宣伝や無関係なバナーは送らない"]),
-      buttons: ui.btn("通知を許可", { id: "onboarding_allow_notifications" }) + ui.btn("あとで", { id: "onboarding_not_now", kind: "text", height: 44 }),
+      buttons: ui.button("通知を許可", { id: "onboarding_allow_notifications" }) + ui.button("あとで", { id: "onboarding_not_now", kind: "text", height: 44 }),
     });
   },
   OnboardingToken: (theme, ui) => {
@@ -249,9 +250,9 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
       visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${`<div style="background: ${theme.tint}; box-shadow: inset 0 0 0 1px ${theme.accentSoft}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; justify-content: space-between; align-items: center">${ui.label("トークン", theme.accentText)}<span style="font-size: 12px; color: ${theme.fg3}; display: flex; align-items: center; gap: 4px">${icon("check", 13, theme.fg3, 2.2)}この iPhone に保存済み</span></div>
 <div data-a11y="onboarding_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
-<div style="display: flex">${ui.btn("コピー", { id: "onboarding_token_copy", kind: "soft", height: 36, iconName: "copy", grow: false })}</div>
+<div style="display: flex">${ui.button("コピー", { id: "onboarding_token_copy", kind: "soft", height: 36, iconName: "copy", grow: false })}</div>
 </div>`}${ui.code(curl, { copyID: "onboarding_curl_copy" })}<div data-a11y="curl_example_fire_time" style="padding: 0 8px; font-size: 13px; line-height: 20px; color: ${theme.fg3}">${fireNote}</div></div>`,
-      buttons: ui.btn("この iPhone から同じリクエストを送る", { id: "onboarding_send_usage_example", iconName: "waves" }) + ui.btn("ホームへ", { id: "onboarding_go_home", kind: "text", height: 44 }),
+      buttons: ui.button("この iPhone から同じリクエストを送る", { id: "onboarding_send_usage_example", iconName: "waves" }) + ui.button("ホームへ", { id: "onboarding_go_home", kind: "text", height: 44 }),
     });
   },
   OnboardingTokenSent: (theme, ui) => {
@@ -266,17 +267,17 @@ ${ui.label("リクエストを送りました", theme.accentText)}
 <div style="font-size: 14px; color: ${theme.fg2}; text-align: center">0:00 になるとこの iPhone のアラームが鳴ります</div>
 </div>
 ${ui.code(curl, { copyID: "onboarding_curl_copy" })}</div>`,
-      buttons: ui.btn("ホームへ", { id: "onboarding_go_home" }) + `<div style="height: 44px"></div>`,
+      buttons: ui.button("ホームへ", { id: "onboarding_go_home" }) + `<div style="height: 44px"></div>`,
     });
   },
   Home: (theme, ui) => {
     // 履歴の状態の種類から、状態の点の色
     const status = (kind) => ({ rang: theme.accent, scheduled: theme.info, skipped: theme.fg4, failed: theme.danger }[kind]);
     // 連携の 2 枚のタイルの 1 枚 (アイコン・題・値)。id は accessibilityIdentifier
-    const tile = (iconName, title, value, id) => `<a href="#" data-a11y="${id}" style="flex: 1; background: ${theme.panel}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 18px; color: ${theme.fg}; text-decoration: none"><div style="display: flex; justify-content: space-between; align-items: flex-start">${ui.iconTile(iconName, { accent: true, size: 40 })}${ui.chev()}</div><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">${title}</span>${value ? `<span style="font-family: ${mono}; font-size: 12px; color: ${theme.fg3}">${value}</span>` : `<span style="height: 18px"></span>`}</div></a>`;
+    const tile = (iconName, title, value, id) => `<a href="#" data-a11y="${id}" style="flex: 1; background: ${theme.panel}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 18px; color: ${theme.fg}; text-decoration: none"><div style="display: flex; justify-content: space-between; align-items: flex-start">${ui.iconTile(iconName, { accent: true, size: 40 })}${ui.chevronIcon()}</div><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">${title}</span>${value ? `<span style="font-family: ${mono}; font-size: 12px; color: ${theme.fg3}">${value}</span>` : `<span style="height: 18px"></span>`}</div></a>`;
     return `${ui.nav({ large: "Signalarm", trailing: `<span data-a11y="open_settings" aria-label="設定" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">${icon("gear", 22, theme.accentText)}</span>` })}
 <div data-a11y="home_attention_notification_permission" style="margin: 8px 16px 0; background: ${theme.panel}; border-radius: 20px; padding: 14px 14px 14px 16px; display: flex; gap: 12px; align-items: center; box-shadow: inset 0 0 0 1px ${theme.accentSoft}">
-${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; line-height: 20px">通知が許可されていないため、サービスからのアラームが鳴りません</span>${ui.btn("設定を開く", { id: "home_attention_action_notification_permission", kind: "secondary", height: 36, grow: false })}
+${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; line-height: 20px">通知が許可されていないため、サービスからのアラームが鳴りません</span>${ui.button("設定を開く", { id: "home_attention_action_notification_permission", kind: "secondary", height: 36, grow: false })}
 </div>
 <div data-a11y="home_next_alarm" style="margin: 12px 16px 0; background: ${theme.tint}; border-radius: 28px; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 0 0 1px ${theme.accentSoft}">
 <div style="display: flex; justify-content: space-between; align-items: center">${ui.label("次に鳴るアラーム", theme.accentText)}<span style="font-size: 13px; color: ${theme.fg2}">2 時間後に鳴ります</span></div>
@@ -305,11 +306,11 @@ ${ui.section("連携")}
 <div style="height: 8px"></div>
 ${ui.card(`<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("新しいトークン", theme.accentText)}<span style="font-size: 12px; color: ${theme.fg3}; display: flex; gap: 4px; align-items: center">${icon("check", 13, theme.fg3, 2.2)}この iPhone に保存済み</span></div>
 <div data-a11y="api_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
-<div style="display: flex; gap: 10px">${ui.btn("トークンをコピー", { id: "api_token_copy", height: 44, iconName: "copy" })}${ui.btn("完了", { id: "api_token_dismiss_issued", kind: "secondary", height: 44, grow: false })}</div>`, { tint: true, pad: "16px", gap: 12 })}
+<div style="display: flex; gap: 10px">${ui.button("トークンをコピー", { id: "api_token_copy", height: 44, iconName: "copy" })}${ui.button("完了", { id: "api_token_dismiss_issued", kind: "secondary", height: 44, grow: false })}</div>`, { tint: true, pad: "16px", gap: 12 })}
 ${ui.section("トークン")}
 ${ui.card(`<div style="padding: 16px 16px 4px; display: flex; gap: 12px; align-items: flex-start">
 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${secret.slice(0, 8)}</span></div>
-${ui.btn("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
+${ui.button("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日</span></div>
 ${ui.divider(0)}
@@ -321,7 +322,7 @@ ${ui.divider(0)}
 <div style="height: 24px"></div>
 <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 10px">
 <input data-a11y="api_token_name" aria-label="名前" placeholder="名前 (任意。例: GitHub Actions)" style="height: 52px; border: 0; border-radius: 16px; background: ${theme.panel}; box-shadow: inset 0 0 0 1px ${theme.hair2}; padding: 0 16px; font-family: ${sans}; font-size: 16px; color: ${theme.fg}">
-${ui.btn("トークンを発行", { id: "api_token_issue", kind: "secondary" })}
+${ui.button("トークンを発行", { id: "api_token_issue", kind: "secondary" })}
 </div>
 ${ui.footnote("無料プランはトークン 1 つと月 50 回のアラームまで", theme.fg3, "center")}`;
   },
@@ -373,7 +374,7 @@ ${ui.section("プラン")}
 ${ui.card(`${line("プラン", `<span style="display: inline-flex; height: 26px; align-items: center; padding: 0 12px; border-radius: 999px; background: ${theme.inset}; font-size: 13px; font-weight: 600">無料</span>`, "settings_plan")}
 ${ui.divider()}
 <div data-a11y="settings_monthly_usage" style="padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 16px">今月のアラームの登録</span><span style="font-family: ${mono}; font-size: 15px; color: ${theme.fg2}">12 / 50 件</span></div><div style="height: 8px; border-radius: 4px; background: ${theme.inset}; overflow: hidden"><div style="width: 24%; height: 100%; background: ${theme.accent}; border-radius: 4px"></div></div></div>
-<div style="padding: 0 16px 16px">${ui.btn("Pro にアップグレード", { id: "settings_upgrade_button", height: 50 })}</div>`)}
+<div style="padding: 0 16px 16px">${ui.button("Pro にアップグレード", { id: "settings_upgrade_button", height: 50 })}</div>`)}
 ${ui.section("権限")}
 ${ui.card(`${ui.row({ title: "アラーム", value: "許可済み", id: "settings_permission_alarms", lead: ui.iconTile("bell", { size: 32 }) })}${ui.divider(60)}${ui.row({ title: "通知", value: `<span style="color: ${theme.danger}">拒否</span>`, id: "settings_permission_notifications", lead: ui.iconTile("phone", { size: 32 }) })}`)}
 ${ui.section("アカウント")}
@@ -385,7 +386,7 @@ ${ui.row({ title: "お問い合わせ", id: "settings_contact_us" })}`)}
 ${ui.section("法務情報")}
 ${ui.card(["利用規約", "プライバシーポリシー", "特定商取引法に基づく表記", "OSS ライセンス"].map((legalTitle, i) => (i ? ui.divider() : "") + ui.row({ title: legalTitle, id: i === 3 ? "settings_oss_licenses" : "" })).join(""))}
 <div style="height: 28px"></div>
-<div style="padding: 0 16px">${ui.btn("アカウントを削除", { id: "settings_delete_account", kind: "danger", height: 52 })}</div>`;
+<div style="padding: 0 16px">${ui.button("アカウントを削除", { id: "settings_delete_account", kind: "danger", height: 52 })}</div>`;
   },
   ContactUs: (theme, ui) => {
     // お問い合わせの種別の 1 つのカプセル。selected で選んだ見た目にし、id は種別の rawValue
@@ -400,7 +401,7 @@ ${ui.section("返信先のメールアドレス")}
 <div style="padding: 0 16px"><input data-a11y="contact_us_email" aria-label="返信先のメールアドレス" placeholder="you@example.com" style="width: 100%; height: 52px; border: 0; border-radius: 16px; background: ${theme.panel}; box-shadow: inset 0 0 0 1px ${theme.hair2}; padding: 0 16px; font-family: ${sans}; font-size: 16px; color: ${theme.fg}"></div>
 ${ui.footnote("bannzai.app@gmail.com から返信します")}
 <div style="height: 24px"></div>
-<div style="padding: 0 16px">${ui.btn("送信", { id: "contact_us_submit" })}</div>
+<div style="padding: 0 16px">${ui.button("送信", { id: "contact_us_submit" })}</div>
 ${ui.section("メールで問い合わせる")}
 ${ui.card(ui.row({ title: "bannzai.app@gmail.com", id: "contact_us_email_link", lead: ui.iconTile("mail", { size: 32 }) }))}`;
   },
@@ -425,7 +426,7 @@ ${ui.label("Signalarm Pro", theme.accentText)}
 ${plan({ name: "年額", chipText: "おすすめ", note: "月あたり [月額換算の価格] (年払い)", price: "[年額の価格]", period: "年", selected: true, id: "paywall_yearly_button" })}
 ${plan({ name: "月額", note: "いつでも解約できます", price: "[月額の価格]", period: "月", selected: false, id: "paywall_monthly_button" })}
 </div>
-<div style="padding: 18px 16px 0">${ui.btn("年額で続ける", { id: "paywall_continue_button" })}</div>
+<div style="padding: 18px 16px 0">${ui.button("年額で続ける", { id: "paywall_continue_button" })}</div>
 <div data-a11y="paywall_sign_in_with_apple_required" style="padding: 12px 28px 0; font-size: 12px; line-height: 18px; color: ${theme.fg2}; text-align: center">Pro の購入には Sign in with Apple が必要です。メールアドレスと氏名は求めません。</div>
 <div style="padding: 10px 28px 0; font-size: 11px; line-height: 17px; color: ${theme.fg3}; text-align: center">iPhone の「設定」アプリの自分の名前 →「サブスクリプション」で解約するまで自動更新されます。価格はお住まいの地域の通貨で表示されます。</div>
 <div style="padding: 16px 16px 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 13px"><a href="#" data-a11y="paywall_restore" style="color: ${theme.fg2}">購入を復元</a><a href="#" style="color: ${theme.fg2}">利用規約</a><a href="#" style="color: ${theme.fg2}">プライバシー</a><a href="#" data-a11y="paywall_specified_commercial_transaction_act_link" style="color: ${theme.fg2}">特定商取引法に基づく表記</a></div>`;
