@@ -30,7 +30,7 @@ const themes = {
     bg: "#F3F1ED", panel: "#FFFFFF", inset: "#ECE9E3", tint: "#FFF1E6",
     fg: "#14161A", fg2: "rgba(20,22,26,0.74)", fg3: "rgba(20,22,26,0.60)", fg4: "rgba(20,22,26,0.36)",
     hair: "rgba(20,22,26,0.08)", hair2: "rgba(20,22,26,0.16)",
-    accent: "#F97316", accentText: "#B93D0A", accentSoft: "rgba(249,115,22,0.14)", onAccent: "#14161A",
+    accent: "#F97316", accentText: "#AD3808", accentSoft: "rgba(249,115,22,0.14)", onAccent: "#14161A",
     info: "#1D6FD1", danger: "#D92D20", scheme: "light", appleBg: "#000000", appleFg: "#FFFFFF",
   },
 };
@@ -99,8 +99,9 @@ const components = (theme) => {
   // カプセル形のボタンの HTML。kind は見た目の種類 (primary・secondary・soft・text・danger)、grow で横幅いっぱいにし、id は accessibilityIdentifier。
   // kind の既定 primary と grow の既定 true は、ボタンの多くが画面の下端に置く全幅の主操作だから。height の既定 54 は tokens.md の「主ボタンの高さ」。現行の 52pt より 2pt 高くし、全幅のカプセルを画面の主操作として目立たせる
   // 高さ 50 以上は画面の下端の主ボタン (54) として本文の 17px とアイコン 20px にし、それ未満の行内の小さなボタン (32〜44) は注記に近い 14px とアイコン 15px にして行の文字より目立たせない
-  const button = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true } = {}) =>
-    `<button data-a11y="${id}" style="${grow ? "width: 100%; flex: 1 1 auto; " : "padding: 0 16px; flex-shrink: 0; "}height: ${height}px; border: 0; border-radius: 999px; ${{
+  // disabled の既定 false は、押せない状態を描くのが入力の足りないフォームの送信ボタンだけのため。押せない時の opacity 0.4 はアプリの PrimaryButtonStyle に合わせる
+  const button = (text, { id = "", kind = "primary", height = 54, iconName = "", grow = true, disabled = false } = {}) =>
+    `<button data-a11y="${id}"${disabled ? " disabled" : ""} style="${disabled ? "opacity: 0.4; " : ""}${grow ? "width: 100%; flex: 1 1 auto; " : "padding: 0 16px; flex-shrink: 0; "}height: ${height}px; border: 0; border-radius: 999px; ${{
       primary: `background: ${theme.accent}; color: ${theme.onAccent}; font-weight: 600`,
       secondary: `background: ${theme.panel}; color: ${theme.fg}; box-shadow: inset 0 0 0 1px ${theme.hair2}; font-weight: 500`,
       soft: `background: ${theme.accentSoft}; color: ${theme.accentText}; font-weight: 600`,
@@ -211,6 +212,13 @@ const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization
 // curl コマンドの下に出す、送るといつ鳴るかの説明
 const fireNote = "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると 9:42:10 に鳴ります。";
 
+// オンボーディングのステップ 3 で、送る前も送った後も出すトークンのカード・curl のコードブロック・発火時刻の注記の HTML (アプリの tokenVisual と同じ並び)
+const onboardingTokenCard = (theme, ui) => `<div style="${tintPanelStyle(theme)}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("トークン", theme.accentText)}${savedBadge(theme)}</div>
+<div data-a11y="onboarding_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
+<div style="display: flex">${ui.button("コピー", { id: "onboarding_token_copy", kind: "soft", height: 36, iconName: "copy", grow: false })}</div>
+</div>${ui.code(curl, { copyID: "onboarding_curl_copy" })}<div data-a11y="curl_example_fire_time" style="padding: 0 8px; font-size: 13px; line-height: 20px; color: ${theme.fg3}">${fireNote}</div>`;
+
 // オンボーディングのステップ 3 (最初の API トークン) の画面。送る前と送った後で、段・題・説明の文を同じにして visual と buttons だけを変える
 const onboardingTokenStep = (theme, { visual, buttons }) =>
   onboarding(theme, 3, {
@@ -266,23 +274,18 @@ ${last ? "" : `<span style="flex: 1; min-height: 22px; width: 0; border-left: 2p
   },
   OnboardingToken: (theme, ui) => {
     return onboardingTokenStep(theme, {
-      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${`<div style="${tintPanelStyle(theme)}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("トークン", theme.accentText)}${savedBadge(theme)}</div>
-<div data-a11y="onboarding_token_secret" style="font-family: ${mono}; font-size: 14px; line-height: 22px; word-break: break-all">${secret}</div>
-<div style="display: flex">${ui.button("コピー", { id: "onboarding_token_copy", kind: "soft", height: 36, iconName: "copy", grow: false })}</div>
-</div>`}${ui.code(curl, { copyID: "onboarding_curl_copy" })}<div data-a11y="curl_example_fire_time" style="padding: 0 8px; font-size: 13px; line-height: 20px; color: ${theme.fg3}">${fireNote}</div></div>`,
+      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${onboardingTokenCard(theme, ui)}</div>`,
       buttons: ui.button("この iPhone から同じリクエストを送る", { id: "onboarding_send_usage_example", iconName: "waves" }) + ui.button("ホームへ", { id: "onboarding_go_home", kind: "text", height: 44 }),
     });
   },
   OnboardingTokenSent: (theme, ui) => {
     return onboardingTokenStep(theme, {
-      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+      visual: `<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">${onboardingTokenCard(theme, ui)}
 <div style="${tintPanelStyle(theme)}; border-radius: 24px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px">
 ${ui.label("リクエストを送りました", theme.accentText)}
 <div data-a11y="onboarding_usage_example_time" style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.03em; color: ${theme.accentText}">0:48</div>
 <div style="font-size: 14px; color: ${theme.fg2}; text-align: center">0:00 になるとこの iPhone のアラームが鳴ります</div>
-</div>
-${ui.code(curl, { copyID: "onboarding_curl_copy" })}</div>`,
+</div></div>`,
       buttons: ui.button("ホームへ", { id: "onboarding_go_home" }) + `<div style="height: 44px"></div>`,
     });
   },
@@ -328,7 +331,7 @@ ${ui.card(`<div style="padding: 16px 16px 4px; display: flex; gap: 12px; align-i
 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${tokenDisplayPrefix}</span></div>
 ${ui.button("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日 9:41</span></div>
 ${ui.divider(0)}
 ${ui.row({ title: `<span style="font-size: 15px">23:00〜7:00 は鳴らさない (Asia/Tokyo)</span>`, id: "api_token_quiet_hours_&lt;id&gt;", lead: ui.iconTile("moon", { size: 32 }) })}
 ${ui.divider(0)}
@@ -417,7 +420,7 @@ ${ui.section("返信先のメールアドレス")}
 <div style="padding: 0 16px"><input data-a11y="contact_us_email" aria-label="返信先のメールアドレス" placeholder="you@example.com" style="width: 100%; height: 52px; border: 0; border-radius: 16px; background: ${theme.panel}; box-shadow: inset 0 0 0 1px ${theme.hair2}; padding: 0 16px; font-family: ${sans}; font-size: 16px; color: ${theme.fg}"></div>
 ${ui.footnote("bannzai.app@gmail.com から返信します")}
 <div style="height: 24px"></div>
-<div style="padding: 0 16px">${ui.button("送信", { id: "contact_us_submit" })}</div>
+<div style="padding: 0 16px">${ui.button("送信", { id: "contact_us_submit", disabled: true })}</div>
 ${ui.section("メールで問い合わせる")}
 ${ui.card(ui.row({ title: "bannzai.app@gmail.com", id: "contact_us_email_link", lead: ui.iconTile("mail", { size: 32 }) }))}`;
   },

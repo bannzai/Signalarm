@@ -18,7 +18,7 @@
 | hair | `hairline` | fg の 8% | fg の 8% | カードの中の区切り線 |
 | hair2 | `hairlineStrong` | fg の 16% | fg の 16% | 入力欄・副ボタン・選んでいないプランの縁 |
 | accent | `signal` | #F97316 | #F97316 | 主ボタン・番号の丸・進捗・選択 |
-| accentText | `signalText` | #FF8A3D | #B93D0A | 見出しラベル・戻るボタン・リンク |
+| accentText | `signalText` | #FF8A3D | #AD3808 | 見出しラベル・戻るボタン・リンク |
 | accentSoft | `signalSoft` | #F97316 の 16% | #F97316 の 14% | アイコンの台・コピーボタン・tint のカードの縁 |
 | onAccent | `onSignal` | #14161A | #14161A | オレンジの上の文字 (Light も黒にして、白より読みやすくした) |
 | info | (新規) | #6AB4FF | #1D6FD1 | 履歴の「この iPhone に登録済み」の点 |

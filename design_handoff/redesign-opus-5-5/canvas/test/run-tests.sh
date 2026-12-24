@@ -96,6 +96,13 @@ check "rgba を fg の割合で書く" "$(has "$CANVAS_COPY/../tokens.md" '| fg2
 check "rgba をほかの色の割合で書く" "$(has "$CANVAS_COPY/../tokens.md" '| accentSoft | `signalSoft` | #F97316 の 16% | #F97316 の 14% |')" yes
 check "hex をそのまま書く" "$(has "$CANVAS_COPY/../tokens.md" '| bg | `night` | #0B0D10 | #F3F1ED |')" yes
 
+# build.mjs: アプリの画面と同じ要素を描く。送った後もトークンのカードを残し、入力の無いフォームの送信ボタンは押せない見た目にする
+check "送る前のトークンのコピー" "$(has "$CANVAS_COPY/OnboardingTokenDark.dc.html" 'data-a11y="onboarding_token_copy"')" yes
+check "送った後もトークンのコピーを残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_token_copy"')" yes
+check "送った後も発火時刻の注記を残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="curl_example_fire_time"')" yes
+check "入力の無いフォームの送信ボタンは押せない" "$(has "$CANVAS_COPY/ContactUsDark.dc.html" 'data-a11y="contact_us_submit" disabled')" yes
+check "ほかの主ボタンは押せる" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_go_home" disabled')" no
+
 # build.mjs: tokens.md の印の行が片方でも無い時は、理由を出して exit 1
 for marker in begin end; do
   fresh

@@ -22,6 +22,6 @@
 
 - トークンのカードは tint の面 (薄いオレンジ) にし、右上に「この iPhone に保存済み」(または「今のうちに控えてください」) をチェック付きで置く。コピーボタンはカプセルの薄いオレンジ
 - curl のコードブロックは inset の面、右下にコピーボタン。下に発火時刻の注記
-- 送信後 (`OnboardingTokenSent`): カウントダウンを tint のカードの中央に 72pt の等幅で置く。`onboarding_usage_example_time` はそのまま
+- 送信後 (`OnboardingTokenSent`): トークンのカード・curl・発火時刻の注記は送る前のまま残し、その下にカウントダウンを tint のカードの中央に 72pt の等幅で足す。`onboarding_usage_example_time` はそのまま
 - 主ボタンの切り替え (送る / アラームを許可 / 設定でアラームを許可 / 通知を許可 / 設定で通知を許可 / あとで発行する / ホームへ) は今の条件のまま。アートボードは「送る」の状態を描いた
 - 発行の準備中 (ProgressView)・失敗のカード (`onboarding_token_error`・`onboarding_token_retry`) はアートボードに描いていない。失敗のカードは panel の面に danger の文字と副ボタンを置く
