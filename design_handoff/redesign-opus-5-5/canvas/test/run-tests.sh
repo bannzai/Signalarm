@@ -103,9 +103,11 @@ check "送った後もトークンのコピーを残す" "$(has "$CANVAS_COPY/On
 check "送った後も発火時刻の注記を残す" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="curl_example_fire_time"')" yes
 check "入力の無いフォームの送信ボタンは押せない" "$(has "$CANVAS_COPY/ContactUsDark.dc.html" 'data-a11y="contact_us_submit" disabled')" yes
 check "失効するの縁は danger の 40%" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'color: #FF5A4E; box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF5A4E 40%, transparent)')" yes
-check "ホームの履歴は一覧にあるトークンだけ" "$(has "$CANVAS_COPY/HomeDark.dc.html" 'alm_c31a7e05')" no
-check "次に鳴るアラームの履歴はまだ鳴っていない時刻" "$(has "$CANVAS_COPY/HomeDark.dc.html" '12月24日 午前11:30')" yes
+check "ホームの履歴は一覧にあるトークンだけ" "$(grep -o 'alm_[0-9a-f]*' "$CANVAS_COPY/HomeDark.dc.html" | sort -u | tr '\n' ' ')" 'alm_9f2c4e1b '
+check "次に鳴るアラームの履歴はまだ鳴っていない時刻" "$(node -e 'const html = require("fs").readFileSync(process.argv[1], "utf8"); console.log(html.split("data-a11y=\"home_history_&lt;id&gt;\"").slice(1).map((row) => row.match(/<span>(\d+月\d+日 [^<]+)<\/span>/)[1]).join(" / "))' "$CANVAS_COPY/HomeDark.dc.html")" '12月24日 午前11:30 / 12月24日 午前9:12 / 12月23日 午後11:47'
 check "レシピ詳細のスニペットは折り返さない" "$(has "$CANVAS_COPY/RecipeDetailDark.dc.html" 'white-space: pre-wrap')" no
+check "API トークンは発行した直後なのでまだ使われていない" "$(has "$CANVAS_COPY/TokensDark.dc.html" 'まだ使われていません')" yes
+check "設定の権限の行にシェブロンを出さない" "$(node -e 'const html = require("fs").readFileSync(process.argv[1], "utf8"); console.log(["settings_permission_alarms", "settings_permission_notifications"].map((id) => html.split(`data-a11y="${id}"`)[1].split("</a>")[0].includes("m9 6 6 6-6 6")).join(" "))' "$CANVAS_COPY/SettingsDark.dc.html")" 'false false'
 check "ほかの主ボタンは押せる" "$(has "$CANVAS_COPY/OnboardingTokenSentDark.dc.html" 'data-a11y="onboarding_go_home" disabled')" no
 
 # build.mjs: tokens.md の印の行が片方でも無い時は、理由を出して exit 1
@@ -176,7 +178,12 @@ check "Web フォントが読み込めていない時の exit" "$?" 1
 check "Web フォントが読み込めていない時の高さを測る回のログ" "$(has "$LOG" 'HomeDark.dc.html fonts not loaded')" yes
 check "Web フォントが読み込めていない時の撮影の回のログ" "$(has "$LOG" 'HomeDark fonts not loaded')" yes
 check "Web フォントが読み込めていないなら撮らない" "$(has "$LOG" 'HomeDark exit=0')" no
-check "Web フォントが読み込めていないなら高さを書かない" "$(jq 'has("HomeDark.dc.html")' "$CANVAS_COPY/heights.json")" false
+check "Web フォントが読み込めていないなら高さを撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
+check "Web フォントが読み込めていないならアートボードも撮影の前の高さで作る" "$(cmp -s "$SRC/canvas/HomeDark.dc.html" "$CANVAS_COPY/HomeDark.dc.html" && echo same)" same
+fresh
+FAKE_AB_FAIL=wait bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
+check "wait の失敗の exit" "$?" 1
+check "wait の失敗なら高さを撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
 
 # shoot-artboards.sh の document.fonts の式: 偽の document.fonts (face の状態の配列に status と size を足したもの) に当てて true / false を見る
 fonts_ready() {
@@ -195,7 +202,8 @@ printf 'import { existsSync, writeFileSync } from "node:fs";\nconst mark = new U
 bash "$CANVAS_COPY/shoot-artboards.sh" > /dev/null
 check "1 回目の build.mjs の失敗の exit" "$?" 1
 check "1 回目の build.mjs の失敗で撮影しない" "$(has "$LOG" 'exit=0')" no
-check "1 回目の build.mjs の失敗で高さを測らない" "$(jq -c . "$CANVAS_COPY/heights.json")" "{}"
+check "1 回目の build.mjs の失敗で高さを測らない" "$(has "$LOG" 'HomeDark.dc.html measure failed')" no
+check "1 回目の build.mjs の失敗で heights.json を撮影の前に戻す" "$(cmp -s "$SRC/canvas/heights.json" "$CANVAS_COPY/heights.json" && echo same)" same
 
 # shoot-artboards.sh: 高さを書いた後の 2 回目の build.mjs が失敗すれば、撮影せず exit 1 で終わる
 fresh

@@ -210,7 +210,7 @@ const tokenDisplayPrefix = secret.slice(0, "alm_".length + 8);
 // 画面の見本に出す、1 分後にアラームを鳴らす curl コマンド (トークンは見本の値)
 const curl = `curl -X POST https://api.signalarm.app/v1/alarms -H 'Authorization: Bearer ${secret}' -H 'Content-Type: application/json' -d '{"fire_in":60,"title":"Signalarm test"}'`;
 // curl コマンドの下に出す、送るといつ鳴るかの説明
-const fireNote = "このコマンドを送ると、1 分後にこの iPhone のアラームが鳴ります。今送ると 9:42:10 に鳴ります。";
+const fireNote = "このコマンドを送ると、1分後にこの iPhone のアラームが鳴ります。今送ると 9:42:10 に鳴ります。";
 
 // オンボーディングのステップ 3 で、送る前も送った後も出すトークンのカード・curl のコードブロック・発火時刻の注記の HTML (アプリの tokenVisual と同じ並び)
 const onboardingTokenCard = (theme, ui) => `<div style="${tintPanelStyle(theme)}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
@@ -299,7 +299,7 @@ ${ui.label("リクエストを送りました", theme.accentText)}
 ${icon("alert", 20, theme.accentText)}<span style="flex: 1; font-size: 14px; line-height: 20px">通知が許可されていないため、サービスからのアラームが鳴りません</span>${ui.button("設定を開く", { id: "home_attention_action_notification_permission", kind: "secondary", height: 36, grow: false })}
 </div>
 <div data-a11y="home_next_alarm" style="margin: 12px 16px 0; background: ${theme.tint}; border-radius: 28px; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 0 0 1px ${theme.accentSoft}">
-<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("次に鳴るアラーム", theme.accentText)}<span style="font-size: 13px; color: ${theme.fg2}">2 時間後に鳴ります</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center">${ui.label("次に鳴るアラーム", theme.accentText)}<span style="font-size: 13px; color: ${theme.fg2}">1時間 48分後に鳴ります</span></div>
 <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px"><span style="font-family: ${mono}; font-size: 72px; line-height: 80px; font-weight: 500; letter-spacing: -0.04em">11:30</span><span style="font-size: 17px; color: ${theme.fg2}">午前 · 今日</span></div>
 <div style="font-size: 19px; line-height: 26px; font-weight: 600">Release window opens in 1 hour</div>
 <div style="margin-top: 6px; display: flex">${ui.chip(tokenDisplayPrefix)}</div>
@@ -331,7 +331,7 @@ ${ui.card(`<div style="padding: 16px 16px 4px; display: flex; gap: 12px; align-i
 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span data-a11y="api_token_name_&lt;id&gt;" style="font-size: 17px; font-weight: 600">GitHub Actions</span><span data-a11y="api_token_&lt;id&gt;" style="font-family: ${mono}; font-size: 13px; color: ${theme.fg2}">${tokenDisplayPrefix}</span></div>
 ${ui.button("失効する", { id: "api_token_revoke_&lt;id&gt;", kind: "danger", height: 32, grow: false })}
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月20日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">最後に使われた日時: 12月24日 9:41</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 16px 14px; font-size: 12px; color: ${theme.fg3}"><span>12月24日に発行</span><span data-a11y="api_token_last_used_&lt;id&gt;">まだ使われていません</span></div>
 ${ui.divider(0)}
 ${ui.row({ title: `<span style="font-size: 15px">23:00〜7:00 は鳴らさない (Asia/Tokyo)</span>`, id: "api_token_quiet_hours_&lt;id&gt;", lead: ui.iconTile("moon", { size: 32 }) })}
 ${ui.divider(0)}
@@ -395,7 +395,7 @@ ${ui.divider()}
 <div data-a11y="settings_monthly_usage" style="padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 16px">今月のアラームの登録</span><span style="font-family: ${mono}; font-size: 15px; color: ${theme.fg2}">12 / 50 件</span></div><div style="height: 8px; border-radius: 4px; background: ${theme.inset}; overflow: hidden"><div style="width: 24%; height: 100%; background: ${theme.accent}; border-radius: 4px"></div></div></div>
 <div style="padding: 0 16px 16px">${ui.button("Pro にアップグレード", { id: "settings_upgrade_button" })}</div>`)}
 ${ui.section("権限")}
-${ui.card(`${ui.row({ title: "アラーム", value: "許可済み", id: "settings_permission_alarms", lead: ui.iconTile("bell", { size: 32 }) })}${ui.divider(60)}${ui.row({ title: "通知", value: `<span style="color: ${theme.danger}">拒否</span>`, id: "settings_permission_notifications", lead: ui.iconTile("phone", { size: 32 }) })}`)}
+${ui.card(`${ui.row({ title: "アラーム", value: "許可済み", id: "settings_permission_alarms", chevron: false, lead: ui.iconTile("bell", { size: 32 }) })}${ui.divider(60)}${ui.row({ title: "通知", value: `<span style="color: ${theme.danger}">拒否</span>`, id: "settings_permission_notifications", chevron: false, lead: ui.iconTile("phone", { size: 32 }) })}`)}
 ${ui.section("アカウント")}
 ${ui.card(`${line("アカウント ID", `<span style="font-family: ${mono}; font-size: 13px; color: ${theme.fg3}">x8KqT2…Vn4P2mZ</span>`, "settings_account_id")}
 ${ui.divider()}
