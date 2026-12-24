@@ -12,6 +12,8 @@ mkdir -p "$PNG" "$ROOT/tmp"
 LOG="$ROOT/tmp/shoot-redesign-opus-5-5.log"
 : > "$LOG"
 failed=0
+# アートボードのファイル名を受け取り、build.mjs が canvas.json に書いたそのボードの「幅 高さ」を出す
+board_size() { jq -r --arg artboard_file "$1" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json"; }
 # この作業用のセッションで agent-browser を実行し、出力をログへ足す
 ab() { agent-browser --session "$SESSION" "$@" >> "$LOG" 2>&1; }
 
@@ -23,7 +25,7 @@ first=1
 while read -r artboard_file; do
   [ "$artboard_file" = "Main.dc.html" ] && continue
   # 高さを測る大きさは、heights.json を空にして生成した canvas.json のアートボードの幅と最小の高さ。1x で測る
-  ab set viewport $(jq -r --arg artboard_file "$artboard_file" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 1 || failed=1
+  ab set viewport $(board_size "$artboard_file") 1 || failed=1
   ab open "file://$CANVAS/$artboard_file" || { echo "$artboard_file open failed" >> "$LOG"; failed=1; continue; }
   # Google Fonts の Web フォントが読み込まれて行の折り返しが決まるのを待つ。600ms で測った高さが 2 回目の撮影の見た目と一致した (PNG で確かめた)
   ab wait 600
@@ -41,7 +43,7 @@ node "$CANVAS/build.mjs" >> "$LOG" 2>&1 || exit 1
 while read -r artboard_file; do
   artboard_name="${artboard_file%.dc.html}"
   # 撮る大きさは build.mjs が canvas.json に書いたアートボードの幅と高さ (高さは heights.json を反映した後の値)
-  ab set viewport $(jq -r --arg artboard_file "$artboard_file" '.boards[$artboard_file] | "\(.w) \(.h)"' "$CANVAS/canvas.json") 2 || failed=1
+  ab set viewport $(board_size "$artboard_file") 2 || failed=1
   ab open "file://$CANVAS/$artboard_file" || { echo "$artboard_name open failed" >> "$LOG"; failed=1; continue; }
   # viewport を変えた後の再描画とフォントの読み込みの分、高さを測る時より 200ms 長く待つ。800ms で 25 枚とも文字が既定の書体のまま写ったものは無かった
   ab wait 800
