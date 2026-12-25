@@ -3925,6 +3925,18 @@ describe("音を鳴らさないアラーム (silent)", () => {
     ]);
   });
 
+  it.each([
+    { silent: true, sound: undefined },
+    { silent: false, sound: "default" },
+  ])("silent が $silent の登録を取り消した通知の音は $sound になる", async ({ silent, sound }) => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, { ...body, silent }).expect(201);
+    expect((await cancelFromService(issued.token, ALARM_ID).expect(200)).body).toMatchObject({ status: "canceled", silent });
+    expect(lastAlarmPayload()).toMatchObject({ action: "cancel" });
+    expect(context.sentBatches.at(-1)?.[0].apns?.payload?.aps.sound).toBe(sound);
+  });
+
   it("silent の無い既存の文書への同じ内容の再送は、音を鳴らす登録の再送として扱う", async () => {
     await registerDevice();
     const issued = await issueApiToken();
