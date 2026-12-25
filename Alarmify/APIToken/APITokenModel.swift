@@ -172,7 +172,7 @@ final class APITokenModel {
         defer { runningOperationCount -= 1 }
         do {
             defer { errorMessage = nil }
-            return try await client.pendingAlarmCount(tokenID: tokenID)
+            return try await client.pendingAlarmCount(tokenID: tokenID).pendingAlarmCount
         } catch {
             errorMessage = error.localizedDescription
             return nil
@@ -180,8 +180,8 @@ final class APITokenModel {
     }
 
     /// トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す。
-    /// サーバーは 1 回の要求で取り消す件数に上限を設けているため、残りが 0 になるか減らなくなるまで失効の要求を送り直す。
-    /// 減らなくなって残った時は、取り消しきれなかった数を `errorMessage` に出す。
+    /// サーバーは 1 回の要求で取り消す件数に上限を設けているため、残りが 0 になるか取り消しが進まなくなるまで失効の要求を送り直す。
+    /// 進まなくなって残った時は、取り消しきれなかった数を `errorMessage` に出す。
     /// アラームも取り消す最初の要求が失敗した時は、サーバーで失効だけが済んでいる場合があるため、id を `unfinishedAlarmCancelTokenIDs` に残す
     func revoke(id: String, cancelsAlarms: Bool) async {
         runningOperationCount += 1
@@ -246,31 +246,44 @@ final class APITokenModel {
         }
     }
 
-    /// 失効済みのトークン tokenID の、取り消しが端末へ届いていないアラームの数を確かめ、0 になるか減らなくなるまで失効の要求を送り直して取り消す。
+    /// 失効済みのトークン tokenID の、取り消しが端末へ届いていないアラームの数を確かめ、0 になるか取り消しが進まなくなる (`cancelProgressed`) まで失効の要求を送り直して取り消す。
     /// 取り消しきれなければ `unfinishedAlarmCancelTokenIDs` に tokenID を残して説明を返し、取り消しきれたら tokenID を除いて nil を返す
     private func cancelRemainingAlarms(tokenID: String) async -> String? {
         do {
             var remainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
-            while remainingAlarmCount > 0 {
+            while remainingAlarmCount.pendingAlarmCount > 0 {
                 try await client.revokeAPIToken(id: tokenID, cancelsAlarms: true)
-                let nextRemainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
-                guard nextRemainingAlarmCount < remainingAlarmCount else { break }
-                remainingAlarmCount = nextRemainingAlarmCount
+                let previousRemainingAlarmCount = remainingAlarmCount
+                remainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
+                guard Self.cancelProgressed(previous: previousRemainingAlarmCount, current: remainingAlarmCount) else { break }
             }
-            if remainingAlarmCount > 0 {
+            if remainingAlarmCount.pendingAlarmCount > 0 {
                 unfinishedAlarmCancelTokenIDs.insert(tokenID)
             } else {
                 unfinishedAlarmCancelTokenIDs.remove(tokenID)
             }
             // ja: トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。
-            return remainingAlarmCount > 0
-                ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount) alarms. Please try again.")
+            return remainingAlarmCount.pendingAlarmCount > 0
+                ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount.pendingAlarmCount) alarms. Please try again.")
                 : nil
         } catch {
             unfinishedAlarmCancelTokenIDs.insert(tokenID)
             // ja: トークンを失効させましたが、アラームを取り消せませんでした: %@
             return String(localized: "Revoked the token, but couldn't cancel its alarms: \(error.localizedDescription)")
         }
+    }
+
+    /// 失効の要求の前の件数 previous から後の件数 current までに取り消しが進んだか。合計か取り消し前の件数のどちらかが減っていれば true。
+    /// 取り消しの通知が端末へ届かない間は、取り消しが確定しても合計は変わらず、取り消し前の件数だけが減る。
+    /// どちらかの応答に取り消し前の件数が無い時 (サーバーが前の版の時) は、合計だけで決める
+    private static func cancelProgressed(previous: PendingAlarmCount, current: PendingAlarmCount) -> Bool {
+        if current.pendingAlarmCount < previous.pendingAlarmCount {
+            return true
+        }
+        guard let previousScheduledAlarmCount = previous.scheduledAlarmCount, let currentScheduledAlarmCount = current.scheduledAlarmCount else {
+            return false
+        }
+        return currentScheduledAlarmCount < previousScheduledAlarmCount
     }
 
     /// トークンの鳴らさない時間帯を保存する。nil で外す。成功したら一覧の該当トークンを応答で置き換える。
