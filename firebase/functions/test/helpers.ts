@@ -107,6 +107,7 @@ export function createTestContext(uid = "test-uid"): TestContext {
           successCount: 0,
           failureCount: messages.length,
           errors: ["messaging/invalid-registration-token"],
+          deliveredFCMTokens: [],
           unregisteredFCMTokens: [],
         };
       }
@@ -123,6 +124,9 @@ export function createTestContext(uid = "test-uid"): TestContext {
         successCount: messages.length - errors.length,
         failureCount: errors.length,
         errors: errors.map(({ code }) => code),
+        deliveredFCMTokens: messages
+          .map((message) => (message as TokenMessage).token)
+          .filter((token) => !errors.some((error) => error.token === token)),
         unregisteredFCMTokens: errors.filter(({ code }) => code === FCM_UNREGISTERED_ERROR_CODE).map(({ token }) => token),
       };
     },

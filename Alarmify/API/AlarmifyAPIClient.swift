@@ -10,7 +10,7 @@ protocol AlarmifyAPIClient: Sendable {
     /// API トークンを新しく発行する。平文が返るのはこの応答だけ。
     /// `name` は一覧で見分けるための名前で、nil ならサーバーの既定値 (`default`) になる
     func issueAPIToken(name: String?) async throws -> IssuedAPIToken
-    /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したがどの端末にも取り消しが届かなかったものの数を返す
+    /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したが push を送れる端末のどれかに取り消しが届いていないものの数を返す
     /// (失効の確認で示し、失効の後に取り消しきれたかを確かめる)
     func pendingAlarmCount(tokenID: String) async throws -> Int
     /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す

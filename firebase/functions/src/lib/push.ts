@@ -45,6 +45,8 @@ export interface PushResult {
    * 送信の呼び出し自体が例外になった時は、件数によらず例外のメッセージ (Error でなければ "unknown") の 1 件だけ
    */
   errors: string[];
+  /** 届いた送信の送り先の FCM トークン。取り消しが届いた端末を、アラームの cancelPushPendingDeviceIDs から外すのに使う */
+  deliveredFCMTokens: string[];
   /**
    * 届かなかった送信のうち、FCM が登録されていないと返した送り先の FCM トークン (FCM_UNREGISTERED_ERROR_CODE)。
    * 送り直しても届かないため、呼び出し側は、アプリが登録し直すまでこのトークンの端末を送り先から外す
@@ -166,7 +168,7 @@ export function buildNotificationOnlyMessage(fcmToken: string, notificationID: s
 export function createFcmPushSender(messaging: Messaging): PushSender {
   return async (messages) => {
     if (messages.length === 0) {
-      return { successCount: 0, failureCount: 0, errors: [], unregisteredFCMTokens: [] };
+      return { successCount: 0, failureCount: 0, errors: [], deliveredFCMTokens: [], unregisteredFCMTokens: [] };
     }
     const response = await messaging.sendEach(messages);
     const errors = response.responses
@@ -177,6 +179,10 @@ export function createFcmPushSender(messaging: Messaging): PushSender {
       successCount: response.successCount,
       failureCount: response.failureCount,
       errors,
+      deliveredFCMTokens: response.responses.flatMap((each, index) => {
+        const message = messages[index];
+        return each.success && "token" in message ? [message.token] : [];
+      }),
       unregisteredFCMTokens: response.responses.flatMap((each, index) => {
         const message = messages[index];
         return !each.success && each.error?.code === FCM_UNREGISTERED_ERROR_CODE && "token" in message ? [message.token] : [];
