@@ -39,11 +39,15 @@ struct AlarmRequest: Equatable, Sendable {
             fireDate = date
         }
         if action == .schedule && fireDate == nil { return nil }
+        var silent = false
+        if let silentValue = payload["silent"] {
+            guard let isSilent = silentValue as? Bool else { return nil }
+            silent = isSilent
+        }
         self.id = id
         self.action = action
         self.fireDate = fireDate
         self.title = payload["title"] as? String
-        // 無い時と真偽値でない時は、アラームを聞き逃さないよう音を鳴らす側に倒す
-        self.silent = payload["silent"] as? Bool ?? false
+        self.silent = silent
     }
 }
