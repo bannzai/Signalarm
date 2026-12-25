@@ -35,6 +35,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         )
     }
 
+    /// 同じ `id` の登録の指示。`silent` の既定は、API で省略した時と同じ音を鳴らす登録
     private func scheduleRequest(fireDate: Date, title: String = "Deploy finished", silent: Bool = false) -> AlarmRequest {
         AlarmRequest(payload: [
             "id": id.uuidString,
@@ -89,6 +90,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.silent, false)
     }
 
+    /// 音を鳴らさない登録だけが無音の音源を使い、それ以外は標準のアラーム音のまま
     func testSoundIsTheSilentFileOnlyForSilentAlarms() {
         XCTAssertEqual(AlarmKitScheduler.sound(silent: true), .named(AlarmKitScheduler.silentSoundFileName))
         XCTAssertEqual(AlarmKitScheduler.sound(silent: false), .default)

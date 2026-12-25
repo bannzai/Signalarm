@@ -3905,6 +3905,26 @@ describe("音を鳴らさないアラーム (silent)", () => {
     expect(lastAlarmPayload()).not.toHaveProperty("silent");
   });
 
+  it.each([true, false])("送っている間に同じ id の音の有無だけが %s から反対に変わったら、変わった後の指示を送り直す", async (silent) => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const originalSendPush = context.deps.sendPush;
+    context.deps.sendPush = async (messages) => {
+      context.deps.sendPush = originalSendPush;
+      await userRef(context.deps.firestore, context.uid)
+        .collection(collections.alarms)
+        .doc(ALARM_ID)
+        .update({ silent: !silent });
+      return originalSendPush(messages);
+    };
+
+    expect((await postFromService(issued.token, { ...body, silent }).expect(201)).body.silent).toBe(!silent);
+    expect(context.sentBatches.map(([message]) => (message.apns?.payload?.alarm as { silent?: boolean }).silent ?? false)).toEqual([
+      silent,
+      !silent,
+    ]);
+  });
+
   it("silent の無い既存の文書への同じ内容の再送は、音を鳴らす登録の再送として扱う", async () => {
     await registerDevice();
     const issued = await issueApiToken();

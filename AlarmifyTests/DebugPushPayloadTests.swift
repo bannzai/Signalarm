@@ -15,6 +15,7 @@ final class DebugPushPayloadTests: XCTestCase {
         XCTAssertEqual(request?.title, DebugPushPayload.title)
     }
 
+    /// 音なしの登録の payload だけが、`AlarmRequest` で音なしと読める
     func testSilentIsIncludedOnlyForSilentSchedule() {
         XCTAssertEqual(AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: .now, silent: true))?.silent, true)
         XCTAssertEqual(AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: .now, silent: false))?.silent, false)
