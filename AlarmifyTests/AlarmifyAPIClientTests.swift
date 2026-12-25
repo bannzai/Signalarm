@@ -218,16 +218,26 @@ final class AlarmifyAPIClientTests: XCTestCase {
         try await makeClient().revokeAPIToken(id: "tok_3", cancelsAlarms: true)
     }
 
-    /// 失効の確認に出す件数は、トークンごとのパスから pending_alarm_count を読む
+    /// 失効の確認に出す件数は、トークンごとのパスから pending_alarm_count (合計) と scheduled_alarm_count (取り消し前だけ) を読む
     func testPendingAlarmCountReadsTheCount() async throws {
         StubURLProtocol.handler = { request in
             XCTAssertEqual(request.httpMethod, "GET")
             XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/api-tokens/tok_3/pending-alarm-count")
-            return (200, Data(#"{"pending_alarm_count":4}"#.utf8))
+            return (200, Data(#"{"pending_alarm_count":4,"scheduled_alarm_count":3}"#.utf8))
         }
 
         let pendingAlarmCount = try await makeClient().pendingAlarmCount(tokenID: "tok_3")
-        XCTAssertEqual(pendingAlarmCount, 4)
+        XCTAssertEqual(pendingAlarmCount.pendingAlarmCount, 4)
+        XCTAssertEqual(pendingAlarmCount.scheduledAlarmCount, 3)
+    }
+
+    /// 前の版のサーバーの応答には scheduled_alarm_count が無く、取り消し前だけの件数は nil になる
+    func testPendingAlarmCountWithoutTheScheduledCount() async throws {
+        StubURLProtocol.handler = { _ in (200, Data(#"{"pending_alarm_count":4}"#.utf8)) }
+
+        let pendingAlarmCount = try await makeClient().pendingAlarmCount(tokenID: "tok_3")
+        XCTAssertEqual(pendingAlarmCount.pendingAlarmCount, 4)
+        XCTAssertNil(pendingAlarmCount.scheduledAlarmCount)
     }
 
     /// 名前を付けた発行は name を送る

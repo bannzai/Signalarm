@@ -45,8 +45,10 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
 
     /// 失効の確認の 3 択 (削除・残す・キャンセル) を確かめられるよう、アラームを取り消していないトークンには鳴る前のアラームが 2 件あることにする
     /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)。取り消したトークンは本物と同じく 0 件にする
-    func pendingAlarmCount(tokenID: String) async throws -> Int {
-        alarmsCanceledTokenIDs.contains(tokenID) ? 0 : 2
+    func pendingAlarmCount(tokenID: String) async throws -> PendingAlarmCount {
+        alarmsCanceledTokenIDs.contains(tokenID)
+            ? PendingAlarmCount(pendingAlarmCount: 0, scheduledAlarmCount: 0)
+            : PendingAlarmCount(pendingAlarmCount: 2, scheduledAlarmCount: 2)
     }
 
     /// トークンを消す。`cancelsAlarms` が true なら、そのトークンの鳴る前のアラーム (`pendingAlarmCount`) を取り消したことにする

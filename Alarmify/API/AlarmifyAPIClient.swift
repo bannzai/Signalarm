@@ -1,5 +1,19 @@
 import Foundation
 
+/// `GET /v1/api-tokens/{id}/pending-alarm-count` の応答。トークンで登録して、まだ鳴っていないアラームの数
+struct PendingAlarmCount: Decodable {
+    /// 取り消し前のものと、取り消したが push を送れる端末のどれかに取り消しが届いていないものの合計
+    let pendingAlarmCount: Int
+    /// 取り消し前のものだけの数。この件数を返さない前の版のサーバーの応答では nil
+    let scheduledAlarmCount: Int?
+
+    /// API の snake_case のキーとの対応
+    private enum CodingKeys: String, CodingKey {
+        case pendingAlarmCount = "pending_alarm_count"
+        case scheduledAlarmCount = "scheduled_alarm_count"
+    }
+}
+
 /// アプリ向けバックエンド API (`appApi`) の呼び出し口。
 /// 実通信 (`URLSessionAlarmifyAPIClient`) と検証用スタブ (`StubAlarmifyAPIClient`) を差し替えられるようにプロトコルで定義する
 protocol AlarmifyAPIClient: Sendable {
@@ -12,7 +26,7 @@ protocol AlarmifyAPIClient: Sendable {
     func issueAPIToken(name: String?) async throws -> IssuedAPIToken
     /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したが push を送れる端末のどれかに取り消しが届いていないものの数を返す
     /// (失効の確認で示し、失効の後に取り消しきれたかを確かめる)
-    func pendingAlarmCount(tokenID: String) async throws -> Int
+    func pendingAlarmCount(tokenID: String) async throws -> PendingAlarmCount
     /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
     /// (サーバーが登録済みの全端末へ取り消しの push を送る)
     func revokeAPIToken(id: String, cancelsAlarms: Bool) async throws
@@ -101,11 +115,11 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
     }
 
     /// 指定したトークンで登録した、まだ鳴っていないアラームのうち、取り消しが端末へ届いていないものの数を返す
-    func pendingAlarmCount(tokenID: String) async throws -> Int {
+    func pendingAlarmCount(tokenID: String) async throws -> PendingAlarmCount {
         try decode(
-            PendingAlarmCountResponse.self,
+            PendingAlarmCount.self,
             from: try await send(method: "GET", path: "/v1/api-tokens/\(Self.escaped(tokenID))/pending-alarm-count", body: nil)
-        ).pendingAlarmCount
+        )
     }
 
     /// 取り消すかを `cancel_alarms` のクエリで送る。サーバーは省いた時に取り消さない扱いにするが、選んだ結果を明示するため常に送る
@@ -233,17 +247,6 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         private enum CodingKeys: String, CodingKey {
             case apiTokens = "api_tokens"
             case nextCursor = "next_cursor"
-        }
-    }
-
-    /// `GET /v1/api-tokens/{id}/pending-alarm-count` の応答
-    private struct PendingAlarmCountResponse: Decodable {
-        /// 鳴る前のアラームのうち、取り消しが端末へ届いていないものの数
-        let pendingAlarmCount: Int
-
-        /// API の snake_case のキーとの対応
-        private enum CodingKeys: String, CodingKey {
-            case pendingAlarmCount = "pending_alarm_count"
         }
     }
 
