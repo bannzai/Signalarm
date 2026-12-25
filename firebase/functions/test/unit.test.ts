@@ -489,8 +489,8 @@ describe("createFcmPushSender", () => {
 describe("devicePushesOf", () => {
   const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old", createdAt: Timestamp.fromMillis(0) };
   const newDevice = { deviceId: "device-new", fcmToken: "fcm-new", createdAt: Timestamp.fromMillis(0) };
-  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null };
-  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null };
+  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null, silent: false };
+  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null, silent: false };
 
   /** 送り先の端末の id と指示の組 */
   function actionsOf(pushes: ReturnType<typeof devicePushesOf>): [string, string][] {
