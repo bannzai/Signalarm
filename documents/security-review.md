@@ -50,7 +50,7 @@ Issue #63 のコード・設定点検と、指定の Claude Code `/security-revi
 | Callable deleteAccount | `account/deleteAccount.ts` は request.auth.uid だけを削除対象にする。認証なしは拒否し、削除の失敗を sweep で回復する。`index.ts` の enforceAppCheck は配置時のモードに連動 | 実際のアカウント削除は点検で実行しない。App Check は #58 で monitor として配置済み |
 | RevenueCat webhook | Authorization が空・不一致なら拒否。等長バッファは `timingSafeEqual`、異長は即拒否なので「長さを含む完全な定数時間」ではない。古いイベント・削除中/削除済みユーザーへの再作成を防ぐ処理あり | `REVENUECAT_WEBHOOK_AUTHORIZATION` の Secret 名は初回から存在した。関数は初回に無かったが、#58 完了後の再照会では配置済み。Secret の値や Dashboard との一致は未確認。#25 |
 | Firestore | ローカルの全パス deny と、Firebase Rules API から取得した実配置のルールが一致。実配置の更新日時は 2026-09-03T04:07:04Z。インデックス定義は検索設定で認可の許可ではない | Admin SDK はルールの代わりに IAM とアプリの認可に依存。IAM は #66 |
-| 開発者メニュー | `Alarmify/Debug/DeveloperSettings.swift` は DEBUG または sandboxReceipt で解放。App Store の通常経路では保存値を無視して本番設定を返し、設定の保存も拒否 | 静的判定のみ。TestFlight / App Store の配布ビルド確認は #14。クライアント改変に対するサーバー認可の代わりにはしない |
+| 開発者メニュー | `Alarmify/Debug/DeveloperSettings.swift` は DEBUG か、TestFlight 配布 (レシート名が `sandboxReceipt`、または StoreKit の `AppTransaction` の環境が `.sandbox`) で解放。App Store の通常経路では保存値を無視して本番設定を返し、設定の保存も拒否 | 静的判定のみ。TestFlight / App Store の配布ビルド確認は #14。クライアント改変に対するサーバー認可の代わりにはしない |
 | Firebase iOS API キー | plist と GCP の iOS key が一致し、allowedBundleIds は `com.bannzai.Alarmify`。API allowlist は Firebase 関連27サービスで Generative Language API は含まない | ADR 0003 の bundle ID 制限は確認済みで変更不要。キーや bundle ID 自体を利用者認証と見なさない |
 | Privacy Manifest / App Privacy | app は UserID / DeviceID / OtherUserContent、JSON はこれらと PurchaseHistory を宣言し、trackingなし・linkedあり。Notification Service Extension は共有コード経由で UserDefaults を使うが Resources フェーズと manifest が無い | #64 に実装と文書の不一致を追記済み。SDK 同梱 manifest・提出 archive 集約・ASC 再取得の整合は #64 で実施 |
 

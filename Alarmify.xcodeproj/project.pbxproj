@@ -122,6 +122,7 @@
 		A5CF3A8BE4ED35D95C0EF1F1 /* StoreKitTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2952B684BE6866DCF45EE2D7 /* StoreKitTest.framework */; };
 		28800000000000000000B001 /* DebugAlarmSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28800000000000000000F001 /* DebugAlarmSound.swift */; };
 		28800000000000000000B002 /* DebugAlarmSoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28800000000000000000F002 /* DebugAlarmSoundTests.swift */; };
+		28800000000000000000B005 /* DeveloperMenuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28800000000000000000F005 /* DeveloperMenuTests.swift */; };
 		28800000000000000000B003 /* DebugAlarmSilent.caf in Resources */ = {isa = PBXBuildFile; fileRef = 28800000000000000000F003 /* DebugAlarmSilent.caf */; };
 		28800000000000000000B004 /* DebugAlarmFiveSeconds.caf in Resources */ = {isa = PBXBuildFile; fileRef = 28800000000000000000F004 /* DebugAlarmFiveSeconds.caf */; };
 /* End PBXBuildFile section */
@@ -288,6 +289,7 @@
 		DFE6D68C4E09843E898C1421 /* StoreKitConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitConfigurationTests.swift; sourceTree = "<group>"; };
 		28800000000000000000F001 /* DebugAlarmSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugAlarmSound.swift; sourceTree = "<group>"; };
 		28800000000000000000F002 /* DebugAlarmSoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugAlarmSoundTests.swift; sourceTree = "<group>"; };
+		28800000000000000000F005 /* DeveloperMenuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperMenuTests.swift; sourceTree = "<group>"; };
 		28800000000000000000F003 /* DebugAlarmSilent.caf */ = {isa = PBXFileReference; lastKnownFileType = file; path = DebugAlarmSilent.caf; sourceTree = "<group>"; };
 		28800000000000000000F004 /* DebugAlarmFiveSeconds.caf */ = {isa = PBXFileReference; lastKnownFileType = file; path = DebugAlarmFiveSeconds.caf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -453,6 +455,7 @@
 				9E1A8ABF51FF4FB197A3C915 /* DebugPushPayloadTests.swift */,
 				7C1E4A9B2D3F4E5A8B6C0F02 /* DebugAlarmLimitProbeTests.swift */,
 				28800000000000000000F002 /* DebugAlarmSoundTests.swift */,
+				28800000000000000000F005 /* DeveloperMenuTests.swift */,
 				36124CAE4A04440814C4E92A /* IntegrationRecipeTests.swift */,
 				640EC4E9A1B51AB996206052 /* HomeNextAlarmTests.swift */,
 				CD1A57C323AA34848EEE3795 /* AlarmifyAPIClientTests.swift */,
@@ -1017,6 +1020,7 @@
 				0D7327D88A274C7BB56113AF /* DebugPushPayloadTests.swift in Sources */,
 				7C1E4A9B2D3F4E5A8B6C0D02 /* DebugAlarmLimitProbeTests.swift in Sources */,
 				28800000000000000000B002 /* DebugAlarmSoundTests.swift in Sources */,
+				28800000000000000000B005 /* DeveloperMenuTests.swift in Sources */,
 				5466D6314E6E67F31139F41A /* AlarmifyAPIClientTests.swift in Sources */,
 				8192B0091440F034224B6B50 /* APITokenTests.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* UsageExamplePrerequisiteTests.swift in Sources */,

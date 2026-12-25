@@ -49,6 +49,8 @@ struct SettingsView: View {
     @State private var notificationAuthorization: UNAuthorizationStatus?
     /// 権限の要求に失敗した時のエラー
     @State private var permissionError: String?
+    /// 開発者メニューの行を出すか。TestFlight では判定が非同期に終わるため状態として持つ
+    @State private var developerMenuAvailable = DeveloperMenu.isAvailable
 
     var body: some View {
         ScrollView {
@@ -69,7 +71,7 @@ struct SettingsView: View {
                 SectionHeader(Text("Legal"), dense: true)
                 legalCard
 
-                if DeveloperMenu.isAvailable {
+                if developerMenuAvailable {
                     NavigationLink {
                         DeveloperMenuView()
                     } label: {
@@ -135,6 +137,7 @@ struct SettingsView: View {
             await refreshNowAtExpiration()
         }
         .task { await refreshPermissions() }
+        .task { await refreshDeveloperMenuAvailability() }
         // アカウントとプランが変わった時 (Pro の購入を含む) に、前の値を今の値として出さないよう取り直す
         .task(id: "\(session.uid ?? "")-\(isPro)") {
             await monthlyUsage.load(client: session.client, signedIn: session.uid != nil)
@@ -147,6 +150,7 @@ struct SettingsView: View {
             if phase == .active {
                 now = .now
                 Task { await refreshPermissions() }
+                Task { await refreshDeveloperMenuAvailability() }
                 // 外部サービスからの登録と月の切り替わりで、表示中に変わるため
                 Task { await monthlyUsage.load(client: session.client, signedIn: session.uid != nil) }
             }
@@ -514,6 +518,12 @@ struct SettingsView: View {
             // ja: 不明
             return Text("Unknown")
         }
+    }
+
+    /// 開発者メニューを出してよいかを判定し直して表示に反映する
+    private func refreshDeveloperMenuAvailability() async {
+        await DeveloperMenu.refreshAvailability()
+        developerMenuAvailable = DeveloperMenu.isAvailable
     }
 
     private func refreshPermissions() async {

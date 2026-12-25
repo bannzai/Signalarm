@@ -1,4 +1,6 @@
 import Foundation
+import StoreKit
+import Synchronization
 
 /// 動作確認のために切り替える設定。App Store 配布では解放せず、DEBUG ビルドと TestFlight 配布でのみ変更できる
 /// (`.claude/rules/debug-menu-for-verification.md`)
@@ -48,13 +50,33 @@ enum DeveloperMenu {
     /// iOS が起動時に読む地域 (日付・数値の書式)
     private static let appleLocaleKey = "AppleLocale"
 
-    /// 開発者メニューを表示してよいか。TestFlight は App Store と同じ Release バイナリのためレシート名で判定する
+    /// `refreshAvailability` が、このプロセスを TestFlight 配布と確かめたか。
+    /// 保存すると、TestFlight から App Store 版へ更新した後の起動に残るため、プロセスの中だけで持つ
+    private static let testFlightConfirmed = Mutex(false)
+
+    /// 開発者メニューを表示してよいか。TestFlight は App Store と同じ Release バイナリのため実行時に判定する。
+    /// レシート名の判定 (`appStoreReceiptURL`) は iOS 18 で非推奨になり、TestFlight の実機でメニューが出なかった (#288) ため、
+    /// `refreshAvailability` の結果でも解放する。TestFlight では、起動してから `refreshAvailability` が終わるまで false のことがある
     static var isAvailable: Bool {
         #if DEBUG
         return true
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" || testFlightConfirmed.withLock { $0 }
         #endif
+    }
+
+    /// アプリの配布の署名をしたサーバーの環境が TestFlight のものか。
+    /// `.xcode` (Xcode からの実行) は DEBUG ビルドの常時解放で足りるため含めない
+    static func isTestFlight(environment: AppStore.Environment) -> Bool {
+        environment == .sandbox
+    }
+
+    /// TestFlight 配布かを StoreKit に問い合わせ、確かめられたら `isAvailable` を true にする。
+    /// 取得か検証に失敗した時は何も変えないため、呼び直せば判定し直せる (冪等)
+    static func refreshAvailability() async {
+        guard !isAvailable, case .verified(let appTransaction) = try? await AppTransaction.shared,
+              isTestFlight(environment: appTransaction.environment) else { return }
+        testFlightConfirmed.withLock { $0 = true }
     }
 
     /// Firebase Auth の keychain に残っているアカウントがどの接続先のものか。未サインインなら nil。
