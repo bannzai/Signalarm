@@ -27,14 +27,15 @@ enum DebugPushPayload {
     /// アラームの表示名。外部サービスが送る `title` に相当し、ローカライズしない
     static let title = "Developer menu push"
 
-    /// `documents/push-payloads/schedule.apns` と同じ形の userInfo。`fire_at` は AlarmRequest が読む ISO 8601 (秒精度・UTC)
-    static func scheduleUserInfo(fireDate: Date) -> [AnyHashable: Any] {
+    /// `documents/push-payloads/schedule.apns` と同じ形の userInfo。`fire_at` は AlarmRequest が読む ISO 8601 (秒精度・UTC)。
+    /// silent が true の時だけ、サーバーと同じく `silent` を載せる
+    static func scheduleUserInfo(fireDate: Date, silent: Bool) -> [AnyHashable: Any] {
         userInfo(alarm: [
             "id": alarmID.uuidString,
             "action": AlarmRequest.Action.schedule.rawValue,
             "fire_at": ISO8601DateFormatter().string(from: fireDate),
             "title": title,
-        ])
+        ].merging(silent ? ["silent": true] : [:]) { $1 })
     }
 
     /// `documents/push-payloads/cancel.apns` と同じ形の userInfo

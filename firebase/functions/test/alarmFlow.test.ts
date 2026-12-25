@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import { DocumentReference, GrpcStatus, type Query, Timestamp } from "firebase-admin/firestore";
+import { DocumentReference, FieldValue, GrpcStatus, type Query, Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -3858,6 +3858,73 @@ describe("月の上限の通知と今月の利用数", () => {
       scheduled_alarm_count: 0,
       alarms_per_month: 1000,
     });
+  });
+});
+
+describe("音を鳴らさないアラーム (silent)", () => {
+  const ALARM_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
+  const body = { id: ALARM_ID, fire_at: toIso8601Seconds(FIRE_AT), title: "Quiet" };
+
+  /** 最後に送った push の、端末への指示 (alarm キー) */
+  function lastAlarmPayload() {
+    return context.sentBatches.at(-1)?.[0].apns?.payload?.alarm;
+  }
+
+  it("端末へ音なしの登録を指示し、応答と記録に残す", async () => {
+    await registerDevice();
+    expect(
+      (await postFromService((await issueApiToken()).token, { ...body, silent: true }).expect(201)).body,
+    ).toMatchObject({
+      status: "scheduled",
+      silent: true,
+    });
+    expect(lastAlarmPayload()).toMatchObject({ action: "schedule", silent: true });
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).get()).get("silent"),
+    ).toBe(true);
+  });
+
+  it("省略と false は音を鳴らす登録で、指示に silent を載せない", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    for (const extra of [{}, { silent: false }]) {
+      expect((await postFromService(issued.token, { ...body, id: undefined, ...extra }).expect(201)).body.silent).toBe(false);
+      expect(lastAlarmPayload()).not.toHaveProperty("silent");
+    }
+  });
+
+  it("同じ内容の再送は数えず、音の有無だけを変えた再送は新しい登録として 1 回数えて送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, { ...body, silent: true }).expect(201);
+    await postFromService(issued.token, { ...body, silent: true }).expect(200);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+    expect(lastAlarmPayload()).toMatchObject({ silent: true });
+    expect((await postFromService(issued.token, body).expect(200)).body.silent).toBe(false);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
+    expect(lastAlarmPayload()).not.toHaveProperty("silent");
+  });
+
+  it("silent の無い既存の文書への同じ内容の再送は、音を鳴らす登録の再送として扱う", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, body).expect(201);
+    await userRef(context.deps.firestore, context.uid)
+      .collection(collections.alarms)
+      .doc(ALARM_ID)
+      .update({ silent: FieldValue.delete() });
+    expect((await postFromService(issued.token, body).expect(200)).body.silent).toBe(false);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+  });
+
+  it("真偽値でない値と、notification_only との同時の指定は 400 で断る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, { ...body, silent: "true" }).expect(400);
+    for (const silent of [true, false]) {
+      await postFromService(issued.token, { title: "Notice", notification_only: true, silent }).expect(400);
+    }
+    expect(context.sentBatches).toHaveLength(0);
   });
 });
 

@@ -350,6 +350,16 @@
         }
       }
     },
+    "Apply a silent schedule payload (fires in 90 seconds)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音なしの schedule の payload を適用する (90 秒後に発火)"
+          }
+        }
+      }
+    },
     "Authorized" : {
       "localizations" : {
         "ja" : {
@@ -1638,26 +1648,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "push 受信時と同じ経路 (AlarmRequest → AlarmKitScheduler.apply) で、固定 id のアラームを AlarmKit に登録・取消します。simulator では simctl push がこの経路を通らないため、ここから検証します。"
-          }
-        }
-      }
-    },
-    "Schedule a 5-second sound alarm in 1 minute" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 分後に 5 秒の音のアラームを登録する"
-          }
-        }
-      }
-    },
-    "Schedule a silent alarm in 1 minute" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 分後に無音のアラームを登録する"
           }
         }
       }

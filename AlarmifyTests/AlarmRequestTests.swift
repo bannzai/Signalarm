@@ -19,6 +19,15 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertEqual(request?.title, "Deploy finished")
     }
 
+    /// silent は true の時だけ音なし。無い時と真偽値でない時は、鳴らし損ねないよう標準の音で鳴らす
+    func testSilentIsReadFromPayloadAndDefaultsToFalse() {
+        let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": "2026-09-03T07:00:00Z"]
+        XCTAssertEqual(AlarmRequest(payload: payload)?.silent, false)
+        XCTAssertEqual(AlarmRequest(payload: payload.merging(["silent": true]) { $1 })?.silent, true)
+        XCTAssertEqual(AlarmRequest(payload: payload.merging(["silent": false]) { $1 })?.silent, false)
+        XCTAssertEqual(AlarmRequest(payload: payload.merging(["silent": "yes"]) { $1 })?.silent, false)
+    }
+
     func testCancelRequestDoesNotRequireFireDate() {
         let request = AlarmRequest(payload: ["id": id.uuidString, "action": "cancel"])
 

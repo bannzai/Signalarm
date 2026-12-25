@@ -7,7 +7,7 @@ final class DebugPushPayloadTests: XCTestCase {
         // fire_at は秒精度の ISO 8601 のため、比較対象も秒に丸める
         let fireDate = Date(timeIntervalSince1970: 1_788_418_800)
 
-        let request = AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: fireDate))
+        let request = AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: fireDate, silent: false))
 
         XCTAssertEqual(request?.id, DebugPushPayload.alarmID)
         XCTAssertEqual(request?.action, .schedule)
@@ -15,12 +15,18 @@ final class DebugPushPayloadTests: XCTestCase {
         XCTAssertEqual(request?.title, DebugPushPayload.title)
     }
 
+    func testSilentIsIncludedOnlyForSilentSchedule() {
+        XCTAssertEqual(AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: .now, silent: true))?.silent, true)
+        XCTAssertEqual(AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: .now, silent: false))?.silent, false)
+    }
+
     func testScheduleUserInfoTruncatesFractionalSeconds() {
         let fireDate = Date(timeIntervalSince1970: 1_788_418_800.75)
 
-        let request = AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: fireDate))
-
-        XCTAssertEqual(request?.fireDate, Date(timeIntervalSince1970: 1_788_418_800))
+        XCTAssertEqual(
+            AlarmRequest(userInfo: DebugPushPayload.scheduleUserInfo(fireDate: fireDate, silent: false))?.fireDate,
+            Date(timeIntervalSince1970: 1_788_418_800)
+        )
     }
 
     func testCancelUserInfoIsParsedAsCancelRequestForTheSameID() {
@@ -32,7 +38,7 @@ final class DebugPushPayloadTests: XCTestCase {
     }
 
     func testScheduleUserInfoHasTheSameShapeAsSchedulePayload() throws {
-        let userInfo = DebugPushPayload.scheduleUserInfo(fireDate: .now)
+        let userInfo = DebugPushPayload.scheduleUserInfo(fireDate: .now, silent: false)
 
         let aps = try XCTUnwrap(userInfo["aps"] as? [String: Any])
         XCTAssertEqual(aps["mutable-content"] as? Int, 1)

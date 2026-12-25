@@ -31,8 +31,8 @@ extension Alarm: RegisteredAlarm {
 struct AlarmSchedulerDependencies: @unchecked Sendable {
     /// 登録済みアラーム。取得に失敗したら throw する
     var registeredAlarms: @Sendable () throws -> [any RegisteredAlarm]
-    /// 固定日時のアラームを 1 件登録する。引数は (id, 発火日時, タイトル)
-    var schedule: @Sendable (UUID, Date, String) async throws -> Void
+    /// 固定日時のアラームを 1 件登録する。引数は (id, 発火日時, タイトル, 音を鳴らさないか)
+    var schedule: @Sendable (UUID, Date, String, Bool) async throws -> Void
     var cancel: @Sendable (UUID) throws -> Void
     /// タイトル (`AlarmTitleStore`) と適用結果の報告キュー (`AlarmApplyReportQueue`) の保存先
     var userDefaults: UserDefaults
@@ -40,34 +40,29 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
     var storeLock: SharedStoreLock
     var now: @Sendable () -> Date
 
-    /// 外部サービスからの登録とテストアラームが使う依存。音は AlarmKit の標準のアラーム音
-    static let live = live(sound: .default)
-
-    /// 実体の AlarmKit に、指定した音で鳴るアラームを登録する依存を返す
-    static func live(sound: AlertConfiguration.AlertSound) -> AlarmSchedulerDependencies {
-        AlarmSchedulerDependencies(
-            registeredAlarms: { try AlarmManager.shared.alarms },
-            schedule: { id, fireDate, title in
-                let attributes = AlarmAttributes<AlarmifyAlarmMetadata>(
-                    presentation: AlarmPresentation(alert: AlarmKitScheduler.alert(title: title)),
-                    metadata: AlarmifyAlarmMetadata(title: title),
-                    tintColor: .signal
+    /// 実体の AlarmKit に登録する依存
+    static let live = AlarmSchedulerDependencies(
+        registeredAlarms: { try AlarmManager.shared.alarms },
+        schedule: { id, fireDate, title, silent in
+            let attributes = AlarmAttributes<AlarmifyAlarmMetadata>(
+                presentation: AlarmPresentation(alert: AlarmKitScheduler.alert(title: title)),
+                metadata: AlarmifyAlarmMetadata(title: title),
+                tintColor: .signal
+            )
+            _ = try await AlarmManager.shared.schedule(
+                id: id,
+                configuration: .alarm(
+                    schedule: .fixed(fireDate),
+                    attributes: attributes,
+                    sound: AlarmKitScheduler.sound(silent: silent)
                 )
-                _ = try await AlarmManager.shared.schedule(
-                    id: id,
-                    configuration: .alarm(
-                        schedule: .fixed(fireDate),
-                        attributes: attributes,
-                        sound: sound
-                    )
-                )
-            },
-            cancel: { id in try AlarmManager.shared.cancel(id: id) },
-            userDefaults: AppGroup.userDefaults,
-            storeLock: .appGroup,
-            now: { .now }
-        )
-    }
+            )
+        },
+        cancel: { id in try AlarmManager.shared.cancel(id: id) },
+        userDefaults: AppGroup.userDefaults,
+        storeLock: .appGroup,
+        now: { .now }
+    )
 }
 
 /// AlarmKit への登録・取消。app 本体と Notification Service Extension の両方から同じ経路で呼ぶ
@@ -100,7 +95,7 @@ enum AlarmKitScheduler {
             switch request.action {
             case .schedule:
                 guard let fireDate = request.fireDate else { return }
-                try await schedule(id: request.id, fireDate: fireDate, title: request.title, dependencies: dependencies)
+                try await schedule(id: request.id, fireDate: fireDate, title: request.title, silent: request.silent, dependencies: dependencies)
             case .cancel:
                 try cancel(id: request.id, dependencies: dependencies)
             }
@@ -124,12 +119,25 @@ enum AlarmKitScheduler {
     /// アプリの画面 (次に鳴るアラーム・登録済みの一覧・履歴) はこの値を使わず、どれも「タイトルなし」と出す
     static let untitledAlertTitle = "Signalarm"
 
+    /// 無音の音源のファイル名 (生成: `scripts/generate_silent_alarm_sound.py`)。
+    /// AlarmKit に音を消す指定は無いため、無音のファイルを音に指定する。実機で、音は鳴らずバイブは動くことを確かめた (#288)。
+    /// `AlertSound.named` が探すのはアプリのバンドルか Library/Sounds
+    /// (https://developer.apple.com/documentation/activitykit/alertconfiguration/alertsound/named(_:) )。
+    /// Notification Service Extension から登録した時にどちらのバンドルを探すかは文書に無いため、両方のターゲットに入れる
+    static let silentSoundFileName = "SilentAlarm.caf"
+
+    /// アラームに指定する音。silent なら無音のファイル、そうでなければ AlarmKit の標準のアラーム音
+    static func sound(silent: Bool) -> AlertConfiguration.AlertSound {
+        silent ? .named(silentSoundFileName) : .default
+    }
+
     /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
     /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
     /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
     /// 未来のアラームを勝手に消して枠を作ることはしない
     /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
-    static func schedule(id: UUID, fireDate: Date, title: String?, dependencies: AlarmSchedulerDependencies = .live) async throws {
+    /// - Parameter silent: 音を鳴らさないか。既定の false は、アプリ内のテストアラームが標準のアラーム音を試すためのもの
+    static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, dependencies: AlarmSchedulerDependencies = .live) async throws {
         let titles = AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         // 一覧の取得に失敗しても登録は進める (整理は次の登録で再試行できる)
         if let alarms = try? dependencies.registeredAlarms() {
@@ -139,7 +147,7 @@ enum AlarmKitScheduler {
             }
         }
         try? dependencies.cancel(id)
-        try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle)
+        try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle, silent)
         // タイトル無しで登録し直した時に、前の登録のタイトルを残さない
         if let title {
             titles.save(title: title, id: id)

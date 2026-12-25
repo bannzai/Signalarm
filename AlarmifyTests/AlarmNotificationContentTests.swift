@@ -24,7 +24,7 @@ final class AlarmNotificationContentTests: XCTestCase {
     private func dependencies(failure: Error?) -> AlarmSchedulerDependencies {
         AlarmSchedulerDependencies(
             registeredAlarms: { [] },
-            schedule: { _, _, _ in if let failure { throw failure } },
+            schedule: { _, _, _, _ in if let failure { throw failure } },
             cancel: { _ in if let failure { throw failure } },
             userDefaults: userDefaults,
             storeLock: SharedStoreLock(fileURL: nil),

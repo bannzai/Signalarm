@@ -31,6 +31,8 @@ export interface AlarmPushInput {
   /** schedule では必須。cancel では null */
   fireAt: Date | null;
   title: string | null;
+  /** 音を鳴らさないアラームか。true なら、登録・取り消しを知らせる通知の音も鳴らさない */
+  silent: boolean;
   mode: PushDeliveryMode;
 }
 
@@ -90,12 +92,15 @@ export function toIso8601Seconds(date: Date): string {
  * FCM の data メッセージは値が文字列に限られるため、APNs の payload を直接指定する
  */
 export function buildAlarmMessage(input: AlarmPushInput): Message {
-  const alarm: Record<string, string> = { id: input.id, action: input.action };
+  const alarm: Record<string, string | boolean> = { id: input.id, action: input.action };
   if (input.fireAt) {
     alarm.fire_at = toIso8601Seconds(input.fireAt);
   }
   if (input.title) {
     alarm.title = input.title;
+  }
+  if (input.silent && input.action === "schedule") {
+    alarm.silent = true;
   }
 
   const visible = input.mode === "notification-service";
@@ -117,7 +122,7 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
                     ? { title: "Signalarm", body: input.title }
                     : { title: "Signalarm", locKey: alarmPushBodyLocKeys.scheduled },
               mutableContent: true,
-              sound: "default",
+              ...(input.silent ? {} : { sound: "default" }),
             }
           : { contentAvailable: true },
         alarm,
