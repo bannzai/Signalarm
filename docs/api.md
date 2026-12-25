@@ -37,6 +37,7 @@ Content-Type: application/json
 | `fire_in` | integer (seconds) | one of `fire_at` / `fire_in`, unless `notification_only` | Ring this many seconds after the server receives the request, at most 365 days. `0` rings as soon as possible (see the lead time below). Use it from tools whose templates cannot compute a date (Grafana, Uptime Kuma, Shortcuts). |
 | `title` | string | only with `notification_only` | Shown on the alarm, or as the text of the notification. 1 to 200 characters; longer titles are rejected with `400`. When omitted the app shows `Signalarm`. |
 | `id` | string (UUID) | no | Your own identifier for the alarm. Sending the same `id` again replaces the existing alarm instead of creating a second one, so a retry never rings twice. When omitted the server generates one. |
+| `silent` | boolean | no | `true` registers an alarm that shows its screen and vibrates but plays no sound (see Volume and ringing duration below). Default `false`. Cannot be combined with `notification_only`. |
 | `notification_only` | boolean | no | `true` shows a notification right away instead of registering an alarm (see Notification only below). Default `false`. |
 
 Send exactly one of `fire_at` and `fire_in`, or neither with `notification_only`.
@@ -62,6 +63,7 @@ curl -X POST https://api.signalarm.app/v1/alarms \
   "status": "scheduled",
   "fire_at": "2026-09-03T07:00:00.000Z",
   "title": "Deploy finished",
+  "silent": false,
   "suppressed_by_quiet_hours": false,
   "delivery": { "success_count": 1, "failure_count": 0 }
 }
@@ -80,9 +82,9 @@ curl -X POST https://api.signalarm.app/v1/alarms \
   -d '{"notification_only":true,"title":"Claude usage is over 90%"}'
 ```
 
-The response is `201 Created` with `"status": "notified"` and `"fire_at": null`; the other fields are the same as for an alarm.
+The response is `201 Created` with `"status": "notified"` and `"fire_at": null`; the other fields are the same as for an alarm, without `silent`.
 
-- It is sent as soon as the request is received, so the 30-second lead time does not apply. `fire_at` and `fire_in` are rejected with `400`, and `title` is required.
+- It is sent as soon as the request is received, so the 30-second lead time does not apply. `fire_at`, `fire_in` and `silent` are rejected with `400`, and `title` is required.
 - Each accepted request counts once toward the monthly alarm limit, including a repeated one, because notifications are not recorded on the server. After the limit is reached it returns `403`.
 - It goes to the same devices as alarms (see Limits below).
 - Quiet hours do not hold it back, because it makes no sound. `suppressed_by_quiet_hours` is always `false`.
@@ -91,12 +93,23 @@ The response is `201 Created` with `"status": "notified"` and `"fire_at": null`;
 
 ### Volume and ringing duration
 
+With `"silent": true` the alarm plays no sound. Its screen still appears at the requested time and the iPhone vibrates (AlarmKit has no setting that turns the vibration off). This was checked on an iPhone in December 2026 with an alarm registered from inside the app; an alarm registered through the API has not been checked on an iPhone yet. The notification that tells you the alarm was registered or canceled makes no sound either.
+
+```sh
+curl -X POST https://api.signalarm.app/v1/alarms \
+  -H "Authorization: Bearer <API_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"fire_in":60,"title":"Tea is ready","silent":true}'
+```
+
+- The app has to be newer than the first App Store release (1.0). That release ignores `silent` and rings with the normal alarm sound.
+- Quiet hours and the monthly limit apply as for any other alarm. Sending the same `id` with a different `silent` replaces the alarm and counts once.
+- If you want neither the alarm screen nor the vibration, use `notification_only`.
+
 There are no fields for the volume of an alarm or for how long it rings, because AlarmKit does not let an app set either one:
 
-- **Volume.** An alarm rings at the iPhone's ringer volume. An Apple engineer confirmed on the developer forums that AlarmKit has no API to change it ([Is there any way to control alarm volume independently when using AlarmKit?](https://developer.apple.com/forums/thread/813519)).
-- **Duration.** The [alarm configuration](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarmconfiguration) takes a schedule, a countdown, the presentation, button actions and a sound, but no ringing duration or automatic stop (checked in the iOS 27.1 SDK). The alarm rings until it is stopped on the iPhone or iOS ends it.
-
-AlarmKit does let an app choose a sound file, but Signalarm does not offer a silent or short one: how iOS plays such a file for an alarm has not been verified on a device. If you do not want a sound, use `notification_only`.
+- **Volume.** An alarm rings at the iPhone's ringer volume; `silent` is the only other choice. An Apple engineer confirmed on the developer forums that AlarmKit has no API to change it ([Is there any way to control alarm volume independently when using AlarmKit?](https://developer.apple.com/forums/thread/813519)).
+- **Duration.** The [alarm configuration](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarmconfiguration) takes a schedule, a countdown, the presentation, button actions and a sound, but no ringing duration or automatic stop (checked in the iOS 27.1 SDK). A short sound file does not help: a 5-second sound repeated until the alarm was stopped (checked on an iPhone in December 2026).
 
 ### Quiet hours
 
@@ -108,7 +121,7 @@ Quiet hours are checked against the alarm time, not the time you send the reques
 
 | Status | `error.code` | When |
 | --- | --- | --- |
-| 400 | `invalid_argument` | Body is not JSON, both or neither of `fire_at` / `fire_in` are present (without `notification_only`), `notification_only` is combined with `fire_at` / `fire_in` or sent without `title`, `fire_at` is not ISO 8601, less than 30 seconds ahead or more than 365 days ahead, `fire_in` is negative or more than 365 days, `title` is empty or longer than 200 characters, `id` is not a UUID |
+| 400 | `invalid_argument` | Body is not JSON, both or neither of `fire_at` / `fire_in` are present (without `notification_only`), `notification_only` is combined with `fire_at` / `fire_in` or `silent`, or sent without `title`, `silent` is not a boolean, `fire_at` is not ISO 8601, less than 30 seconds ahead or more than 365 days ahead, `fire_in` is negative or more than 365 days, `title` is empty or longer than 200 characters, `id` is not a UUID |
 | 401 | `unauthenticated` | Missing, malformed or revoked token |
 | 403 | `plan_limit_exceeded` | The monthly alarm limit has been reached (Free: 50 / Pro: 1000) |
 | 409 | `no_device_registered` | The account has no iPhone registered (open the app once to register the device) |
@@ -165,7 +178,7 @@ Unexpected server failures use `500` with `"code": "internal"`.
 | Devices that receive alarms | 1 (the most recently registered device) | All registered devices (up to 20) |
 | Alarm history in the app | Last 3 alarms | 30 days |
 
-The monthly count goes up by one each time a request registers or changes an alarm: a new `id`, a new `fire_at` or `title` for an existing `id`, and registering an `id` again after cancelling it each count once. Re-sending a request that resolves to the same alarm (from the same token, with the same `id`, `fire_at` and `title`, while the alarm is still scheduled and its time is still in or out of quiet hours as before) does not count, and neither does an alarm whose time falls in the token's quiet hours; both are still accepted after the limit is reached. Every accepted `notification_only` request counts once. A request with `fire_in` resolves its time from when it is received, so re-sending it later usually changes `fire_at` and counts again. Once the limit is reached, `POST /v1/alarms` returns `403` with `"code": "plan_limit_exceeded"`, and the first time this happens in a month the server tries to notify the iPhone. That notification is not retried on later rejections, so if it does not arrive, no other notification follows that month. The app shows this month's count in Settings.
+The monthly count goes up by one each time a request registers or changes an alarm: a new `id`, a new `fire_at`, `title` or `silent` for an existing `id`, and registering an `id` again after cancelling it each count once. Re-sending a request that resolves to the same alarm (from the same token, with the same `id`, `fire_at`, `title` and `silent`, while the alarm is still scheduled and its time is still in or out of quiet hours as before) does not count, and neither does an alarm whose time falls in the token's quiet hours; both are still accepted after the limit is reached. Every accepted `notification_only` request counts once. A request with `fire_in` resolves its time from when it is received, so re-sending it later usually changes `fire_at` and counts again. Once the limit is reached, `POST /v1/alarms` returns `403` with `"code": "plan_limit_exceeded"`, and the first time this happens in a month the server tries to notify the iPhone. That notification is not retried on later rejections, so if it does not arrive, no other notification follows that month. The app shows this month's count in Settings.
 
 On the Free plan, alarms go only to the iPhone most recently registered to the account (so a new iPhone takes over when you switch phones); iPhones registered before it stay on the account but do not receive alarms. Cancellations are still sent to them, so an alarm one of them received before the switch is cancelled there too (cancellations count in `delivery`). Registering an existing `id` again also sends them a cancellation, so the alarm's previous time does not ring there. When a Pro subscription ends, delivery goes back to the most recently registered iPhone. Requests are rate limited to 60 per minute per token on both plans. Alarm records (for history and cancellation) are kept for 30 days after the alarm fires or is cancelled.
 

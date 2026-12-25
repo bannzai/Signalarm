@@ -81,6 +81,7 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
         action: alarm.action,
         fireAt: alarm.fireAt,
         title: alarm.title,
+        silent: alarm.silent,
         mode,
       }),
     ),
@@ -124,6 +125,8 @@ export interface AlarmState {
   fireAt: Date;
   /** 外部サービスが送ったタイトル。送られていなければ null (alarms の title) */
   title: string | null;
+  /** 音を鳴らさないアラームか (alarms の silent) */
+  silent: boolean;
   /** 鳴らさない時間帯のため端末へ届けない登録か (alarms の suppressedByQuietHours) */
   suppressedByQuietHours: boolean;
   /** この id の登録を端末へ送ったことがあるか (alarms の deliveredToDevices)。抑止した登録に取り消しを送るかを決める */
@@ -151,6 +154,7 @@ export async function currentAlarmState(
     status: (snapshot.get("status") as AlarmStatus | undefined) ?? fallback.status,
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
+    silent: snapshot.get("silent") === true,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
   };
@@ -166,6 +170,8 @@ export interface AlarmPush {
   fireAt: Date | null;
   /** タイトル。送られていなければ null */
   title: string | null;
+  /** 音を鳴らさないアラームか */
+  silent: boolean;
 }
 
 /** 状態に対応する push の内容。取り消しの指示には発火時刻を載せない */
@@ -176,6 +182,7 @@ export function alarmPushOf(alarmID: string, state: AlarmState): AlarmPush {
     action,
     fireAt: action === "cancel" ? null : state.fireAt,
     title: state.title,
+    silent: state.silent,
   };
 }
 
@@ -206,6 +213,7 @@ export async function deliverCurrentState(
     latest.status === state.status &&
     latest.fireAt.getTime() === state.fireAt.getTime() &&
     latest.title === state.title &&
+    latest.silent === state.silent &&
     latest.suppressedByQuietHours === state.suppressedByQuietHours
   ) {
     return { state, delivery };
@@ -223,6 +231,7 @@ export function alarmResponse(id: string, state: AlarmState, delivery: PushResul
     status: state.status,
     fire_at: state.fireAt.toISOString(),
     title: state.title,
+    silent: state.silent,
     suppressed_by_quiet_hours: state.suppressedByQuietHours,
     delivery: deliveryResponse(delivery),
   };
@@ -369,6 +378,7 @@ export async function cancelAlarm(
     status: "canceled",
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
+    silent: snapshot.get("silent") === true,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
   });

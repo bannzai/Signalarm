@@ -57,7 +57,8 @@ export const canonicalUuidSchema = z
  * 発火時刻は fire_at (絶対時刻) か fire_in (受信からの秒数) のどちらか一方で指定する。
  * fire_in は、テンプレートで日時を計算できない連携先 (Grafana / Uptime Kuma / ショートカット等) のためにある (docs/api.md)。
  * notification_only が true の要求はアラームを登録せず、受け付けてすぐに通知を送る。時刻を指定しても待てないため発火時刻は受け付けず、
- * 通知の本文になる title を必須にする
+ * 通知の本文になる title を必須にする。
+ * silent が true のアラームは、画面とバイブだけで音を鳴らさない。通知だけの要求はもともと音を鳴らさないため、silent を受け付けない
  */
 export const createAlarmRequestSchema = z
   .object({
@@ -72,6 +73,7 @@ export const createAlarmRequestSchema = z
       .optional(),
     title: z.string().min(1).max(200).optional(),
     notification_only: z.boolean().optional(),
+    silent: z.boolean().optional(),
   })
   .refine(
     (value) => value.notification_only === true || (value.fire_at !== undefined) !== (value.fire_in !== undefined),
@@ -84,6 +86,10 @@ export const createAlarmRequestSchema = z
   .refine((value) => value.notification_only !== true || value.title !== undefined, {
     message: "title is required with notification_only",
     path: ["title"],
+  })
+  .refine((value) => value.notification_only !== true || value.silent === undefined, {
+    message: "silent cannot be used with notification_only",
+    path: ["silent"],
   });
 export type CreateAlarmRequest = z.infer<typeof createAlarmRequestSchema>;
 

@@ -1,4 +1,5 @@
 import AlarmKit
+import AVFoundation
 import XCTest
 @testable import Alarmify
 
@@ -26,7 +27,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let now = now
         return AlarmSchedulerDependencies(
             registeredAlarms: { try store.registeredAlarms() },
-            schedule: { id, fireDate, title in try await store.schedule(id: id, fireDate: fireDate, title: title) },
+            schedule: { id, fireDate, title, silent in try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent) },
             cancel: { id in store.cancel(id: id) },
             userDefaults: userDefaults,
             storeLock: noLock,
@@ -34,12 +35,14 @@ final class AlarmKitSchedulerTests: XCTestCase {
         )
     }
 
-    private func scheduleRequest(fireDate: Date, title: String = "Deploy finished") -> AlarmRequest {
+    /// 同じ `id` の登録の指示。`silent` の既定は、API で省略した時と同じ音を鳴らす登録
+    private func scheduleRequest(fireDate: Date, title: String = "Deploy finished", silent: Bool = false) -> AlarmRequest {
         AlarmRequest(payload: [
             "id": id.uuidString,
             "action": "schedule",
             "fire_at": ISO8601DateFormatter().string(from: fireDate),
             "title": title,
+            "silent": silent,
         ])!
     }
 
@@ -76,6 +79,37 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
         XCTAssertEqual(store.alarms[id]?.title, AlarmKitScheduler.untitledAlertTitle)
         XCTAssertNil(AlarmTitleStore(userDefaults: userDefaults, lock: noLock).title(id: id))
+    }
+
+    /// 音の有無は指示のとおりに渡し、同じ id の登録し直しで切り替わる
+    func testSilentIsPassedToTheRegistrationAndReplacedByReschedule() async throws {
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), silent: true), dependencies: dependencies)
+        XCTAssertEqual(store.alarms[id]?.silent, true)
+
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
+        XCTAssertEqual(store.alarms[id]?.silent, false)
+    }
+
+    /// 音を鳴らさない登録だけが無音の音源を使い、それ以外は標準のアラーム音のまま
+    func testSoundIsTheSilentFileOnlyForSilentAlarms() {
+        XCTAssertEqual(AlarmKitScheduler.sound(silent: true), .named(AlarmKitScheduler.silentSoundFileName))
+        XCTAssertEqual(AlarmKitScheduler.sound(silent: false), .default)
+    }
+
+    /// 無音の音源は、アプリと、push を受けて登録する Notification Service Extension の両方のバンドルにあり、音を 1 つも含まない。
+    /// 欠けていると、無音の指定で標準のアラーム音が鳴り得る
+    func testSilentSoundFileIsBundledInAppAndExtensionAndHasNoSound() throws {
+        for bundle in [
+            Bundle.main,
+            try XCTUnwrap(Bundle(url: XCTUnwrap(Bundle.main.builtInPlugInsURL).appendingPathComponent("AlarmifyNotificationService.appex"))),
+        ] {
+            let file = try AVAudioFile(forReading: try XCTUnwrap(bundle.url(forResource: AlarmKitScheduler.silentSoundFileName, withExtension: nil)))
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+            try file.read(into: buffer)
+            let samples = UnsafeBufferPointer(start: try XCTUnwrap(buffer.floatChannelData)[0], count: Int(buffer.frameLength))
+            XCTAssertFalse(samples.isEmpty)
+            XCTAssertTrue(samples.allSatisfy { $0 == 0 })
+        }
     }
 
     func testCancelRemovesTheAlarmAndItsTitle() async throws {
@@ -162,6 +196,8 @@ final class FakeAlarmStore: @unchecked Sendable {
         var fireDate: Date?
         var title: String
         var isAlerting: Bool
+        /// 音を鳴らさない登録か。既定の false は、音の有無を見ないテストが省けるようにするためのもの
+        var silent = false
     }
 
     /// `RegisteredAlarm` として整理ロジックへ渡す形
@@ -201,11 +237,11 @@ final class FakeAlarmStore: @unchecked Sendable {
         return alarms.map { Registered(id: $0.key, entry: $0.value) }
     }
 
-    func schedule(id: UUID, fireDate: Date, title: String) async throws {
+    func schedule(id: UUID, fireDate: Date, title: String, silent: Bool) async throws {
         scheduleCount += 1
         if let scheduleError { throw scheduleError }
         if let maximumCount, alarms.count >= maximumCount { throw AlarmManager.AlarmError.maximumLimitReached }
-        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false)
+        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false, silent: silent)
     }
 
     func cancel(id: UUID) {

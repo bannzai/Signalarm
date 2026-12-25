@@ -178,12 +178,19 @@ struct DeveloperMenuView: View {
 
             Section {
                 Button {
-                    enqueuePushPayload(DebugPushPayload.scheduleUserInfo(fireDate: .now.addingTimeInterval(DebugPushPayload.defaultFireInterval)))
+                    enqueuePushPayload(DebugPushPayload.scheduleUserInfo(fireDate: .now.addingTimeInterval(DebugPushPayload.defaultFireInterval), silent: false))
                 } label: {
                     // ja: schedule の payload を適用する (90 秒後に発火)
                     Text("Apply a schedule payload (fires in 90 seconds)")
                 }
                 .accessibilityIdentifier("debug_apply_push_schedule")
+                Button {
+                    enqueuePushPayload(DebugPushPayload.scheduleUserInfo(fireDate: .now.addingTimeInterval(DebugPushPayload.defaultFireInterval), silent: true))
+                } label: {
+                    // ja: 音なしの schedule の payload を適用する (90 秒後に発火)
+                    Text("Apply a silent schedule payload (fires in 90 seconds)")
+                }
+                .accessibilityIdentifier("debug_apply_push_silent_schedule")
                 Button {
                     enqueuePushPayload(DebugPushPayload.cancelUserInfo())
                 } label: {
@@ -275,20 +282,6 @@ struct DeveloperMenuView: View {
                     // ja: 1 分後にテストアラームを登録する
                     Text("Schedule a test alarm in 1 minute")
                 }
-                Button {
-                    Task { await scheduleAlarmSound(sound: .silent) }
-                } label: {
-                    // ja: 1 分後に無音のアラームを登録する
-                    Text("Schedule a silent alarm in 1 minute")
-                }
-                .accessibilityIdentifier("debug_schedule_silent_alarm")
-                Button {
-                    Task { await scheduleAlarmSound(sound: .fiveSeconds) }
-                } label: {
-                    // ja: 1 分後に 5 秒の音のアラームを登録する
-                    Text("Schedule a 5-second sound alarm in 1 minute")
-                }
-                .accessibilityIdentifier("debug_schedule_five_seconds_alarm")
                 if let errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(.red)
@@ -520,17 +513,6 @@ struct DeveloperMenuView: View {
     private func scheduleTestAlarm() async {
         do {
             try await TestAlarm.schedule()
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        refresh()
-    }
-
-    /// 音のファイルを指定したアラームを登録する。結果は登録済みのアラームの一覧か、エラーの文で見る
-    private func scheduleAlarmSound(sound: DebugAlarmSound) async {
-        do {
-            try await sound.schedule()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
