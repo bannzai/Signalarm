@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App Store Connect に登録する利用規約の本文を、docs/Terms-en.md から作る。
+"""App Store Connect に登録する利用規約の本文を、INPUT_PATH から作る。
 
 App Store Connect API は利用規約の本文 (agreementText) を 1 つの文字列として保存する。登録の後に API で読み直すと、
 渡した文字列と 1 バイトも違わなかった (2026-12-24 の実測)。Markdown として整形されるという記載は API のリファレンス
