@@ -1,0 +1,33 @@
+name: store-scripts-test
+
+# App Store Connect に登録する内容を作るスクリプト (scripts/store/) のテスト
+on:
+  push:
+    branches: [main]
+    # テストは利用規約の原文と課金の設定ファイルも読むため、その変更でも動かす
+    paths: &paths
+      - 'scripts/store/**'
+      - 'docs/Terms-en.md'
+      - 'fastlane/in_app_purchases/appstore.config.json'
+      - '.github/workflows/store-scripts-test.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # テストは数秒で終わるため、runner が固まった時に早く止める
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/store/test_build_eula_text.py
