@@ -614,7 +614,7 @@ final class APITokenTests: XCTestCase {
     @MainActor
     func testPendingAlarmCountReturnsNilAndShowsTheErrorOnFailure() async {
         let client = OrderedResponseAPIClient()
-        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")), .success(PendingAlarmCount(pendingAlarmCount: 3, scheduledAlarmCount: 3))])
+        client.scriptPendingAlarmCounts(results: [.failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")), .success(PendingAlarmCount(pendingAlarmCount: 3, scheduledAlarmCount: 1))])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client)
 
         let failedCount = await model.pendingAlarmCount(tokenID: "tok_1")
@@ -1125,6 +1125,23 @@ final class APITokenTests: XCTestCase {
 
         XCTAssertNotNil(model.errorMessage)
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// 送り直しの途中でサーバーの版が切り替わり、取り消し前の件数が前後どちらかの応答にだけある時も、合計が減らなければ止める
+    @MainActor
+    func testRevokeCancellingAlarmsStopsWhenOnlyOneResponseHasTheScheduledCount() async throws {
+        for (previousScheduledAlarmCount, currentScheduledAlarmCount) in [(nil, 50), (150, nil)] as [(Int?, Int?)] {
+            let client = OrderedResponseAPIClient()
+            client.scriptPendingAlarmCounts(results: [
+                .success(PendingAlarmCount(pendingAlarmCount: 250, scheduledAlarmCount: previousScheduledAlarmCount)),
+                .success(PendingAlarmCount(pendingAlarmCount: 250, scheduledAlarmCount: currentScheduledAlarmCount)),
+            ])
+
+            let model = try await revokeCancellingAlarms(client: client, revokeRequestCount: 2)
+
+            XCTAssertNotNil(model.errorMessage)
+            XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+        }
     }
 
     /// tok_1 をアラームごと失効させ、失効の要求がちょうど revokeRequestCount 回届いて終わることを確かめて、終わった後の画面の状態を返す。

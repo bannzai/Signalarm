@@ -250,21 +250,21 @@ final class APITokenModel {
     /// 取り消しきれなければ `unfinishedAlarmCancelTokenIDs` に tokenID を残して説明を返し、取り消しきれたら tokenID を除いて nil を返す
     private func cancelRemainingAlarms(tokenID: String) async -> String? {
         do {
-            var remaining = try await client.pendingAlarmCount(tokenID: tokenID)
-            while remaining.pendingAlarmCount > 0 {
+            var remainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
+            while remainingAlarmCount.pendingAlarmCount > 0 {
                 try await client.revokeAPIToken(id: tokenID, cancelsAlarms: true)
-                let previousRemaining = remaining
-                remaining = try await client.pendingAlarmCount(tokenID: tokenID)
-                guard Self.cancelProgressed(previous: previousRemaining, current: remaining) else { break }
+                let previousRemainingAlarmCount = remainingAlarmCount
+                remainingAlarmCount = try await client.pendingAlarmCount(tokenID: tokenID)
+                guard Self.cancelProgressed(previous: previousRemainingAlarmCount, current: remainingAlarmCount) else { break }
             }
-            if remaining.pendingAlarmCount > 0 {
+            if remainingAlarmCount.pendingAlarmCount > 0 {
                 unfinishedAlarmCancelTokenIDs.insert(tokenID)
             } else {
                 unfinishedAlarmCancelTokenIDs.remove(tokenID)
             }
             // ja: トークンを失効させましたが、%lld 件のアラームを取り消せませんでした。もう一度お試しください。
-            return remaining.pendingAlarmCount > 0
-                ? String(localized: "Revoked the token, but couldn't cancel \(remaining.pendingAlarmCount) alarms. Please try again.")
+            return remainingAlarmCount.pendingAlarmCount > 0
+                ? String(localized: "Revoked the token, but couldn't cancel \(remainingAlarmCount.pendingAlarmCount) alarms. Please try again.")
                 : nil
         } catch {
             unfinishedAlarmCancelTokenIDs.insert(tokenID)

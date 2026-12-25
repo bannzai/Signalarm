@@ -24,8 +24,8 @@ protocol AlarmifyAPIClient: Sendable {
     /// API トークンを新しく発行する。平文が返るのはこの応答だけ。
     /// `name` は一覧で見分けるための名前で、nil ならサーバーの既定値 (`default`) になる
     func issueAPIToken(name: String?) async throws -> IssuedAPIToken
-    /// そのトークンで登録して、まだ鳴っていないアラームのうち、取り消し前のものと、取り消したが push を送れる端末のどれかに取り消しが届いていないものの数を返す
-    /// (失効の確認で示し、失効の後に取り消しきれたかを確かめる)
+    /// そのトークンで登録して、まだ鳴っていないアラームの数を、取り消しが届いていないものを含む合計と、取り消し前だけの件数で返す。
+    /// 合計は失効の確認で示し、2 つの件数は失効の後に取り消しが進んだかの判定に使う
     func pendingAlarmCount(tokenID: String) async throws -> PendingAlarmCount
     /// API トークンを失効させる。`cancelsAlarms` が true なら、そのトークンで登録してまだ鳴っていないアラームも取り消す
     /// (サーバーが登録済みの全端末へ取り消しの push を送る)
@@ -114,7 +114,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         try decode(IssuedAPIToken.self, from: try await send(method: "POST", path: "/v1/api-tokens", body: name.map { ["name": $0] } ?? [:]))
     }
 
-    /// 指定したトークンで登録した、まだ鳴っていないアラームのうち、取り消しが端末へ届いていないものの数を返す
+    /// 取り消し前だけの件数は、その件数を返さない前の版のサーバーでは nil になる
     func pendingAlarmCount(tokenID: String) async throws -> PendingAlarmCount {
         try decode(
             PendingAlarmCount.self,
