@@ -475,7 +475,7 @@ export function createAppApi(deps: Deps): Express {
   });
 
   // 失効させる前の確認に使う、そのトークンで登録してまだ鳴っていないアラームのうち、取り消し前のものと
-  // push を送れる端末のどれかに取り消しが届いていないものの数 (countPendingAlarms)。push を送れない端末にだけ届いていないものは、
+  // push を送れる端末のどれかに取り消しが届いていないものの合計と、取り消し前のものだけの数 (countPendingAlarms)。push を送れない端末にだけ届いていないものは、
   // その端末が登録し直されるまで数えない。失効済みのトークンでも数える
   // (失効だけが済んで取り消しが途中で止まった後に、残りを確かめられるようにする)
   app.get("/v1/api-tokens/:tokenId/pending-alarm-count", async (req, res) => {
@@ -487,7 +487,7 @@ export function createAppApi(deps: Deps): Express {
     if (!snapshot.exists) {
       throw new ApiError(404, "not_found", "API token not found");
     }
-    res.status(200).json({ pending_alarm_count: await countPendingAlarms(deps, uid, snapshot.id) });
+    res.status(200).json(await countPendingAlarms(deps, uid, snapshot.id));
   });
 
   // 失効させる。既に失効済みでも 204 を返す (冪等)。

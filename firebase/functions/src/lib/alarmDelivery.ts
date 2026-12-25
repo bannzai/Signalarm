@@ -453,27 +453,34 @@ function pendingCancelsQuery(deps: Deps, uid: string, devices: RegisteredDevice[
 
 /**
  * トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消していないものと、push を送れる端末のどれかに取り消しが
- * 届いていないもの (pendingCancelsQuery) の数。
+ * 届いていないもの (pendingCancelsQuery) の数を pending_alarm_count に、そのうち取り消していないものだけの数を scheduled_alarm_count に入れて返す。
+ * 取り消しが届かない間は、取り消しを確定させても合計は変わらず、取り消していないものの数だけが減る。
  * push を送れない端末にだけ届いていない取り消しは数えない。数えると失効の画面のやり直しが終わらないため
  * (https://github.com/bannzai/Signalarm/issues/265 )。その端末が登録し直されれば、また数える
  */
-export async function countPendingAlarms(deps: Deps, uid: string, tokenID: string): Promise<number> {
+export async function countPendingAlarms(
+  deps: Deps,
+  uid: string,
+  tokenID: string,
+): Promise<{ pending_alarm_count: number; scheduled_alarm_count: number }> {
   const now = deps.now();
   // 2 つの問い合わせと端末を同じ時点の読み取りにする。別々に読むと、間に取り消しが確定したアラームが
   // 取り消し前の問い合わせにも取り消しの未達の問い合わせにも出ない時や、間に端末が登録し直された時に、0 件と数えられる
   return deps.firestore.runTransaction(
     async (transaction) => {
       const devices = await listDevices(deps.firestore, uid, transaction);
-      return (
-        await Promise.all(
-          [
-            scheduledAlarmsQuery(deps, uid, tokenID, now),
-            ...(devices.length > 0
-              ? [pendingCancelsQuery(deps, uid, devices, now).where("tokenId", "==", tokenID)]
-              : []),
-          ].map(async (query) => (await transaction.get(query.count())).data().count),
-        )
-      ).reduce((total, count) => total + count, 0);
+      const [scheduledAlarmCount, ...pendingCancelCounts] = await Promise.all(
+        [
+          scheduledAlarmsQuery(deps, uid, tokenID, now),
+          ...(devices.length > 0
+            ? [pendingCancelsQuery(deps, uid, devices, now).where("tokenId", "==", tokenID)]
+            : []),
+        ].map(async (query) => (await transaction.get(query.count())).data().count),
+      );
+      return {
+        pending_alarm_count: pendingCancelCounts.reduce((total, count) => total + count, scheduledAlarmCount),
+        scheduled_alarm_count: scheduledAlarmCount,
+      };
     },
     { readOnly: true },
   );
