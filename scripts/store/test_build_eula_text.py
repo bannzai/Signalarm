@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from build_eula_text import OUTPUT_PATH, REPOSITORY_ROOT, eula_text, main  # noqa: E402
+from build_eula_text import INPUT_PATH, OUTPUT_PATH, REPOSITORY_ROOT, eula_text, main  # noqa: E402
 
 
 class EULATextTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class EULATextTests(unittest.TestCase):
         )
 
     def test_numbering_restarts_after_a_heading_or_a_paragraph(self):
-        """見出しや段落をはさむと、番号は 1 から振り直す。番号どおりに書いた並びは変わらない。"""
+        """見出しや段落をはさむと、次の並びは書かれた番号から始まる。番号どおりに書いた並びは変わらない。"""
         self.assertEqual(
             eula_text("## Article 1\n1. A\n1. B\n\n## Article 2\n1. C\n2. D\n"),
             "Article 1\n1. A\n2. B\n\nArticle 2\n1. C\n2. D\n",
@@ -76,8 +76,8 @@ class EULATextTests(unittest.TestCase):
                 eula_text(markdown)
 
     def test_current_terms_keep_every_article_and_have_no_marks_left(self):
-        """今の docs/Terms-en.md から作った本文に、見出しの記号と HTML コメントが残らず、全部の条の見出しが残る。"""
-        markdown = (REPOSITORY_ROOT / "docs" / "Terms-en.md").read_text(encoding="utf-8")
+        """今の利用規約 (INPUT_PATH) から作った本文に、見出しの記号と HTML コメントが残らず、全部の条の見出しが残る。"""
+        markdown = INPUT_PATH.read_text(encoding="utf-8")
         text = eula_text(markdown)
         self.assertNotIn("<!--", text)
         self.assertFalse([line for line in text.splitlines() if line.startswith("#")])
@@ -95,7 +95,7 @@ class EULATextTests(unittest.TestCase):
         main()
         self.assertEqual(
             OUTPUT_PATH.read_text(encoding="utf-8"),
-            eula_text((REPOSITORY_ROOT / "docs" / "Terms-en.md").read_text(encoding="utf-8")),
+            eula_text(INPUT_PATH.read_text(encoding="utf-8")),
         )
 
 
