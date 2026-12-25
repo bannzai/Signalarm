@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App Store Connect に登録する利用規約の本文を、docs/Terms-en.md から作る。
+"""App Store Connect に登録する利用規約の本文を、INPUT_PATH から作る。
 
 App Store Connect API は利用規約の本文 (agreementText) を 1 つの文字列として保存する。登録の後に API で読み直すと、
 渡した文字列と 1 バイトも違わなかった (2026-12-24 の実測)。Markdown として整形されるという記載は API のリファレンス
@@ -20,6 +20,9 @@ import re
 
 # このリポジトリの最上位のディレクトリ (このファイルは scripts/store/ にある)。
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+# 登録する利用規約の原文。登録する本文は全地域で 1 つ (fastlane/in_app_purchases/appstore.config.json の eula.territories) のため、
+# アプリが日本語以外の表示言語で開く規約 (Alarmify/Features/Settings/LegalLinks.swift) と同じ英語版にする。
+INPUT_PATH = REPOSITORY_ROOT / "docs" / "Terms-en.md"
 # fastlane/in_app_purchases/appstore.config.json の eula.agreementTextFile と同じ場所 (test_build_eula_text.py が一致を確かめる)。
 OUTPUT_PATH = REPOSITORY_ROOT / "tmp" / "eula" / "Terms-en.txt"
 
@@ -59,9 +62,9 @@ def eula_text(markdown: str) -> str:
 
 
 def main() -> None:
-    """docs/Terms-en.md を読み、OUTPUT_PATH に書く。"""
+    """INPUT_PATH を読み、OUTPUT_PATH に書く。"""
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(eula_text((REPOSITORY_ROOT / "docs" / "Terms-en.md").read_text(encoding="utf-8")), encoding="utf-8")
+    OUTPUT_PATH.write_text(eula_text(INPUT_PATH.read_text(encoding="utf-8")), encoding="utf-8")
     print(OUTPUT_PATH)
 
 
