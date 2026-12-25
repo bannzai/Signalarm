@@ -1076,7 +1076,22 @@ final class APITokenTests: XCTestCase {
         // 最初の失効と、取り消し前が 150・50 件の時の送り直しと、0 件になった後に通知だけを送り直す 1 回
         let model = try await revokeCancellingAlarms(client: client, revokeRequestCount: 4)
 
-        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(try XCTUnwrap(model.errorMessage).contains("250"))
+        XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
+    }
+
+    /// 送り直しの後に合計が増えて止めた時は、最後に受け取った合計をエラーに出す
+    @MainActor
+    func testRevokeCancellingAlarmsShowsTheLatestTotalWhenItIncreases() async throws {
+        let client = OrderedResponseAPIClient()
+        client.scriptPendingAlarmCounts(results: [
+            .success(PendingAlarmCount(pendingAlarmCount: 150, scheduledAlarmCount: 0)),
+            .success(PendingAlarmCount(pendingAlarmCount: 170, scheduledAlarmCount: 0)),
+        ])
+
+        let model = try await revokeCancellingAlarms(client: client, revokeRequestCount: 2)
+
+        XCTAssertTrue(try XCTUnwrap(model.errorMessage).contains("170"))
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
     }
 

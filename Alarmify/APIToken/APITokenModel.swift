@@ -253,9 +253,9 @@ final class APITokenModel {
             var remaining = try await client.pendingAlarmCount(tokenID: tokenID)
             while remaining.pendingAlarmCount > 0 {
                 try await client.revokeAPIToken(id: tokenID, cancelsAlarms: true)
-                let nextRemaining = try await client.pendingAlarmCount(tokenID: tokenID)
-                guard Self.cancelProgressed(previous: remaining, current: nextRemaining) else { break }
-                remaining = nextRemaining
+                let previousRemaining = remaining
+                remaining = try await client.pendingAlarmCount(tokenID: tokenID)
+                guard Self.cancelProgressed(previous: previousRemaining, current: remaining) else { break }
             }
             if remaining.pendingAlarmCount > 0 {
                 unfinishedAlarmCancelTokenIDs.insert(tokenID)
