@@ -3769,8 +3769,9 @@ describe("トークンの失効とアラームの取り消し", () => {
 
     await resendPendingCancels(context.deps, context.uid);
 
-    expect(sentSince(sentBefore).filter(([fcmToken]) => fcmToken === "fcm-token-a")).toMatchObject([
+    expect(sentSince(sentBefore)).toMatchObject([
       ["fcm-token-a", { action: "schedule" }],
+      ["fcm-token-b", { action: "schedule" }],
       ["fcm-token-a", { action: "cancel" }],
       ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
     ]);
