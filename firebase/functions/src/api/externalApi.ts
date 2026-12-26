@@ -332,7 +332,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     // 月間上限の判定と書き込みを同じトランザクションで行う。
     // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録 (端末では鳴らさない) で、内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
-    // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
+    // 最初の送信の配送先に使うプランは、月間上限と同じスナップショットから決める。読み直すのは、確定の後に別の要求が書き換えた時だけ (deliverCurrentState の呼び出し)
     const { limitExceeded, created, plan, deliveredToDevices, sendableDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const user = await activeUser(transaction, userDocRef, tokenId);
       const alarmSnapshot = await transaction.get(alarmRef);
@@ -458,7 +458,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     }
     // 確定の後に別の要求が書き換えていたら、その要求の登録をこの要求の時点の端末とプランで取り消さないよう読み直す
     const overwritten = !state.updatedAt.isEqual(generation);
-    const { state: deliveredState, delivery } = await deliverCurrentState(
+    const delivered = await deliverCurrentState(
       deps,
       uid,
       alarmId,
@@ -468,9 +468,9 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       [],
       !created || overwritten,
     );
-    await recordDelivery(deps, uid, alarmId, generation, sendableDevices, delivery);
+    await recordDelivery(deps, uid, alarmId, delivered);
 
-    res.status(created ? 201 : 200).json(alarmResponse(alarmId, deliveredState, delivery));
+    res.status(created ? 201 : 200).json(alarmResponse(alarmId, delivered.state, delivered.delivery));
   });
 
   // 登録済みのアラームを取り消す。取り消し済みでも同じ応答を返す (冪等)
