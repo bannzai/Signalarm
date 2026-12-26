@@ -256,7 +256,7 @@ function deliveryRecordOf(deps: Deps, delivery: PushResult) {
 
 /**
  * 登録の要求で最後に送った push の配送結果 delivery を、アラームの delivery に上書きで記録する (冪等)。
- * 文書がその登録の世代 generation (updatedAt) のままなら、届いた端末を cancelPushPendingDeviceIDs からも外す。
+ * 文書がその要求の世代 generation (updatedAt。同じ内容の再送でも進む) のままなら、届いた端末を cancelPushPendingDeviceIDs からも外す。
  * 送っている間に別の要求が登録し直した・取り消した時は、後の世代の未達を消さないよう外さない。devices は送り先を選んだ端末
  */
 export async function recordDelivery(
@@ -643,27 +643,24 @@ async function resendCancelsOfScheduledAlarm(deps: Deps, uid: string, alarmID: s
   );
   const latest = await deps.firestore.runTransaction(async (transaction) => {
     const current = await transaction.get(alarmRef);
-    if (!current.exists) {
+    if (current.exists && (current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
+      transaction.update(alarmRef, { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, recipients, delivery) });
       return null;
     }
-    if (!(current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
-      return current;
-    }
-    transaction.update(alarmRef, { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, recipients, delivery) });
-    // 同じ内容の再送は updatedAt を変えずに、配送先に戻った端末を未達から外して登録を送る
-    return recipients.every((device) => pendingDeviceIDsOf(current).includes(device.deviceId)) ? null : current;
+    return current.exists ? current : null;
   });
   if (latest) {
     await deliver(
       deps,
       uid,
+      // 送っている間に端末が増減すると配送先も変わるため、端末を読み直して決める
       devicePushesOf(
-        devices,
+        await listDevices(deps.firestore, uid),
         await currentPlan(deps.firestore, uid, deps.now()),
         alarmPushOf(alarmID, alarmStateOf(latest)),
         [],
         true,
-      ).filter(({ device }) => recipients.includes(device)),
+      ).filter(({ device }) => recipients.some((recipient) => recipient.deviceId === device.deviceId)),
     );
   }
 }

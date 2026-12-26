@@ -356,18 +356,19 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         (alarmSnapshot.get("silent") === true) === silent &&
         (alarmSnapshot.get("suppressedByQuietHours") === true) === suppressedByQuietHours;
       if (isSameRequest) {
-        // 同じ内容でも push は送り直すため、送り先の変化 (端末の追加・プランの変更) を未達の記録に反映する
-        transaction.update(
-          alarmRef,
-          pendingCancelOnReschedule(alarmSnapshot, deviceIDs, deliveryDevices, plan, suppressedByQuietHours, deliveredToDevices),
-        );
+        // 同じ内容でも push は送り直すため、送り先の変化 (端末の追加・プランの変更) を未達の記録に反映する。
+        // 先に送った push の遅れて届いた結果で、この再送の未達を消さないよう世代も進める
+        transaction.update(alarmRef, {
+          updatedAt: Timestamp.fromDate(now),
+          ...pendingCancelOnReschedule(alarmSnapshot, deviceIDs, deliveryDevices, plan, suppressedByQuietHours, deliveredToDevices),
+        });
         return {
           limitExceeded: null,
           created: false,
           plan,
           deliveredToDevices,
           deliveryDevices,
-          generation: alarmSnapshot.get("updatedAt") as Timestamp,
+          generation: Timestamp.fromDate(now),
         };
       }
 
@@ -379,6 +380,14 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       }
 
       if (alarmSnapshot.exists) {
+        const pendingCancel = pendingCancelOnReschedule(
+          alarmSnapshot,
+          deviceIDs,
+          deliveryDevices,
+          plan,
+          suppressedByQuietHours,
+          deliveredToDevices,
+        );
         transaction.update(alarmRef, {
           title,
           silent,
@@ -387,7 +396,11 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           // 履歴の出どころを、その登録を行ったトークンに合わせる
           tokenId,
           updatedAt: Timestamp.fromDate(now),
-          expiresAt: expiresAtOf(now, fireAt),
+          // 前の登録が鳴り得る間は取り消しを送り直せるよう、未達の記録を新しい発火時刻より先まで残す
+          expiresAt: expiresAtOf(
+            now,
+            new Date(Math.max(fireAt.getTime(), pendingCancel.cancelPushPendingFireAt?.toMillis() ?? fireAt.getTime())),
+          ),
           // 以前の発火時刻に対する端末の反映結果なので、新しい発火時刻の登録には引き継がない
           deviceReports: {},
           // 前の登録の配送結果を新しい登録のものとして GET /v1/alarms に見せないため。
@@ -395,7 +408,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
           suppressedByQuietHours,
           deliveredToDevices,
-          ...pendingCancelOnReschedule(alarmSnapshot, deviceIDs, deliveryDevices, plan, suppressedByQuietHours, deliveredToDevices),
+          ...pendingCancel,
           // 取り消し前の状態に戻すため、前の取り消しの送り先は持ち越さない
           cancelTargetDeviceIDs: [],
         });
