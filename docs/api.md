@@ -93,7 +93,7 @@ The response is `201 Created` with `"status": "notified"` and `"fire_at": null`;
 
 ### Volume and ringing duration
 
-With `"silent": true` the alarm plays no sound. Its screen still appears at the requested time and the iPhone vibrates (AlarmKit has no setting that turns the vibration off). This was checked on an iPhone in December 2026 with an alarm registered from inside the app; an alarm registered through the API has not been checked on an iPhone yet. The notification that tells you the alarm was registered or canceled makes no sound either.
+With `"silent": true` the alarm plays no sound. Its screen still appears at the requested time and the iPhone vibrates (AlarmKit has no setting that turns the vibration off). This was checked on an iPhone in December 2026 with an alarm registered through the API. The notification that tells you the alarm was registered or canceled makes no sound either.
 
 ```sh
 curl -X POST https://api.signalarm.app/v1/alarms \
