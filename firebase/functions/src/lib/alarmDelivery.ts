@@ -426,10 +426,7 @@ export async function cancelAlarm(
     if (resendOnly && sendablePendingDeviceIDs.length === 0) {
       return null;
     }
-    transaction.update(alarmRef, {
-      cancelPushPendingDeviceIDs: pendingDeviceIDs,
-      ...(pendingDeviceIDs.length === 0 ? { cancelPushPendingFireAt: null } : {}),
-    });
+    transaction.update(alarmRef, { cancelPushPendingDeviceIDs: pendingDeviceIDs });
     if (alarmSnapshot.get("status") !== "canceled") {
       transaction.update(alarmRef, {
         status: "canceled",
