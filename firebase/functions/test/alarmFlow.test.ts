@@ -4273,16 +4273,17 @@ describe("トークンの失効とアラームの取り消し", () => {
     ]);
   });
 
-  it("初めての登録の確定の直後に鳴らさない時間帯へ登録し直され、その取り消しが届かなければ、最後に取り消しを送る", async () => {
+  it("初めての登録の確定の直後に、新しい端末の登録と登録し直しで外れた端末への取り消しが届かなければ、最後に取り消しを送る", async () => {
     await registerDevice("device-a", "fcm-token-a");
-    const issued = await issueQuietToken();
+    const issued = await issueApiToken();
     const alarmID = "7f1f0f52-3f0e-4a39-9d0a-0d5a4c1f2b11";
     const originalRunTransaction = context.deps.firestore.runTransaction.bind(context.deps.firestore);
     const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction").mockImplementationOnce(async (...args) => {
       const result = await originalRunTransaction(...args);
       context.setNow(new Date(TEST_NOW.getTime() + 1000));
-      context.failNextPush();
-      await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
+      await registerDevice("device-b", "fcm-token-b");
+      context.failNextPushForToken("fcm-token-a");
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
       return result;
     });
     try {
@@ -4295,7 +4296,10 @@ describe("トークンの失効とアラームの取り消し", () => {
       transactionSpy.mockRestore();
     }
 
-    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([
+      ["fcm-token-a", { id: alarmID, action: "cancel" }],
+      ["fcm-token-b", { id: alarmID, action: "schedule" }],
+    ]);
     expect(await pendingDeviceIDs(alarmID)).toEqual([]);
   });
 
