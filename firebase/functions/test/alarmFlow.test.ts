@@ -26,6 +26,10 @@ import {
 } from "./helpers.js";
 
 const FIRE_AT = new Date("2026-09-03T07:00:00Z");
+/** 鳴らさない時間帯の設定。23:00〜07:00 (日本時間) */
+const OVERNIGHT = { start_minute: 23 * 60, end_minute: 7 * 60, time_zone: "Asia/Tokyo" };
+/** OVERNIGHT に入る鳴る時刻。03:00 JST */
+const QUIET_FIRE_AT = new Date("2026-09-02T18:00:00Z");
 
 let context: TestContext;
 let appApi: Server;
@@ -2224,16 +2228,12 @@ describe("匿名アカウントの統合", () => {
 });
 
 describe("鳴らさない時間帯", () => {
-  // 23:00〜07:00 (日本時間)
-  const overnight = { start_minute: 23 * 60, end_minute: 7 * 60, time_zone: "Asia/Tokyo" };
-  // 03:00 JST。時間帯に入る
-  const QUIET_FIRE_AT = new Date("2026-09-02T18:00:00Z");
   // 08:00 JST。時間帯の外
   const LOUD_FIRE_AT = new Date("2026-09-02T23:00:00Z");
   const ALARM_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
 
   /** アプリ向け API でトークンの時間帯を設定する (null で外す)。応答を確かめられるよう supertest の Test を返す */
-  function setQuietHours(tokenID: string, quietHours: typeof overnight | null) {
+  function setQuietHours(tokenID: string, quietHours: typeof OVERNIGHT | null) {
     return request(appApi)
       .patch(`/v1/api-tokens/${tokenID}`)
       .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
@@ -2244,7 +2244,7 @@ describe("鳴らさない時間帯", () => {
   it("時間帯に入る要求は 201 で受け付け、端末へは何も配送せず、月間の登録数も消費しない", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
 
     const response = await postFromService(issued.token, {
       fire_at: toIso8601Seconds(QUIET_FIRE_AT),
@@ -2279,7 +2279,7 @@ describe("鳴らさない時間帯", () => {
   it("fire_in で決まる発火時刻も時間帯で判定する", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     // TEST_NOW (09:00 JST) から 18 時間後 = 03:00 JST
     expect((await postFromService(issued.token, { fire_in: 18 * 60 * 60 }).expect(201)).body.suppressed_by_quiet_hours).toBe(
       true,
@@ -2290,7 +2290,7 @@ describe("鳴らさない時間帯", () => {
   it("時間帯の外の要求は今までどおり配送して月間の登録数を消費する", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
 
     expect(
       (await postFromService(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201)).body
@@ -2306,7 +2306,7 @@ describe("鳴らさない時間帯", () => {
     await userRef(context.deps.firestore, context.uid).update({ plan: "pro" });
     const quiet = await issueApiToken("night-quiet");
     const loud = await issueApiToken("always");
-    await setQuietHours(quiet.id, overnight).expect(200);
+    await setQuietHours(quiet.id, OVERNIGHT).expect(200);
 
     expect(
       (await postFromService(loud.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201)).body
@@ -2319,7 +2319,7 @@ describe("鳴らさない時間帯", () => {
   it("届けていた登録を時間帯の中へ再スケジュールすると、端末へ取り消しを送る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
 
     expect(
@@ -2335,7 +2335,7 @@ describe("鳴らさない時間帯", () => {
   it("抑止した登録を時間帯の外へ再スケジュールすると、端末へ登録を送る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     expect(context.sentBatches).toHaveLength(0);
 
@@ -2355,7 +2355,7 @@ describe("鳴らさない時間帯", () => {
   it("取り消しの push が届かなかった後の同じ内容の再送で、取り消しを送り直す", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
     context.failNextPush();
     expect(
@@ -2372,7 +2372,7 @@ describe("鳴らさない時間帯", () => {
   it("取り消しを送る前に止まった登録 (端末へ送ったことのある抑止) の再送でも、取り消しを送る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
     // トランザクションが抑止を書いた後、push の前に関数が止まった状態
     await userRef(context.deps.firestore, context.uid)
@@ -2393,7 +2393,7 @@ describe("鳴らさない時間帯", () => {
   it("端末へ送ったことの無い抑止を別の時刻で時間帯の中へ移しても、push しない", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     // 04:00 JST。同じく時間帯の中
     await postFromService(issued.token, { id: ALARM_ID, fire_at: "2026-09-02T19:00:00Z" }).expect(200);
@@ -2405,7 +2405,7 @@ describe("鳴らさない時間帯", () => {
   it("端末へ届けた後に取り消した登録を同じ id で時間帯の中へ登録し直すと、取り消しを送り直す", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
     // 取り消しの push が届かなかった (端末に登録が残り得る)
     context.failNextPush();
@@ -2423,7 +2423,7 @@ describe("鳴らさない時間帯", () => {
   it("端末へ送ったことの無い抑止を取り消した後、同じ id で時間帯の中へ登録し直しても push しない", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     await request(externalApi)
       .delete(`/v1/alarms/${ALARM_ID}`)
@@ -2440,7 +2440,7 @@ describe("鳴らさない時間帯", () => {
   it("配送の間に別の要求が時間帯の中へ移した時は、読み直した状態で取り消しを送り直す", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     const originalSendPush = context.deps.sendPush;
     // 1 回目の push の間に、同じ id を時間帯の中へ移す要求が先に書き込んだ状態を作る
     context.deps.sendPush = async (messages) => {
@@ -2465,7 +2465,7 @@ describe("鳴らさない時間帯", () => {
   it("登録の書き込みの後に別の要求が端末へ送った記録を書いた時は、読み直した記録で取り消しを送る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     const firestore = context.deps.firestore;
     const originalRunTransaction = firestore.runTransaction.bind(firestore);
     // この要求のトランザクション (送ったことの無い抑止として書く) の直後に、別の要求が
@@ -2489,7 +2489,7 @@ describe("鳴らさない時間帯", () => {
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     const body = { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) };
     await postFromService(issued.token, body).expect(201);
     await setQuietHours(issued.id, null).expect(200);
@@ -2504,7 +2504,7 @@ describe("鳴らさない時間帯", () => {
   it("月間の上限に達していても時間帯に入る要求は受け付け (鳴らさないため数えない)、時間帯の外の要求は 403 で断る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await userRef(context.deps.firestore, context.uid).update({
       monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
     });
@@ -2518,7 +2518,7 @@ describe("鳴らさない時間帯", () => {
   it("月間の上限に達した後に、鳴らさなかった登録を時間帯の外へ移すと 403 で断り、端末へは送らない", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     await userRef(context.deps.firestore, context.uid).update({
       monthlyUsage: { month: "2026-09", scheduledAlarmCount: 50 },
@@ -2552,12 +2552,12 @@ describe("鳴らさない時間帯", () => {
       ).body.api_tokens[0].quiet_hours;
     expect(await listed()).toBeNull();
 
-    const patched = await setQuietHours(issued.id, overnight).expect(200);
+    const patched = await setQuietHours(issued.id, OVERNIGHT).expect(200);
     expect(patched.body.id).toBe(issued.id);
-    expect(patched.body.quiet_hours).toEqual(overnight);
+    expect(patched.body.quiet_hours).toEqual(OVERNIGHT);
     expect(patched.body).not.toHaveProperty("token");
     expect(patched.body).not.toHaveProperty("hash");
-    expect(await listed()).toEqual(overnight);
+    expect(await listed()).toEqual(OVERNIGHT);
 
     await setQuietHours(issued.id, null).expect(200);
     expect(await listed()).toBeNull();
@@ -2565,29 +2565,29 @@ describe("鳴らさない時間帯", () => {
 
   it("PATCH の不正な値は 400、失効済み・存在しないトークンは 404", async () => {
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, { ...overnight, end_minute: overnight.start_minute }).expect(400);
-    await setQuietHours(issued.id, { ...overnight, start_minute: 24 * 60 }).expect(400);
-    await setQuietHours(issued.id, { ...overnight, time_zone: "Mars/Olympus" }).expect(400);
+    await setQuietHours(issued.id, { ...OVERNIGHT, end_minute: OVERNIGHT.start_minute }).expect(400);
+    await setQuietHours(issued.id, { ...OVERNIGHT, start_minute: 24 * 60 }).expect(400);
+    await setQuietHours(issued.id, { ...OVERNIGHT, time_zone: "Mars/Olympus" }).expect(400);
     await request(appApi)
       .patch(`/v1/api-tokens/${issued.id}`)
       .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
       .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
       .send({})
       .expect(400);
-    await setQuietHours("missing-token", overnight).expect(404);
+    await setQuietHours("missing-token", OVERNIGHT).expect(404);
 
     await request(appApi)
       .delete(`/v1/api-tokens/${issued.id}`)
       .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
       .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
       .expect(204);
-    await setQuietHours(issued.id, overnight).expect(404);
+    await setQuietHours(issued.id, OVERNIGHT).expect(404);
   });
 
   it("アラーム履歴に時間帯で鳴らさなかったかが出る", async () => {
     await registerDevice();
     const issued = await issueApiToken();
-    await setQuietHours(issued.id, overnight).expect(200);
+    await setQuietHours(issued.id, OVERNIGHT).expect(200);
     const quiet = await postFromService(issued.token, { fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
     const loud = await postFromService(issued.token, { fire_at: toIso8601Seconds(LOUD_FIRE_AT) }).expect(201);
 
@@ -3539,17 +3539,14 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await cancelAlarm(context.deps, context.uid, alarmID, null, second.id))?.state.status).toBe("canceled");
   });
 
-  /** 03:00 JST。quietToken の時間帯 (23:00〜07:00 JST) に入る */
-  const QUIET_FIRE_AT = new Date("2026-09-02T18:00:00Z");
-
-  /** 23:00〜07:00 JST を鳴らさない時間帯にしたトークンを発行する */
+  /** OVERNIGHT を鳴らさない時間帯にしたトークンを発行する */
   async function issueQuietToken() {
     const issued = await issueApiToken();
     await request(appApi)
       .patch(`/v1/api-tokens/${issued.id}`)
       .set("authorization", `Bearer ${VALID_ID_TOKEN}`)
       .set(APP_CHECK_HEADER, VALID_APP_CHECK_TOKEN)
-      .send({ quiet_hours: { start_minute: 23 * 60, end_minute: 7 * 60, time_zone: "Asia/Tokyo" } })
+      .send({ quiet_hours: OVERNIGHT })
       .expect(200);
     return issued;
   }
@@ -3824,6 +3821,98 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(
       (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get("expiresAt"),
     ).toEqual(expiresAfter(previousFireAt));
+  });
+
+  it("登録し直しの確定の直前に登録された端末を配送先にし、外れた端末への取り消しの未達を残す", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    const sentBefore = context.sentBatches.length;
+
+    await withInterruptionBeforeTransaction(
+      async () => {
+        await registerDevice("device-b", "fcm-token-b");
+        context.failNextPushForToken("fcm-token-a");
+      },
+      () => reschedule(issued.token, alarmID, LATER_FIRE_AT),
+    );
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-b", { id: alarmID, action: "schedule" }]]);
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
+  });
+
+  it("登録し直しの push を送っている間に、ほかの端末の削除と同じ内容の再送で配送先に戻った端末へ、最後に登録を送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    interruptNextPush(async () => {
+      context.setNow(new Date(TEST_NOW.getTime() + 2000));
+      await userRef(context.deps.firestore, context.uid).collection(collections.devices).doc("device-b").delete();
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    });
+    const sentBefore = context.sentBatches.length;
+
+    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+
+    expect(sentSince(sentBefore).filter(([fcmToken]) => fcmToken === "fcm-token-a")).toMatchObject([
+      ["fcm-token-a", { action: "schedule" }],
+      ["fcm-token-a", { action: "cancel" }],
+      ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
+    ]);
+  });
+
+  it("登録し直しの push を送っている間に pro になって新しい時刻が全端末へ届いたら、最後の指示で取り消さない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    interruptNextPush(async () => {
+      context.setNow(new Date(TEST_NOW.getTime() + 2000));
+      await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+      await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+    });
+
+    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+
+    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([
+      ["fcm-token-a", { id: alarmID, action: "schedule" }],
+      ["fcm-token-b", { id: alarmID, action: "schedule" }],
+    ]);
+  });
+
+  it("早い時刻へ登録し直した時の取り消しが届いた後は、前の登録の時刻を残さず、鳴る時刻を過ぎた取り消しを送り直さない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    await reschedule(issued.token, alarmID, FIRE_AT);
+    context.failNextPushForToken("fcm-token-b");
+    await cancelFromService(issued.token, alarmID).expect(200);
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-b"]);
+    context.setNow(FIRE_AT);
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-b", "fcm-token-b");
+
+    expect(sentSince(sentBefore)).toEqual([]);
+  });
+
+  it("取り消しが届かないまま遅い時刻へ登録し直し続けたら、最も遅い前の登録の時刻を未達の時刻にする", async () => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.failNextPushForToken("fcm-token-a");
+    await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get(
+        "cancelPushPendingFireAt",
+      ),
+    ).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
   });
 
   it("登録し直しの push を送っている間に別の要求が書き換えたら、後の世代の未達を消さない", async () => {

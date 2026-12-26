@@ -442,6 +442,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       silent,
       suppressedByQuietHours,
       deliveredToDevices,
+      updatedAt: generation,
     });
     // 抑止したか・送ったことがあるかは、読み直した同じ文書から決める (間に別の要求が書き換えた時に食い違わないため)。
     // 端末へ送ったことの無い抑止は、取り消す登録も無いため push しない (受け付けた結果だけを返す)。
