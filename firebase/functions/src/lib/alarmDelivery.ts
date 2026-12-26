@@ -2,7 +2,7 @@ import type { DocumentSnapshot, Query } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { FieldPath } from "firebase-admin/firestore";
 import type { Message } from "firebase-admin/messaging";
-import { collections, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
+import { collections, type Alarm, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
 import { alarmActionOf, buildAlarmMessage, type PushResult } from "./push.js";
@@ -147,11 +147,13 @@ export async function currentAlarmState(
     .collection(collections.alarms)
     .doc(alarmID)
     .get();
-  if (!snapshot.exists) {
-    return fallback;
-  }
+  return snapshot.exists ? alarmStateOf(snapshot) : fallback;
+}
+
+/** アラームの文書 snapshot (存在するもの) が表す、アラームの状態 */
+function alarmStateOf(snapshot: DocumentSnapshot): AlarmState {
   return {
-    status: (snapshot.get("status") as AlarmStatus | undefined) ?? fallback.status,
+    status: snapshot.get("status") as AlarmStatus,
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
     silent: snapshot.get("silent") === true,
@@ -252,22 +254,87 @@ function deliveryRecordOf(deps: Deps, delivery: PushResult) {
   };
 }
 
-/** 最後に送った push の配送結果を、アラームの delivery に上書きで記録する (冪等) */
+/**
+ * 登録の要求で最後に送った push の配送結果 delivery を、アラームの delivery に上書きで記録する (冪等)。
+ * 文書がその登録の世代 generation (updatedAt) のままなら、届いた端末を cancelPushPendingDeviceIDs からも外す。
+ * 送っている間に別の要求が登録し直した・取り消した時は、後の世代の未達を消さないよう外さない。devices は送り先を選んだ端末
+ */
 export async function recordDelivery(
   deps: Deps,
   uid: string,
   alarmID: string,
+  generation: Timestamp,
+  devices: RegisteredDevice[],
   delivery: PushResult,
 ): Promise<void> {
-  await userRef(deps.firestore, uid)
-    .collection(collections.alarms)
-    .doc(alarmID)
-    .update({ delivery: deliveryRecordOf(deps, delivery) });
+  const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
+  await deps.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(alarmRef);
+    transaction.update(alarmRef, {
+      delivery: deliveryRecordOf(deps, delivery),
+      ...(current.exists && (current.get("updatedAt") as Timestamp).isEqual(generation)
+        ? { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, devices, delivery) }
+        : {}),
+    });
+  });
 }
 
 /** アラームの文書 alarmSnapshot の、取り消しの push が届いていない端末の id (alarms の cancelPushPendingDeviceIDs)。無ければ空 */
 function pendingDeviceIDsOf(alarmSnapshot: DocumentSnapshot): string[] {
   return (alarmSnapshot.get("cancelPushPendingDeviceIDs") as string[] | undefined) ?? [];
+}
+
+/** アラームの文書 alarmSnapshot の未達の端末の id から、端末 devices へ送った結果 delivery で届いた端末を除いたもの */
+function undeliveredDeviceIDsOf(
+  alarmSnapshot: DocumentSnapshot,
+  devices: RegisteredDevice[],
+  delivery: PushResult,
+): string[] {
+  return pendingDeviceIDsOf(alarmSnapshot).filter(
+    (deviceID) =>
+      !devices.some((device) => device.deviceId === deviceID && delivery.deliveredFCMTokens.includes(device.fcmToken)),
+  );
+}
+
+/**
+ * 既にあるアラーム alarmSnapshot を同じ id で登録し直す時に保存する、取り消しの未達の記録。
+ * 登録し直しでは、鳴らさない時間帯に入る登録なら全端末へ、そうでなければ配送先 (deliveryTargets) から外れた端末へ取り消しを送る (devicePushesOf)。
+ * その端末と、前の取り消しが届いていない端末を未達にする。新しい登録を送る配送先は、送り直しで新しい登録を消さないよう除く。
+ * deviceIDs は登録済みの全端末の id (push を送れない端末を含む)、devices はそのうち push を送れる端末。
+ * push を送れない端末を足すのは、どのプランでも取り消しを送る、鳴らさない時間帯に入る登録の時だけ。
+ * deliveredToDevices が false (端末へ送ったことの無い抑止) なら、取り消す登録が端末に無いため未達は無い
+ */
+export function pendingCancelOnReschedule(
+  alarmSnapshot: DocumentSnapshot,
+  deviceIDs: string[],
+  devices: RegisteredDevice[],
+  plan: Plan,
+  suppressedByQuietHours: boolean,
+  deliveredToDevices: boolean,
+): Pick<Alarm, "cancelPushPendingDeviceIDs" | "cancelPushPendingFireAt"> {
+  const previousPendingDeviceIDs = pendingDeviceIDsOf(alarmSnapshot);
+  const scheduleTargetIDs = suppressedByQuietHours ? [] : deliveryTargets(devices, plan).map((device) => device.deviceId);
+  const pendingDeviceIDs = deliveredToDevices
+    ? [
+        ...new Set([
+          ...(suppressedByQuietHours ? deviceIDs : devices.map((device) => device.deviceId)),
+          ...previousPendingDeviceIDs,
+        ]),
+      ].filter((deviceID) => !scheduleTargetIDs.includes(deviceID))
+    : [];
+  const previousFireAt = alarmSnapshot.get("fireAt") as Timestamp;
+  const previousPendingFireAt = alarmSnapshot.get("cancelPushPendingFireAt") as Timestamp | null | undefined;
+  return {
+    cancelPushPendingDeviceIDs: pendingDeviceIDs,
+    cancelPushPendingFireAt:
+      pendingDeviceIDs.length === 0
+        ? null
+        : previousPendingDeviceIDs.length > 0 &&
+            previousPendingFireAt &&
+            previousPendingFireAt.toMillis() > previousFireAt.toMillis()
+          ? previousPendingFireAt
+          : previousFireAt,
+  };
 }
 
 /** 取り消しを確定させて配送した結果 (`cancelAlarm` の戻り値) */
@@ -283,6 +350,7 @@ export interface CanceledAlarm {
  * 取り消し済みでも push を送り直す。何度呼んでも状態は取り消し済みに収束する。
  * 取り消しが届いていない端末は cancelPushPendingDeviceIDs に持つ。取り消しの確定と同時に、その時点で登録済みの全端末
  * (FCM が登録されていないと返して送り先から外れている端末を含み、取り消した端末を除く) を入れ、push が届いた端末から外す。
+ * 登録し直した時の取り消しが届いていない端末 (pendingCancelOnReschedule) は、文書が消えていても引き継ぐ。
  * 届かなかった端末と、配送結果を書く前に処理が止まった時の端末は残り、トークンの失効の送り直し (cancelPendingAlarms) と
  * 端末の登録し直し (resendPendingCancels) で送り直す。送っている途中の端末にも取り消しの push が 2 回届くことがあるが、
  * 取り消しは冪等で状態は取り消し済みに収まるため引き受ける。
@@ -328,7 +396,9 @@ export async function cancelAlarm(
     ).docs;
     const deviceIDs = deviceDocs.map((doc) => doc.id);
     const pendingDeviceIDs = (
-      alarmSnapshot.get("status") !== "canceled" ? deviceIDs : pendingDeviceIDsOf(alarmSnapshot)
+      alarmSnapshot.get("status") !== "canceled"
+        ? [...new Set([...deviceIDs, ...pendingDeviceIDsOf(alarmSnapshot)])]
+        : pendingDeviceIDsOf(alarmSnapshot)
     ).filter((deviceID) => deviceID !== reportingDeviceID);
     // push を送れない端末 (fcmToken が null) と文書の無い端末は、未達のまま残すが送り先にはならない
     const sendablePendingDeviceIDs = pendingDeviceIDs.filter((deviceID) =>
@@ -409,12 +479,7 @@ export async function cancelAlarm(
     }
     transaction.update(alarmRef, {
       delivery: deliveryRecordOf(deps, delivered.delivery),
-      cancelPushPendingDeviceIDs: pendingDeviceIDsOf(current).filter(
-        (deviceID) =>
-          !devices.some(
-            (device) => device.deviceId === deviceID && delivered.delivery.deliveredFCMTokens.includes(device.fcmToken),
-          ),
-      ),
+      cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, devices, delivered.delivery),
     });
   });
   return delivered;
@@ -444,13 +509,20 @@ function scheduledAlarmsQuery(deps: Deps, uid: string, tokenID: string, now: Dat
 }
 
 /**
- * ユーザー uid のアラームのうち、鳴る時刻が now より後で、push を送れる端末 devices のどれかに取り消しが届いていないものの問い合わせ
- * (送っている途中のものを含む)。push を送れない端末にだけ届いていないものは含まない。devices は 1 台以上 (空の一覧では問い合わせを作れない)。
- * 複合インデックス (cancelPushPendingDeviceIDs, fireAt) と、tokenId で絞る時の (tokenId, cancelPushPendingDeviceIDs, fireAt) を
- * firestore.indexes.json に置く。array-contains-any に渡せる値は 30 個までで、端末の上限 (MAX_DEVICES_PER_USER) はそれより少ない
+ * ユーザー uid のアラームのうち、時刻 fireAtField が now より後で、push を送れる端末 devices のどれかに取り消しが届いていないものの問い合わせ
+ * (送っている途中のものを含む)。取り消したものと、登録し直した時の取り消しが届いていないもの (status は scheduled) の両方を含む。
+ * fireAtField は、アラームの今の鳴る時刻 (fireAt) か、端末に残り得る前の登録の鳴る時刻 (cancelPushPendingFireAt)。
+ * push を送れない端末にだけ届いていないものは含まない。devices は 1 台以上 (空の一覧では問い合わせを作れない)。
+ * 複合インデックス (cancelPushPendingDeviceIDs, fireAtField) と、canceledPendingCancelsQuery の分を firestore.indexes.json に置く。array-contains-any に渡せる値は 30 個までで、端末の上限 (MAX_DEVICES_PER_USER) はそれより少ない
  * (https://firebase.google.com/docs/firestore/query-data/queries#array-contains-any )
  */
-function pendingCancelsQuery(deps: Deps, uid: string, devices: RegisteredDevice[], now: Date): Query {
+function pendingCancelsQuery(
+  deps: Deps,
+  uid: string,
+  devices: RegisteredDevice[],
+  fireAtField: "fireAt" | "cancelPushPendingFireAt",
+  now: Date,
+): Query {
   return userRef(deps.firestore, uid)
     .collection(collections.alarms)
     .where(
@@ -458,12 +530,29 @@ function pendingCancelsQuery(deps: Deps, uid: string, devices: RegisteredDevice[
       "array-contains-any",
       devices.map((device) => device.deviceId),
     )
-    .where("fireAt", ">", Timestamp.fromDate(now));
+    .where(fireAtField, ">", Timestamp.fromDate(now));
+}
+
+/**
+ * トークン tokenID で登録し、鳴る時刻が now より後の、取り消し済みのアラームのうち、取り消しが届いていないもの (pendingCancelsQuery) の問い合わせ。
+ * 登録し直した時の取り消しが届いていないものは、取り消し前のアラーム (scheduledAlarmsQuery) に入るため、二重に数えないよう除く。
+ * 複合インデックス (tokenId, status, cancelPushPendingDeviceIDs, fireAt) を firestore.indexes.json に置く
+ */
+function canceledPendingCancelsQuery(
+  deps: Deps,
+  uid: string,
+  devices: RegisteredDevice[],
+  tokenID: string,
+  now: Date,
+): Query {
+  return pendingCancelsQuery(deps, uid, devices, "fireAt", now)
+    .where("tokenId", "==", tokenID)
+    .where("status", "==", "canceled");
 }
 
 /**
  * トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消していないものと、push を送れる端末のどれかに取り消しが
- * 届いていないもの (pendingCancelsQuery) の数を pending_alarm_count に、そのうち取り消していないものだけの数を scheduled_alarm_count に入れて返す。
+ * 届いていないもの (canceledPendingCancelsQuery) の数を pending_alarm_count に、そのうち取り消していないものだけの数を scheduled_alarm_count に入れて返す。
  * 取り消しが届かない間は、取り消しを確定させても合計は変わらず、取り消していないものの数だけが減る。
  * push を送れない端末にだけ届いていない取り消しは数えない。数えると失効の画面のやり直しが終わらないため
  * (https://github.com/bannzai/Signalarm/issues/265 )。その端末が登録し直されれば、また数える
@@ -483,7 +572,7 @@ export async function countPendingAlarms(
         [
           scheduledAlarmsQuery(deps, uid, tokenID, now),
           ...(devices.length > 0
-            ? [pendingCancelsQuery(deps, uid, devices, now).where("tokenId", "==", tokenID)]
+            ? [canceledPendingCancelsQuery(deps, uid, devices, tokenID, now)]
             : []),
         ].map(async (query) => (await transaction.get(query.count())).data().count),
       );
@@ -498,7 +587,7 @@ export async function countPendingAlarms(
 
 /**
  * トークン tokenID で登録して、まだ鳴っていないアラームのうち、取り消し前のものと、push を送れる端末のどれかに取り消しが届いていないもの
- * (pendingCancelsQuery) を、取り消し前のものを先に、それぞれ鳴る時刻の早い順に合わせて最大 PENDING_ALARM_PAGE_SIZE 件取り消し、
+ * (canceledPendingCancelsQuery) を、取り消し前のものを先に、それぞれ鳴る時刻の早い順に合わせて最大 PENDING_ALARM_PAGE_SIZE 件取り消し、
  * 端末へ取り消しの push を送る。対象にした件数を返す。
  * 取り消しが届いたアラームは問い合わせに出なくなるため、何度呼んでも残りだけを取り消す (冪等)。
  * push を送れない端末にだけ届いていない取り消しは対象にせず、残ったままになる。
@@ -515,8 +604,7 @@ export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: stri
     ...scheduled.docs,
     ...(scheduled.size < PENDING_ALARM_PAGE_SIZE && devices.length > 0
       ? (
-          await pendingCancelsQuery(deps, uid, devices, now)
-            .where("tokenId", "==", tokenID)
+          await canceledPendingCancelsQuery(deps, uid, devices, tokenID, now)
             .orderBy("fireAt", "asc")
             .limit(PENDING_ALARM_PAGE_SIZE - scheduled.size)
             .get()
@@ -528,8 +616,58 @@ export async function cancelPendingAlarms(deps: Deps, uid: string, tokenID: stri
 }
 
 /**
- * ユーザー uid のまだ鳴っていないアラームのうち、push を送れる端末のどれかに取り消しが届いていないもの (pendingCancelsQuery) の
- * 取り消しの push を、鳴る時刻の早い順に最大 PENDING_ALARM_PAGE_SIZE 件送り直す。端末が登録された時に呼ぶ。
+ * 登録し直した時の取り消しの push が届いていない、取り消し前のアラーム alarmID について、届いていない端末のうち push を送れるものへ取り消しを送り、
+ * 届いた端末を cancelPushPendingDeviceIDs から外す。アラーム自体は取り消さない。
+ * delivery は書かない (配送先への登録の結果を、別の端末への取り消しの結果で上書きしないため)。
+ * 送っている間に別の要求がアラームを書き換えた時は、その要求の登録を後から届いた取り消しで消さないよう、書き換えた後の指示を同じ端末へ送る。
+ * 取り消し済みか、送れる未達の端末が無ければ何もしない (冪等)
+ */
+async function resendCancelsOfScheduledAlarm(deps: Deps, uid: string, alarmID: string): Promise<void> {
+  const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
+  const snapshot = await alarmRef.get();
+  if (!snapshot.exists || snapshot.get("status") !== "scheduled") {
+    return;
+  }
+  const devices = await listDevices(deps.firestore, uid);
+  const recipients = devices.filter((device) => pendingDeviceIDsOf(snapshot).includes(device.deviceId));
+  if (recipients.length === 0) {
+    return;
+  }
+  const delivery = await deliver(
+    deps,
+    uid,
+    recipients.map((device) => ({
+      device,
+      alarm: { ...alarmPushOf(alarmID, alarmStateOf(snapshot)), action: "cancel", fireAt: null },
+    })),
+  );
+  const latest = await deps.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(alarmRef);
+    if (current.exists && (current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
+      transaction.update(alarmRef, { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, recipients, delivery) });
+      return null;
+    }
+    return current.exists ? current : null;
+  });
+  if (latest) {
+    await deliver(
+      deps,
+      uid,
+      devicePushesOf(
+        devices,
+        await currentPlan(deps.firestore, uid, deps.now()),
+        alarmPushOf(alarmID, alarmStateOf(latest)),
+        [],
+        true,
+      ).filter(({ device }) => recipients.includes(device)),
+    );
+  }
+}
+
+/**
+ * ユーザー uid のアラームのうち、push を送れる端末のどれかに取り消しが届いていないもの (pendingCancelsQuery) の取り消しの push を送り直す。
+ * 対象は、アラームの今の鳴る時刻か、端末に残り得る前の登録の鳴る時刻が、まだ来ていないもの。前の登録より早い時刻へ登録し直すと、
+ * 今の鳴る時刻を過ぎた後にも前の登録が鳴り得るため。それぞれ早い順に最大 PENDING_ALARM_PAGE_SIZE 件ずつ送る。端末が登録された時に呼ぶ。
  * push を送れない端末にだけ届いていない間の失効は、残りを 0 件と数えてアプリのやり直しを終わらせる (countPendingAlarms) ため、
  * ここで送り直さないと取り消しが届かない。届いたアラームは対象から外れるため、何度呼んでも残りだけを送り直す (冪等)
  */
@@ -538,12 +676,21 @@ export async function resendPendingCancels(deps: Deps, uid: string): Promise<voi
   if (devices.length === 0) {
     return;
   }
-  await Promise.all(
-    (
-      await pendingCancelsQuery(deps, uid, devices, deps.now())
-        .orderBy("fireAt", "asc")
+  const now = deps.now();
+  const snapshots = await Promise.all(
+    (["fireAt", "cancelPushPendingFireAt"] as const).map((fireAtField) =>
+      pendingCancelsQuery(deps, uid, devices, fireAtField, now)
+        .orderBy(fireAtField, "asc")
         .limit(PENDING_ALARM_PAGE_SIZE)
-        .get()
-    ).docs.map((doc) => cancelAlarm(deps, uid, doc.id, null, null, true)),
+        .get(),
+    ),
+  );
+  await Promise.all(
+    // 両方の問い合わせに出るアラームへ 2 回送らない
+    [...new Map(snapshots.flatMap((snapshot) => snapshot.docs).map((doc) => [doc.id, doc])).values()].map((doc) =>
+      doc.get("status") === "canceled"
+        ? cancelAlarm(deps, uid, doc.id, null, null, true)
+        : resendCancelsOfScheduledAlarm(deps, uid, doc.id),
+    ),
   );
 }

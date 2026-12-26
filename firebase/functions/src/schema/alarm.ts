@@ -58,11 +58,18 @@ export const alarmSchema = z.object({
    */
   deliveredToDevices: z.boolean().optional(),
   /**
-   * 取り消しの push がまだ届いていない端末の id (devices の文書の id)。入れる・外す条件は cancelAlarm。
+   * 取り消しの push がまだ届いていない端末の id (devices の文書の id)。入れる・外す条件は cancelAlarm と、同じ id で登録し直した時の pendingCancelOnReschedule。
+   * status が scheduled でも、登録し直した時に取り消しを送る端末 (鳴らさない時間帯に入る登録の全端末・配送先から外れた端末) に届いていなければ残る。
    * トークンの失効の送り直しと、端末の登録し直しで、取り消しの push を送り直す相手にする。端末の文書が消えても残し、同じ id で登録し直した時に送る。
    * 既存ドキュメントには無いフィールドのため optional。無い時は空と同じ
    */
   cancelPushPendingDeviceIDs: z.array(z.string()).optional(),
+  /**
+   * 同じ id で登録し直した時に取り消しが未達の端末 (cancelPushPendingDeviceIDs) に残り得る、前の登録の鳴る時刻のうち最も遅いもの。未達が無ければ null。
+   * 前の登録より早い時刻へ登録し直した時に、fireAt を過ぎても、この時刻までは端末の登録し直しで取り消しを送り直す。
+   * 登録し直していないアラームには無いフィールドのため optional。無い時は、端末に残り得る登録の時刻は fireAt と同じ
+   */
+  cancelPushPendingFireAt: timestampSchema.nullable().optional(),
   /**
    * 取り消しを確定した時に登録済みだった端末の id (取り消した端末を含む)。status が canceled の時だけ意味を持ち、同じ id で登録し直した時に空にする。
    * 送れる端末のすべてに届いた取り消しをもう一度送る時の送り先にし、取り消しの後に初めて登録した端末 (アラームが届いていない) へは送らない。
