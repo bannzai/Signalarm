@@ -3838,7 +3838,10 @@ describe("トークンの失効とアラームの取り消し", () => {
       () => reschedule(issued.token, alarmID, LATER_FIRE_AT),
     );
 
-    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-b", { id: alarmID, action: "schedule" }]]);
+    expect(sentSince(sentBefore)).toMatchObject([
+      ["fcm-token-a", { id: alarmID, action: "cancel" }],
+      ["fcm-token-b", { id: alarmID, action: "schedule" }],
+    ]);
     expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
   });
 
