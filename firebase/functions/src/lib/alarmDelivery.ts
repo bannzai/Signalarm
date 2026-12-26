@@ -536,8 +536,8 @@ function scheduledAlarmsQuery(deps: Deps, uid: string, tokenID: string, now: Dat
  * (送っている途中のものを含む)。取り消したものと、登録し直した時の取り消しが届いていないもの (status は scheduled) の両方を含む。
  * fireAtField は、アラームの今の鳴る時刻 (fireAt) か、端末に残り得る前の登録の鳴る時刻 (cancelPushPendingFireAt)。
  * push を送れない端末にだけ届いていないものは含まない。devices は 1 台以上 (空の一覧では問い合わせを作れない)。
- * 複合インデックスは、status で絞る fireAt の問い合わせの (status, cancelPushPendingDeviceIDs, fireAt) と、(cancelPushPendingDeviceIDs, cancelPushPendingFireAt)、
- * canceledPendingCancelsQuery の分を firestore.indexes.json に置く。array-contains-any に渡せる値は 30 個までで、端末の上限 (MAX_DEVICES_PER_USER) はそれより少ない
+ * 複合インデックスは、status で絞る fireAt の問い合わせの (cancelPushPendingDeviceIDs, status, fireAt) と、
+ * (cancelPushPendingDeviceIDs, cancelPushPendingFireAt) を firestore.indexes.json に置く。array-contains-any に渡せる値は 30 個までで、端末の上限 (MAX_DEVICES_PER_USER) はそれより少ない
  * (https://firebase.google.com/docs/firestore/query-data/queries#array-contains-any )
  */
 function pendingCancelsQuery(
@@ -560,7 +560,8 @@ function pendingCancelsQuery(
 /**
  * トークン tokenID で登録し、鳴る時刻が now より後の、取り消し済みのアラームのうち、取り消しが届いていないもの (pendingCancelsQuery) の問い合わせ。
  * 登録し直した時の取り消しが届いていないものは、取り消し前のアラーム (scheduledAlarmsQuery) に入るため、二重に数えないよう除く。
- * 複合インデックス (tokenId, status, cancelPushPendingDeviceIDs, fireAt) を firestore.indexes.json に置く
+ * 鳴る時刻 (fireAt) を過ぎたものは、前の登録がまだ鳴り得ても数えない。失効の残り件数は、まだ鳴っていないアラームの数を表すため。
+ * それらの取り消しは、失効の後も端末の登録し直し (resendPendingCancels) で送り直す
  */
 function canceledPendingCancelsQuery(
   deps: Deps,
