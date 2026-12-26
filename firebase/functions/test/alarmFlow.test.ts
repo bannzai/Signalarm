@@ -3742,9 +3742,11 @@ describe("トークンの失効とアラームの取り消し", () => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
     const newFireAt = new Date(LATER_FIRE_AT.getTime() + 60 * 1000);
-    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
     context.setNow(new Date(TEST_NOW.getTime() + 2000));
-    interruptNextPush(() => reschedule(issued.token, alarmID, newFireAt));
+    interruptNextPush(async () => {
+      await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+      await reschedule(issued.token, alarmID, newFireAt);
+    });
     const sentBefore = context.sentBatches.length;
 
     await resendPendingCancels(context.deps, context.uid);
@@ -3760,9 +3762,11 @@ describe("トークンの失効とアラームの取り消し", () => {
   it("取り消しを送り直している間に、同じ内容の再送でその端末が配送先に戻ったら、最後に登録を送る", async () => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
-    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
     context.setNow(new Date(TEST_NOW.getTime() + 2000));
-    interruptNextPush(() => reschedule(issued.token, alarmID, LATER_FIRE_AT));
+    interruptNextPush(async () => {
+      await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    });
     const sentBefore = context.sentBatches.length;
 
     await resendPendingCancels(context.deps, context.uid);
@@ -3917,6 +3921,85 @@ describe("トークンの失効とアラームの取り消し", () => {
         "cancelPushPendingFireAt",
       ),
     ).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
+  });
+
+  it("取り消しが未達の端末が pro への変更で配送先になった後に登録し直したら、取り消しではなく今の登録を送る", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-a", "fcm-token-a");
+
+    expect(sentSince(sentBefore)).toMatchObject([
+      ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
+    ]);
+    expect(await pendingDeviceIDs(alarmID)).toEqual([]);
+  });
+
+  it("配送先になった端末でも、今の登録の鳴る時刻を過ぎていれば、残っている前の登録を取り消す", async () => {
+    // このトークンに鳴らさない時間帯は無く、FIRE_AT より早い時刻として使う
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, QUIET_FIRE_AT);
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+    context.setNow(QUIET_FIRE_AT);
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-a", "fcm-token-a");
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+  });
+
+  it("遅い時刻へ登録し直した時の取り消しが未達でも、前の登録が鳴る時刻を過ぎたら送り直さない", async () => {
+    await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+    context.setNow(FIRE_AT);
+    const sentBefore = context.sentBatches.length;
+
+    await registerDevice("device-a", "fcm-token-a");
+
+    expect(sentSince(sentBefore)).toEqual([]);
+  });
+
+  it("未達の端末が自分でアラームを取り消して未達が無くなったら、前の登録の時刻も消す", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+    await userRef(context.deps.firestore, context.uid).collection(collections.devices).doc("device-b").delete();
+
+    await cancelFromApp(alarmID, { device_id: "device-a" }).expect(200);
+
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).data(),
+    ).toMatchObject({ cancelPushPendingDeviceIDs: [], cancelPushPendingFireAt: null });
+  });
+
+  it("時間帯の外へ登録し直した時に push を送れない端末は、未達に入れない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    await clearFCMTokens(context.uid, ["fcm-token-a"]);
+
+    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+
+    expect(await pendingDeviceIDs(alarmID)).toEqual([]);
+  });
+
+  it("鳴る時刻を過ぎたアラームに残る前の登録の取り消しは、前の登録の早い順に PENDING_ALARM_PAGE_SIZE 件までで、残りは次の登録で送る", async () => {
+    await registerDevice();
+    // id の順と前の登録の時刻の順を逆にし、id が最も小さいアラームの前の登録を最後に鳴らす
+    await saveAlarmsOverPageSize((index) => ({
+      fireAt: Timestamp.fromDate(TEST_NOW),
+      status: "scheduled",
+      cancelPushPendingDeviceIDs: ["device-1"],
+      cancelPushPendingFireAt: Timestamp.fromDate(
+        new Date(FIRE_AT.getTime() + (PENDING_ALARM_PAGE_SIZE - index) * 60 * 1000),
+      ),
+    }));
+
+    await registerDevice();
+    expect(await pendingDeviceIDs(numberedAlarmID(0))).toEqual(["device-1"]);
+    expect(await pendingDeviceIDs(numberedAlarmID(1))).toEqual([]);
+
+    await registerDevice();
+    expect(await pendingDeviceIDs(numberedAlarmID(0))).toEqual([]);
   });
 
   it("登録し直しの push を送っている間に別の要求が書き換えたら、後の世代の未達を消さない", async () => {

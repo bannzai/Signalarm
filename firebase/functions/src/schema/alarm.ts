@@ -67,7 +67,7 @@ export const alarmSchema = z.object({
   /**
    * 同じ id で登録し直した時に取り消しが未達の端末 (cancelPushPendingDeviceIDs) に残り得る、前の登録の鳴る時刻のうち最も遅いもの。未達が無ければ null。
    * 前の登録より早い時刻へ登録し直した時に、fireAt を過ぎても、この時刻までは端末の登録し直しで取り消しを送り直す。
-   * 登録し直していないアラームには無いフィールドのため optional。無い時は、端末に残り得る登録の時刻は fireAt と同じ
+   * 登録し直しも取り消しもしていないアラームと、このフィールドを足す前に取り消したアラームには無いため optional。無い時は null と同じ
    */
   cancelPushPendingFireAt: timestampSchema.nullable().optional(),
   /**
