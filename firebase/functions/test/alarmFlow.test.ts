@@ -4192,6 +4192,39 @@ describe("トークンの失効とアラームの取り消し", () => {
         }),
     );
     expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
+    // 配送結果も、後の世代のもの (失敗) を先の世代の成功で上書きしない
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get("delivery"),
+    ).toMatchObject({ successCount: 0, failureCount: 1 });
+  });
+
+  it("送り直した取り消しが届かず、結果を書く直前にさらに別の要求が書き換えても、端末に残り得る登録の時刻を未達に残す", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueQuietToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    const originalRunTransaction = context.deps.firestore.runTransaction.bind(context.deps.firestore);
+    const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction");
+    interruptNextPush(async () => {
+      context.setNow(new Date(TEST_NOW.getTime() + 1000));
+      await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
+      interruptNextPush(async () => {
+        context.failNextPush();
+        transactionSpy.mockImplementationOnce(async (...args) => {
+          context.setNow(new Date(TEST_NOW.getTime() + 2000));
+          context.failNextPush();
+          await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
+          return originalRunTransaction(...args);
+        });
+      });
+    });
+    try {
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    } finally {
+      transactionSpy.mockRestore();
+    }
+
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
+    expect(await pendingFireAt(alarmID)).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
   });
 
   it("登録し直しの push が、割り込んだ鳴らさない時間帯への登録の取り消しより後に届き、送り直した取り消しも届かなければ、端末の登録し直しで送る", async () => {

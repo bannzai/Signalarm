@@ -325,16 +325,25 @@ function deliveryRecordOf(deps: Deps, delivery: PushResult) {
 
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
- * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する
+ * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
+ * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
  */
 export async function recordDelivery(deps: Deps, uid: string, alarmID: string, delivered: CurrentDelivery): Promise<void> {
   const alarmRef = userRef(deps.firestore, uid).collection(collections.alarms).doc(alarmID);
   await deps.firestore.runTransaction(async (transaction) => {
     const current = await transaction.get(alarmRef);
-    transaction.update(alarmRef, {
-      delivery: deliveryRecordOf(deps, delivered.delivery),
-      ...(current.exists ? pendingCancelAfterDelivery(current, delivered) : {}),
-    });
+    if (!current.exists) {
+      throw new Error(`alarm ${alarmID} was deleted before its delivery was recorded`);
+    }
+    const update = {
+      ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt)
+        ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
+        : {}),
+      ...pendingCancelAfterDelivery(current, delivered),
+    };
+    if (Object.keys(update).length > 0) {
+      transaction.update(alarmRef, update);
+    }
   });
 }
 
@@ -345,8 +354,8 @@ function pendingDeviceIDsOf(alarmSnapshot: DocumentSnapshot): string[] {
 
 /**
  * アラームの文書 alarmSnapshot の取り消しの未達の記録を、最後に送った指示の結果 delivered で更新する分。純粋関数。
- * 文書が最後に送った状態の世代 (updatedAt。同じ内容の再送でも進む) のままの時だけ、配送結果で更新する。
- * その後に別の要求が登録し直した・取り消した時は、後の世代の未達を消さないよう、更新する分は空にする。
+ * 未達から外すのは、文書が最後に送った状態の世代 (updatedAt。同じ内容の再送でも進む) のままの時だけにする。
+ * その後に別の要求が登録し直した・取り消した時は、後の世代の未達を消さないよう、足す端末と時刻だけを更新し、無ければ空にする。
  * 送り直しを打ち切った時 (reachedAttemptLimit) は、どの指示が最後に届いたか分からないため、送った端末をすべて未達に足し、
  * 送った登録と今の登録のうち最も遅い鳴る時刻まで、今の指示を送り直す。
  * 指示が届いた端末は未達から外す。送り直す前にこの要求が登録を送った端末 (superseded) へ、最後に送った取り消しが届かなかった時は、
@@ -375,19 +384,21 @@ function pendingCancelAfterDelivery(
       ),
     };
   }
-  if (!(alarmSnapshot.get("updatedAt") as Timestamp).isEqual(state.updatedAt)) {
-    return {};
-  }
+  const isCurrentGeneration = (alarmSnapshot.get("updatedAt") as Timestamp).isEqual(state.updatedAt);
   const undelivered = pushes.filter(({ device }) => !delivery.deliveredFCMTokens.includes(device.fcmToken));
   const remaining = superseded.filter(
     ({ device, alarm }) =>
       alarm.fireAt !== null &&
       undelivered.some((push) => push.alarm.action === "cancel" && push.device.deviceId === device.deviceId),
   );
+  if (!isCurrentGeneration && remaining.length === 0) {
+    return {};
+  }
   const pendingDeviceIDs = [
     ...new Set([
       ...pendingDeviceIDsOf(alarmSnapshot).filter(
         (deviceID) =>
+          !isCurrentGeneration ||
           !pushes.some((push) => push.device.deviceId === deviceID && !undelivered.includes(push)),
       ),
       ...remaining.map(({ device }) => device.deviceId),
