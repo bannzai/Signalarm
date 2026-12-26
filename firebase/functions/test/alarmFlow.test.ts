@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import { DocumentReference, FieldValue, GrpcStatus, type Query, Timestamp } from "firebase-admin/firestore";
+import { DocumentReference, FieldValue, GrpcStatus, Query, Timestamp } from "firebase-admin/firestore";
 import type { TokenMessage } from "firebase-admin/messaging";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -3910,17 +3910,151 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(sentSince(sentBefore)).toEqual([]);
   });
 
-  it("取り消しが届かないまま遅い時刻へ登録し直し続けたら、最も遅い前の登録の時刻を未達の時刻にする", async () => {
+  /** テストのユーザーのアラーム alarmID の、取り消しが未達の端末に残り得る前の登録の鳴る時刻 */
+  async function pendingFireAt(alarmID: string): Promise<Timestamp | null> {
+    return (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get(
+      "cancelPushPendingFireAt",
+    );
+  }
+
+  it("端末ごとに残り得る登録の時刻が違う時は、最も遅い時刻を未達の時刻にする", async () => {
+    const issued = await issueQuietToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.failNextPush();
+    await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
+
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a", "device-b"]);
+    expect(await pendingFireAt(alarmID)).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
+  });
+
+  it("取り消しも届かなかったアラームを登録し直したら、取り消した登録と前の登録のうち遅い時刻を未達の時刻にする", async () => {
+    const issued = await issueQuietToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.failNextPush();
+    await cancelFromService(issued.token, alarmID).expect(200);
+    context.failNextPush();
+    await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
+
+    expect(await pendingFireAt(alarmID)).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
+  });
+
+  it("前から未達の端末に今の登録も届いていたら、登録し直しの取り消しが届かなくても、今の登録の時刻まで送り直す", async () => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
-    context.failNextPushForToken("fcm-token-a");
-    await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+    await userRef(context.deps.firestore, context.uid).collection(collections.devices).doc("device-b").delete();
+    // 配送先になった device-a へ今の登録が届いた後、未達から外す前に、別の端末の登録と登録し直しが確定した形にする
+    interruptNextPush(async () => {
+      context.setNow(new Date(TEST_NOW.getTime() + 2000));
+      // 登録の時の送り直しと、登録し直しの取り消しの両方を失敗させる
+      context.failNextPushForToken("fcm-token-a");
+      await registerDevice("device-c", "fcm-token-c");
+      context.failNextPushForToken("fcm-token-a");
+      await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+    });
+    await resendPendingCancels(context.deps, context.uid);
 
-    expect(
-      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()).get(
-        "cancelPushPendingFireAt",
-      ),
-    ).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
+    expect(await pendingFireAt(alarmID)).toEqual(Timestamp.fromDate(LATER_FIRE_AT));
+  });
+
+  it("鳴らさない時間帯の中で遅い時刻へ動かした時は、端末に届いていないその時刻を未達の時刻にしない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueQuietToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    const laterQuietFireAt = new Date(QUIET_FIRE_AT.getTime() + 24 * 60 * 60 * 1000);
+    context.failNextPushForToken("fcm-token-a");
+    await reschedule(issued.token, alarmID, laterQuietFireAt);
+    context.failNextPushForToken("fcm-token-a");
+    await reschedule(issued.token, alarmID, laterQuietFireAt);
+
+    expect(await pendingDeviceIDs(alarmID)).toEqual(["device-a"]);
+    expect(await pendingFireAt(alarmID)).toEqual(Timestamp.fromDate(FIRE_AT));
+  });
+
+  it("未達の端末のアプリで取り消したら、取り消しの確定と同時に、前の登録の時刻も消す", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+    await userRef(context.deps.firestore, context.uid).collection(collections.devices).doc("device-b").delete();
+    const originalRunTransaction = context.deps.firestore.runTransaction.bind(context.deps.firestore);
+    const transactionSpy = vi
+      .spyOn(context.deps.firestore, "runTransaction")
+      .mockImplementationOnce(originalRunTransaction)
+      // 確定の後、配送結果を書く前に処理が止まった形にする
+      .mockRejectedValueOnce(new Error("stopped"));
+    try {
+      await expect(cancelAlarm(context.deps, context.uid, alarmID, "device-a")).rejects.toThrow("stopped");
+    } finally {
+      transactionSpy.mockRestore();
+    }
+
+    expect(await pendingDeviceIDs(alarmID)).toEqual([]);
+    expect(await pendingFireAt(alarmID)).toBeNull();
+  });
+
+  it("登録し直しの確定の直後に、pro になって別の登録し直しが全端末へ届いたら、その登録を取り消さない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await registerDevice("device-b", "fcm-token-b");
+    const newFireAt = new Date(LATER_FIRE_AT.getTime() + 60 * 1000);
+    const originalRunTransaction = context.deps.firestore.runTransaction.bind(context.deps.firestore);
+    const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction").mockImplementationOnce(async (...args) => {
+      const result = await originalRunTransaction(...args);
+      context.setNow(new Date(TEST_NOW.getTime() + 2000));
+      await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+      await reschedule(issued.token, alarmID, newFireAt);
+      return result;
+    });
+    const sentBefore = context.sentBatches.length;
+    try {
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    } finally {
+      transactionSpy.mockRestore();
+    }
+
+    expect(sentSince(sentBefore)).toMatchObject([
+      ["fcm-token-a", { action: "schedule", fire_at: toIso8601Seconds(newFireAt) }],
+      ["fcm-token-b", { action: "schedule", fire_at: toIso8601Seconds(newFireAt) }],
+      ["fcm-token-a", { action: "schedule", fire_at: toIso8601Seconds(newFireAt) }],
+      ["fcm-token-b", { action: "schedule", fire_at: toIso8601Seconds(newFireAt) }],
+    ]);
+  });
+
+  it("送り直しが端末を読んだ直後に、新しい端末の登録と登録し直しで配送先から外れた端末へは、登録ではなく取り消しを送る", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    const originalGet = Query.prototype.get;
+    const queryReadSpy = vi.spyOn(Query.prototype, "get").mockImplementationOnce(async function (this: Query) {
+      const snapshot = await originalGet.call(this);
+      context.setNow(new Date(TEST_NOW.getTime() + 1000));
+      await registerDevice("device-b", "fcm-token-b");
+      context.failNextPushForToken("fcm-token-a");
+      await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+      return snapshot;
+    });
+    try {
+      await resendPendingCancels(context.deps, context.uid);
+    } finally {
+      queryReadSpy.mockRestore();
+    }
+
+    expect(sentSince(context.sentBatches.length - 1)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+    expect(await pendingDeviceIDs(alarmID)).toEqual([]);
+  });
+
+  it("取り消しを送り直している間にアラームの文書が消えたら、送り直さず、文書も作り直さない", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+    const alarmRef = userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID);
+    interruptNextPush(() => alarmRef.delete());
+    const sentBefore = context.sentBatches.length;
+
+    await resendPendingCancels(context.deps, context.uid);
+
+    expect(sentSince(sentBefore)).toMatchObject([["fcm-token-a", { id: alarmID, action: "cancel" }]]);
+    expect((await alarmRef.get()).exists).toBe(false);
   });
 
   it("取り消しが未達の端末が pro への変更で配送先になった後に登録し直したら、取り消しではなく今の登録を送る", async () => {

@@ -20,6 +20,7 @@ import { buildMonthlyLimitNoticeMessage, buildNotificationOnlyMessage } from "..
 import { isInQuietHours } from "../lib/quietHours.js";
 import { createRateLimiter, createRecentKeys, type RateLimit } from "../lib/rateLimit.js";
 import {
+  currentPlan,
   expiresAtOf,
   findUserByApiToken,
   listDeviceDocs,
@@ -325,19 +326,20 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const userDocRef = userRef(deps.firestore, uid);
     const alarmRef = userDocRef.collection(collections.alarms).doc(alarmId);
 
+    // この要求の世代。文書の updatedAt に書き、配送結果を記録する時に別の要求が書き換えていないかを比べる
+    const generation = Timestamp.fromDate(now);
+
     // 月間上限の判定と書き込みを同じトランザクションで行う。
     // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録 (端末では鳴らさない) で、内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
-    // この要求の世代。文書の updatedAt に書き、配送結果を記録する時に別の要求が書き換えていないかを比べる
-    const generation = Timestamp.fromDate(now);
     // 配送先の判定に使うプランも、月間上限と同じスナップショットから決めて読み直さない
-    const { limitExceeded, created, plan, deliveredToDevices, deliveryDevices } = await deps.firestore.runTransaction(async (transaction) => {
+    const { limitExceeded, created, plan, deliveredToDevices, sendableDevices } = await deps.firestore.runTransaction(async (transaction) => {
       const user = await activeUser(transaction, userDocRef, tokenId);
       const alarmSnapshot = await transaction.get(alarmRef);
       // 未達の記録と push の送り先を同じ端末から決め、最初に読んだ後に登録された端末も漏らさないよう、同じトランザクションで読み直す
       const deviceDocs = await listDeviceDocs(deps.firestore, uid, transaction);
       const deviceIDs = deviceDocs.map((doc) => doc.id);
-      const deliveryDevices = sendableDevicesOf(deviceDocs);
+      const sendableDevices = sendableDevicesOf(deviceDocs);
       // pro は失効日時を過ぎていない間だけ (失効の webhook が遅れても上限を解除したままにしない)
       const plan = effectivePlan(user, now);
       // この id の登録を端末へ送ったことがあり、端末に残り得るか (alarms の deliveredToDevices)。
@@ -362,21 +364,21 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         // 先に送った push の遅れて届いた結果で、この再送の未達を消さないよう世代も進める
         transaction.update(alarmRef, {
           updatedAt: generation,
-          ...pendingCancelOnReschedule(alarmSnapshot, deviceIDs, deliveryDevices, plan, suppressedByQuietHours, deliveredToDevices),
+          ...pendingCancelOnReschedule(alarmSnapshot, deviceIDs, sendableDevices, plan, suppressedByQuietHours, deliveredToDevices),
         });
         return {
           limitExceeded: null,
           created: false,
           plan,
           deliveredToDevices,
-          deliveryDevices,
+          sendableDevices,
         };
       }
 
       if (!suppressedByQuietHours) {
         const limitExceeded = consumeMonthlyLimit(transaction, userDocRef, user, plan, now);
         if (limitExceeded) {
-          return { limitExceeded, created: false, plan, deliveredToDevices, deliveryDevices };
+          return { limitExceeded, created: false, plan, deliveredToDevices, sendableDevices };
         }
       }
 
@@ -384,7 +386,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         const pendingCancel = pendingCancelOnReschedule(
           alarmSnapshot,
           deviceIDs,
-          deliveryDevices,
+          sendableDevices,
           plan,
           suppressedByQuietHours,
           deliveredToDevices,
@@ -413,7 +415,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           // 取り消し前の状態に戻すため、前の取り消しの送り先は持ち越さない
           cancelTargetDeviceIDs: [],
         });
-        return { limitExceeded: null, created: false, plan, deliveredToDevices, deliveryDevices };
+        return { limitExceeded: null, created: false, plan, deliveredToDevices, sendableDevices };
       }
       const alarm: Alarm = {
         title,
@@ -430,7 +432,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         deliveredToDevices,
       };
       transaction.set(alarmRef, alarm);
-      return { limitExceeded: null, created: true, plan, deliveredToDevices, deliveryDevices };
+      return { limitExceeded: null, created: true, plan, deliveredToDevices, sendableDevices };
     });
     if (limitExceeded) {
       await rejectLimitExceeded(deps, devices, plan, limitExceeded);
@@ -454,17 +456,19 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         .json(alarmResponse(alarmId, state, { successCount: 0, failureCount: 0, errors: [], deliveredFCMTokens: [], unregisteredFCMTokens: [] }));
       return;
     }
+    // 確定の後に別の要求が書き換えていたら、その要求の登録をこの要求の時点の端末とプランで取り消さないよう読み直す
+    const overwritten = !state.updatedAt.isEqual(generation);
     const { state: deliveredState, delivery } = await deliverCurrentState(
       deps,
       uid,
       alarmId,
-      deliveryDevices,
-      plan,
+      overwritten ? await listDevices(deps.firestore, uid) : sendableDevices,
+      overwritten ? await currentPlan(deps.firestore, uid, now) : plan,
       state,
       [],
-      !created,
+      !created || overwritten,
     );
-    await recordDelivery(deps, uid, alarmId, generation, deliveryDevices, delivery);
+    await recordDelivery(deps, uid, alarmId, generation, sendableDevices, delivery);
 
     res.status(created ? 201 : 200).json(alarmResponse(alarmId, deliveredState, delivery));
   });
