@@ -3487,6 +3487,9 @@ describe("トークンの失効とアラームの取り消し", () => {
               updatedAt: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 60 * 1000)),
               cancelPushPendingDeviceIDs: ["device-1"],
             });
+          } else {
+            // 新しい世代の取り消しの送り直しも届かなかった形にする
+            context.failNextPush();
           }
           return context.deps.sendPush(messages);
         },
@@ -3807,6 +3810,8 @@ describe("トークンの失効とアラームの取り消し", () => {
       await registerDevice("device-b", "fcm-token-b");
       context.failNextPushForToken("fcm-token-a");
       await reschedule(issued.token, alarmID, FIRE_AT);
+      // 送り直しの取り消しも届かなかった形にする
+      interruptNextPush(async () => context.failNextPushForToken("fcm-token-a"));
     });
 
     await reschedule(issued.token, alarmID, FIRE_AT);
@@ -3950,6 +3955,7 @@ describe("トークンの失効とアラームの取り消し", () => {
       await registerDevice("device-c", "fcm-token-c");
       context.failNextPushForToken("fcm-token-a");
       await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+      interruptNextPush(async () => context.failNextPushForToken("fcm-token-a"));
     });
     await resendPendingCancels(context.deps, context.uid);
 
@@ -4270,7 +4276,7 @@ describe("トークンの失効とアラームの取り消し", () => {
   it("初めての登録の確定の直後に鳴らさない時間帯へ登録し直され、その取り消しが届かなければ、最後に取り消しを送る", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueQuietToken();
-    const alarmID = "first-registration";
+    const alarmID = "7f1f0f52-3f0e-4a39-9d0a-0d5a4c1f2b11";
     const originalRunTransaction = context.deps.firestore.runTransaction.bind(context.deps.firestore);
     const transactionSpy = vi.spyOn(context.deps.firestore, "runTransaction").mockImplementationOnce(async (...args) => {
       const result = await originalRunTransaction(...args);
