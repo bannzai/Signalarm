@@ -643,11 +643,15 @@ async function resendCancelsOfScheduledAlarm(deps: Deps, uid: string, alarmID: s
   );
   const latest = await deps.firestore.runTransaction(async (transaction) => {
     const current = await transaction.get(alarmRef);
-    if (current.exists && (current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
-      transaction.update(alarmRef, { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, recipients, delivery) });
+    if (!current.exists) {
       return null;
     }
-    return current.exists ? current : null;
+    if (!(current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
+      return current;
+    }
+    transaction.update(alarmRef, { cancelPushPendingDeviceIDs: undeliveredDeviceIDsOf(current, recipients, delivery) });
+    // 同じ内容の再送は updatedAt を変えずに、配送先に戻った端末を未達から外して登録を送る
+    return recipients.every((device) => pendingDeviceIDsOf(current).includes(device.deviceId)) ? null : current;
   });
   if (latest) {
     await deliver(

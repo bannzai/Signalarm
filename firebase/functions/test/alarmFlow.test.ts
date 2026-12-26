@@ -3760,6 +3760,22 @@ describe("トークンの失効とアラームの取り消し", () => {
     ]);
   });
 
+  it("取り消しを送り直している間に、同じ内容の再送でその端末が配送先に戻ったら、最後に登録を送る", async () => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
+    interruptNextPush(() => reschedule(issued.token, alarmID, LATER_FIRE_AT));
+    const sentBefore = context.sentBatches.length;
+
+    await resendPendingCancels(context.deps, context.uid);
+
+    expect(sentSince(sentBefore).filter(([fcmToken]) => fcmToken === "fcm-token-a")).toMatchObject([
+      ["fcm-token-a", { action: "schedule" }],
+      ["fcm-token-a", { action: "cancel" }],
+      ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
+    ]);
+  });
+
   it("登録し直しの push を送っている間に別の要求が書き換えたら、後の世代の未達を消さない", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueQuietToken();
