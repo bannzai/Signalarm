@@ -97,6 +97,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, newer)
+        XCTAssertEqual(store.scheduleCount, 1, "古い指示は、登録してから戻すのではなく、一度も登録しない")
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.fireAt), [newer])
     }
 
@@ -114,6 +115,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
 
         XCTAssertTrue(store.alarms.isEmpty)
+        XCTAssertEqual(store.scheduleCount, 0)
     }
 
     /// 登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得る。失敗しても、後から届く古い登録は捨てる
@@ -128,6 +130,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
 
         XCTAssertTrue(store.alarms.isEmpty)
+        XCTAssertEqual(store.scheduleCount, 0)
     }
 
     /// 同じ世代の指示は送り直しなので反映する (前の反映が失敗していても、送り直しで登録できる)
@@ -543,6 +546,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
         try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
         XCTAssertTrue(store.alarms.isEmpty)
+        XCTAssertEqual(store.scheduleCount, 1, "取り消しの後に届いた古い登録は、一度も登録しない")
     }
 
     /// アプリでの取り消しの後に登録し直した指示が先に届いていれば、遅れた取り消しの応答で消さない
