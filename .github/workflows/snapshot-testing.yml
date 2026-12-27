@@ -40,7 +40,7 @@ jobs:
     # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
     runs-on: xcode-27
     # 60: 比較の失敗と撮り直しまでの実測が約 29 分 (https://github.com/bannzai/Signalarm/actions/runs/52131397030 )。全部の画面が違う時は、
-    # 1 枚につき最大 10 秒の待ち (AppScreenSnapshotTests.swift) が比較と撮り直しで計 80 回足され、約 13 分延びる
+    # AppScreenSnapshotTests.swift の deadline までの待ちが、比較と撮り直しの両方で全部の画像の分だけ足される
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

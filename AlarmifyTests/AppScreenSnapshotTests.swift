@@ -16,7 +16,8 @@ struct AppScreenSnapshotTests {
     private let sampleDate = Date(timeIntervalSince1970: 1_780_000_000)
 
     /// content を simulator の window に height ポイントの高さで出し、ライトとダークのそれぞれで screenName の基準画像と比べる。
-    /// 一致するまで上限の時間だけ待ち、それでも違う時と基準画像が無い時にテストを失敗させる
+    /// 一致するまで上限の時間だけ待ち、それでも違う時と基準画像が無い時にテストを失敗させる。
+    /// height は、1 画面で見える範囲を撮る画面では iPhone 17 の画面の高さ (874)、下端まで撮る画面では見本のデータで中身が切れない高さの見当にする
     private func expectMatchesBaseline(content: some View, screenName: String, height: CGFloat) async throws {
         for (appearanceName, userInterfaceStyle) in [("light", UIUserInterfaceStyle.light), ("dark", .dark)] {
             let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))

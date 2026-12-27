@@ -1,13 +1,13 @@
 import Foundation
 
-/// バックエンドを起動せずに API トークン画面を動作確認するための、メモリ上のスタブ。
-/// 開発者メニューからのみ有効化する (`.claude/rules/debug-menu-for-verification.md`)
+/// バックエンドを起動せずに画面を動作確認・撮影するための、メモリ上のスタブ。
+/// アプリの操作では開発者メニューからのみ有効化し (`.claude/rules/debug-menu-for-verification.md`)、画面の snapshot テストは `AccountSession.showSampleAccount(fixedNow:)` で有効化する
 actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     /// 無料プランで同時に持てる API トークンの数 (functions/src/lib/plan.ts の planLimits.free.apiTokens と同じ)。
     /// 上限に達した時のペイウォール表示をバックエンド無しで確認できるよう、スタブも同じ上限で 403 を返す
     static let freePlanAPITokenLimit = 1
 
-    /// 履歴の見本の日時の基準。nil なら呼ばれた時の時刻。画面の snapshot テストが、撮る時刻で表示を変えないために固定する
+    /// 履歴の見本の日時の基準。nil なら呼ばれた時の時刻
     private let fixedNow: Date?
     private var tokens: [APIToken] = []
     private var registeredFCMRegistrationToken: String?
@@ -20,6 +20,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     /// 受け取ったお問い合わせ (送信順)
     private(set) var contactInquiries: [ContactInquiry] = []
 
+    /// fixedNow は履歴の見本の日時の基準で、撮る時刻で表示を変えたくない画面の snapshot テストが渡す
     init(fixedNow: Date? = nil) {
         self.fixedNow = fixedNow
     }
