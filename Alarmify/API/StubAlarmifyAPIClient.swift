@@ -131,7 +131,7 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     }
 
     /// スタブはサーバーのアラームを持たないため、本物のサーバーがテストアラームに返すのと同じ 404 を投げる
-    func cancelAlarm(id: UUID) async throws {
+    func cancelAlarm(id: UUID) async throws -> Date? {
         throw AlarmifyAPIError.server(statusCode: 404, code: AlarmifyAPIError.alarmNotFoundCode, message: "Alarm not found")
     }
 

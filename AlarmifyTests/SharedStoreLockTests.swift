@@ -49,6 +49,15 @@ final class SharedStoreLockTests: XCTestCase {
         XCTAssertLessThan(elapsed, .seconds(5))
     }
 
+    /// ロックファイルを開けない時 (置き場のディレクトリが無い) も、ロックなしで実行する
+    func testWithLockAcrossSuspensionRunsTheBodyWhenTheFileCannotBeOpened() async {
+        let isRun = await SharedStoreLock(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/missing.lock")
+        ).withLockAcrossSuspension { true }
+
+        XCTAssertTrue(isRun)
+    }
+
     func testWithLockWithoutAFileRunsTheBodyDirectly() {
         XCTAssertEqual(SharedStoreLock(fileURL: nil).withLock { 42 }, 42)
     }

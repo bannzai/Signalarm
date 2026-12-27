@@ -27,9 +27,7 @@ struct SharedStoreLock: Sendable {
     /// body をロックの中で実行する。ロックファイルを開けない・ロックできない場合はロックなしで実行する
     /// (書き込みを止めるより、まれな競合で 1 件を失う方を選ぶ)。同じロックの中で再びこの関数を呼ぶと自分を待ち続けるため、入れ子にしない
     func withLock<T>(_ body: () throws -> T) rethrows -> T {
-        guard let fileURL else { return try body() }
-        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-        guard descriptor >= 0 else { return try body() }
+        guard let descriptor = openLockFile() else { return try body() }
         defer { close(descriptor) }
         guard flock(descriptor, LOCK_EX) == 0 else { return try body() }
         defer { flock(descriptor, LOCK_UN) }
@@ -41,16 +39,22 @@ struct SharedStoreLock: Sendable {
     /// - Parameter timeout: 待つ上限。既定の 10 秒は、Notification Service Extension が通知を書き換えられる約 30 秒
     ///   (https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension ) の中で、待った後の反映にも時間を残すための値
     func withLockAcrossSuspension<T>(timeout: Duration = .seconds(10), _ body: () async throws -> T) async rethrows -> T {
-        guard let fileURL else { return try await body() }
-        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-        guard descriptor >= 0 else { return try await body() }
+        guard let descriptor = openLockFile() else { return try await body() }
         // 閉じるとロックも外れる
         defer { close(descriptor) }
         let deadline = ContinuousClock.now + timeout
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+            // 20 ミリ秒は、待つ上限 (既定 10 秒) に対して無視できる遅れで、待つ間の再試行を 1 秒に 50 回に抑える値
             guard errno == EWOULDBLOCK || errno == EINTR, ContinuousClock.now < deadline,
                   (try? await Task.sleep(for: .milliseconds(20))) != nil else { break }
         }
         return try await body()
+    }
+
+    /// ロックファイルを開き (無ければ作り)、呼び出し側が閉じる記述子を返す。ロックファイルが無い構成か、開けない時は nil
+    private func openLockFile() -> Int32? {
+        guard let fileURL else { return nil }
+        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        return descriptor >= 0 ? descriptor : nil
     }
 }

@@ -1423,11 +1423,14 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
         return try result.get()
     }
     /// アプリからの取り消しの記録。`cancelAlarmError` があればそれを投げる
-    func cancelAlarm(id: UUID) async throws {
+    func cancelAlarm(id: UUID) async throws -> Date? {
         if let cancelAlarmError {
             throw cancelAlarmError
         }
+        return cancelAlarmGeneration
     }
+    /// `cancelAlarm` が返す取り消しの世代。nil は世代を返さない前の版のサーバー
+    var cancelAlarmGeneration: Date?
     /// `cancelAlarm` が投げるエラー。nil なら記録に成功する。テストの始めに設定し、呼び出しの途中では変えない
     var cancelAlarmError: Error?
     /// 今月の利用数。`respondMonthlyUsage` が返すまで待たせる
@@ -1636,6 +1639,33 @@ final class AppCancelRecordTests: XCTestCase {
     func testRecordedCancelShowsNoError() async {
         let message = await recordAppCancel(alarmID: UUID(), client: OrderedResponseAPIClient())
         XCTAssertNil(message)
+    }
+
+    /// サーバーが返した取り消しの世代をこの端末に記録し、それより古い指示を受け入れなくする
+    func testRecordedCancelRemembersTheGeneration() async {
+        let client = OrderedResponseAPIClient()
+        let alarmID = UUID()
+        let generation = Date(timeIntervalSince1970: 1_788_418_800)
+        client.cancelAlarmGeneration = generation
+        let noLock = SharedStoreLock(fileURL: nil)
+        let generations = AlarmGenerationStore(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "AppCancelRecordTests.\(UUID().uuidString).json"),
+            lock: noLock
+        )
+
+        let message = await recordAppCancel(alarmID: alarmID, client: client, dependencies: AlarmSchedulerDependencies(
+            registeredAlarms: { [] },
+            schedule: { _, _, _, _ in },
+            cancel: { _ in },
+            userDefaults: UserDefaults(suiteName: "AppCancelRecordTests.\(UUID().uuidString)")!,
+            storeLock: noLock,
+            applyLock: noLock,
+            generations: generations,
+            now: { generation }
+        ))
+
+        XCTAssertNil(message)
+        XCTAssertFalse(generations.accept(generation: generation.addingTimeInterval(-1), id: alarmID, now: generation))
     }
 
     /// サーバーに無いアラームと見なすのは、404 で code が alarm_not_found の応答だけ。

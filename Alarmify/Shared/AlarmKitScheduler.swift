@@ -179,6 +179,17 @@ enum AlarmKitScheduler {
         }
     }
 
+    /// アプリで取り消したアラームの、サーバーが確定した取り消しの世代 generation を記録し、この端末から消す。
+    /// サーバーは取り消した端末へ取り消しの push を送らないため、ここで記録しないと、遅れて届いた古い登録を捨てられない。
+    /// 応答を待つ間に古い登録が届いていれば、それも消す。取り消しより新しい指示を受け入れ済みなら何もしない。何度呼んでも結果は同じ
+    static func confirmAppCancel(id: UUID, generation: Date, dependencies: AlarmSchedulerDependencies = .live) async {
+        await dependencies.applyLock.withLockAcrossSuspension {
+            guard dependencies.generations.accept(generation: generation, id: id, now: dependencies.now()) else { return }
+            // 既に消し終えたアラームの取り消しは失敗し得る
+            try? cancel(id: id, dependencies: dependencies)
+        }
+    }
+
     static func cancel(id: UUID, dependencies: AlarmSchedulerDependencies = .live) throws {
         try dependencies.cancel(id)
         AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock).remove(id: id)

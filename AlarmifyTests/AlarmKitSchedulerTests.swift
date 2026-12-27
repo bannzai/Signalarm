@@ -88,6 +88,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
     }
 
+    /// 取り消しより古い登録が後から届いても、アラームを登録しない
     func testStaleScheduleAfterCancelIsNotRegistered() async throws {
         try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:01.000Z"), dependencies: dependencies)
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
@@ -170,6 +171,41 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let afterRetention = now.addingTimeInterval(AlarmGenerationStore.retention + 1)
         XCTAssertTrue(generations.accept(generation: afterRetention, id: other, now: afterRetention))
         XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: afterRetention))
+    }
+
+    /// アプリで取り消した端末には取り消しの push が届かない。サーバーの応答を待つ間に届いた古い登録は消し、その後に届いた古い登録は捨てる
+    func testStaleScheduleAroundAppCancelIsNotRegistered() async throws {
+        let stale = scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z")
+        try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z").updatedAt), dependencies: dependencies)
+        XCTAssertTrue(store.alarms.isEmpty)
+
+        try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
+        XCTAssertTrue(store.alarms.isEmpty)
+    }
+
+    /// アプリでの取り消しの後に登録し直した指示が先に届いていれば、遅れた取り消しの応答で消さない
+    func testAppCancelDoesNotRemoveTheNewerSchedule() async throws {
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.125Z"), dependencies: dependencies)
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z").updatedAt), dependencies: dependencies)
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
+    }
+
+    /// 記録のファイルの中身が壊れていれば作り直し、その後は新旧を比べられる
+    func testCorruptedGenerationsAreRebuilt() throws {
+        let generations = generations!
+        try Data("broken".utf8).write(to: XCTUnwrap(generations.fileURL))
+
+        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
+        XCTAssertFalse(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
+    }
+
+    /// 記録の置き場が無い構成では、新旧を比べずに受け入れる
+    func testGenerationsWithoutAFileAcceptEverything() {
+        let generations = AlarmGenerationStore(fileURL: nil, lock: noLock)
+        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
+        XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
     }
 
     /// 記録のファイルが一時的に読めない間は指示を受け入れ、読めるようになった後は、読めなくなる前の記録と比べる

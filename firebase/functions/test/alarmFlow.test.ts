@@ -4100,11 +4100,24 @@ describe("トークンの失効とアラームの取り消し", () => {
     const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
     await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
     const sentBefore = context.sentBatches.length;
+    // 登録し直した時に、この端末へ送った取り消しの世代
+    const canceledGeneration = (
+      await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()
+    ).get("updatedAt") as Timestamp;
 
     await registerDevice("device-a", "fcm-token-a");
 
     expect(sentSince(sentBefore)).toMatchObject([
-      ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
+      [
+        "fcm-token-a",
+        {
+          id: alarmID,
+          action: "schedule",
+          fire_at: toIso8601Seconds(LATER_FIRE_AT),
+          // 前の取り消しが遅れて届いても端末が捨てられるよう、取り消しより新しい世代で送る
+          updated_at: new Date(canceledGeneration.toMillis() + 1).toISOString(),
+        },
+      ],
     ]);
     expect(await pendingDeviceIDs(alarmID)).toEqual([]);
   });
@@ -4584,6 +4597,8 @@ describe("アプリからのアラームの取り消し", () => {
       const response = await cancelFromApp(created.body.id, { device_id: "device-1" }).expect(200);
       expect(response.body.status).toBe("canceled");
       expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
+      // push を送らない取り消した端末にも、push と同じ世代を応答で返す
+      expect(response.body.updated_at).toBe(new Date(TEST_NOW.getTime() + 1).toISOString());
     }
     for (const messages of context.sentBatches.slice(1)) {
       expect(messages.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-2"]);

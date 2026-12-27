@@ -801,6 +801,7 @@ function resendPushesOf(
  * 今の指示 (resendPushesOf) を送り、届いた端末を未達の記録から外す。アラーム自体は取り消さない。
  * devices は push を送れる全端末、plan は今のプラン。
  * delivery は書かない (配送先への登録の結果を、別の端末への送り直しの結果で上書きしないため)。
+ * 前に取り消しを送った端末へ今の登録を送ることがあるため、送る前に世代 (updatedAt) を進め、遅れて届いた前の取り消しを端末が古い指示として捨てられるようにする。
  * 送っている間に別の要求がアラームを書き換えた時は、その要求の登録を後から届いた取り消しで消さないよう、書き換えた後の指示を同じ端末へ送る (deliverUntilCurrent)。
  * 何度送っても端末の状態は同じになる (冪等)
  */
@@ -812,7 +813,16 @@ async function resendPendingPushesOfScheduledAlarm(
   plan: Plan,
 ): Promise<void> {
   const recipients = devices.filter((device) => pendingDeviceIDsOf(snapshot).includes(device.deviceId));
-  const state = alarmStateOf(snapshot);
+  const state = await deps.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(snapshot.ref);
+    // 読んだ後に消された・取り消された・登録し直された時は進めない。送った後の読み直し (deliverUntilCurrent) が今の指示を送る
+    if (!current.exists || !(current.get("updatedAt") as Timestamp).isEqual(snapshot.get("updatedAt") as Timestamp)) {
+      return alarmStateOf(snapshot);
+    }
+    const generation = nextGeneration(current, deps.now());
+    transaction.update(snapshot.ref, { updatedAt: generation });
+    return { ...alarmStateOf(snapshot), updatedAt: generation };
+  });
   const delivered = await deliverUntilCurrent(
     deps,
     uid,
