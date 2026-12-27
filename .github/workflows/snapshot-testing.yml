@@ -3,8 +3,8 @@
 # - pull_request (公開サイトだけ)・main への push・workflow_dispatch: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
 # - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げて失敗で終わる (auto-merge-pr.sh が、比べていない run を比較の成功として数えないため。update-baselines.sh は run の成否を見ずに artifact を取り込む)
 # アプリの画面の job は macOS の runner を 5 分以上使うため、PR の push では動かさない (実測は job の timeout-minutes の隣)。
-# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (アプリの画面の描画の入力にならないファイルだけの PR を除く)
-# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/|^firebase/|^scripts/(site|api-proxy|release|store|test)/|^\.claude/|^fastlane/|^AppStoreScreenshots|^Makefile$|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
+# PR では、画面が変わり得ると作業者 (AI) が判断した時に手動で起動し、結果を見て合否を決める (owner の指定: https://github.com/bannzai/Signalarm/issues/327 。起動する条件は AGENTS.md の「検証方法」)。
+# そのため、auto-merge-pr.sh がマージの前に必ず起動する印は付けない
 # 基準画像は simulator・ブラウザ・OS で描画が変わるため、この workflow で撮ったものだけを使う。更新は setup-snapshot-testing skill の
 # update-baselines.sh (artifact を取得して commit・push する) で行う
 name: snapshot-testing
@@ -18,7 +18,7 @@ on:
       update:
         description: 基準画像と比べずに撮り直して artifact に上げる
         type: boolean
-        # false: auto-merge-pr.sh が引数なしで起動した時に、撮り直しではなく比較をさせるため (update-baselines.sh は update=true を渡す)
+        # false: 引数なしで起動した時に、撮り直しではなく比較をさせるため (update-baselines.sh は update=true を渡す)
         default: false
 
 permissions:
