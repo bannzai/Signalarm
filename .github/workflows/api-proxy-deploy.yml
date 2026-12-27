@@ -1,19 +1,17 @@
 name: API 中継 Worker の検証と配信
 
+# 配信は、末尾が .server の tag (例: 202612.21.163000.server) の push で行う。main へのマージだけでは公開しない。
+# 巻き戻しは前の tag を指定して出し直す: gh workflow run api-proxy-deploy.yml --ref <前の .server の tag>
 on:
   push:
-    branches: [main]
-    paths: ['scripts/api-proxy/**', '.github/workflows/api-proxy-deploy.yml']
+    # tag の push では paths が評価されないため、paths で絞らない
+    tags: ['[0-9]+.[0-9]+.[0-9]+.server']
   pull_request:
-    paths: ['scripts/api-proxy/**', '.github/workflows/api-proxy-deploy.yml']
+    paths: ['scripts/api-proxy/**', 'scripts/release/**', '.github/workflows/api-proxy-deploy.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: api-proxy-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   test:
@@ -29,10 +27,15 @@ jobs:
       - run: npm test --prefix scripts/api-proxy
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '.server')
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # 配信の run を tag によらず 1 本ずつ流す。取り消すと、後から付けた tag の配信が先に終わった後に
+    # 遅れた古い tag の配信が本番を戻すことがあるため、取り消さずに順番に流す
+    concurrency:
+      group: api-proxy-deploy
+      cancel-in-progress: false
     # Pages の配信と同じ Cloudflare アカウントの認証を使うため、environment も共有する
     environment:
       name: cloudflare-pages
@@ -41,6 +44,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # tag のコミットが main の履歴に含まれるかを確かめるため、履歴をすべて取る
+          fetch-depth: 0
+      - run: bash scripts/release/check-release-ref.sh server
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
