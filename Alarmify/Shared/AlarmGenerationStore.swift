@@ -31,34 +31,24 @@ struct AlarmGenerationStore: Sendable {
         lock: .appGroup
     )
 
-    /// 世代 generation の指示が、アラーム id で最後に反映した指示より古いか。同じ世代は送り直しなので古くない。記録が無い時と読めない時は false
-    func isStale(generation: Date, id: UUID) -> Bool {
-        lock.withLock {
-            guard let recorded = (try? readRecords())?.first(where: { $0.id == id.uuidString })?.date else { return false }
-            return generation < recorded
-        }
-    }
-
     /// アラーム id で反映した指示の世代 generation を記録する。記録済みの世代の方が新しければそのまま残す (何度呼んでも結果は同じ)。
     /// `retention` を過ぎた記録はここで消す
-    /// - Returns: 記録する前の世代。記録が無かった時と読めない時は nil
+    /// - Returns: 記録する前の世代。記録が無かった時と読めない時は nil。generation より新しければ、この指示は古い (同じ世代は送り直しなので古くない)
     @discardableResult
     func record(generation: Date, id: UUID, now: Date) -> Date? {
-        guard let fileURL else { return nil }
-        return lock.withLock {
+        lock.withLock {
             guard var records = try? readRecords() else { return nil }
             let previous = records.first { $0.id == id.uuidString }?.date
             records.removeAll { $0.id == id.uuidString || $0.date <= now.addingTimeInterval(-Self.retention) }
             records.append(Record(id: id.uuidString, date: max(generation, previous ?? generation)))
-            try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
+            write(records: records)
             return previous
         }
     }
 
     /// 反映できなかった指示の世代 generation の記録を、記録する前の世代 previous (nil なら記録なし) に戻す。
     /// 記録が generation と違う時は、別の指示が書き換えた後なので何もしない
-    func revert(generation: Date, id: UUID, to previous: Date?) {
-        guard let fileURL else { return }
+    func revert(generation: Date, id: UUID, previous: Date?) {
         lock.withLock {
             guard var records = try? readRecords(),
                   let index = records.firstIndex(where: { $0.id == id.uuidString && $0.date == generation }) else { return }
@@ -66,8 +56,14 @@ struct AlarmGenerationStore: Sendable {
             if let previous {
                 records.append(Record(id: id.uuidString, date: previous))
             }
-            try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
+            write(records: records)
         }
+    }
+
+    /// 記録のファイルを records で置き換える。置き場が無い時と書けない時は何もしない
+    private func write(records: [Record]) {
+        guard let fileURL else { return }
+        try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
     }
 
     /// 記録済みの全件。まだ 1 件も記録していない時と、中身が JSON として壊れている時は空。ファイルがあるのに読めない時は throw する

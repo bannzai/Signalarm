@@ -4,6 +4,13 @@ import XCTest
 import os
 @testable import Alarmify
 
+extension AlarmGenerationStore {
+    /// 世代 generation の指示を記録しようとした時に、アラーム id の記録より古いと分かるか。古くなければ generation が記録される
+    func isStale(generation: Date, id: UUID) -> Bool {
+        record(generation: generation, id: id, now: generation).map { generation < $0 } ?? false
+    }
+}
+
 /// `AlarmRequest` → `AlarmKitScheduler.apply` の冪等性と、件数上限対策の整理ロジックのテスト。
 /// AlarmKit 本体には触れず、メモリ上の偽の登録先 (`FakeAlarmStore`) に差し替えて検証する
 final class AlarmKitSchedulerTests: XCTestCase {
@@ -146,6 +153,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         dependencies.schedule = { id, fireDate, title, silent in
             if fireDate == olderFireDate {
                 olderEntered.fulfill()
+                // 新しい登録が、この登録の途中に届いてロックを待ち始めるまでの、テストの待ち時間
                 try await Task.sleep(for: .milliseconds(300))
             }
             try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
@@ -236,18 +244,21 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.scheduleCount, 1)
     }
 
-    /// 反映できなかった世代は前の記録へ戻し、別の指示が書き換えた後の記録は戻さない
+    /// 反映できなかった世代は前の記録へ戻し、別の指示が書き換えた後の記録と、同じ世代の別の id の記録は変えない
     func testRevertRestoresThePreviousGenerationUnlessItWasReplaced() {
         let generations = generations!
         generations.record(generation: now, id: id, now: now)
         let failed = now.addingTimeInterval(2)
         XCTAssertEqual(generations.record(generation: failed, id: id, now: now), now)
-        generations.revert(generation: failed, id: id, to: now)
+        let other = UUID()
+        generations.record(generation: failed, id: other, now: now)
+        generations.revert(generation: failed, id: id, previous: now)
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(1), id: other))
         XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(1), id: id))
         XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
 
         generations.record(generation: now.addingTimeInterval(3), id: id, now: now)
-        generations.revert(generation: failed, id: id, to: now)
+        generations.revert(generation: failed, id: id, previous: now)
         XCTAssertTrue(generations.isStale(generation: failed, id: id))
     }
 

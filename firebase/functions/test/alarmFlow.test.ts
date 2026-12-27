@@ -4198,9 +4198,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
     const sentBefore = context.sentBatches.length;
     // 登録し直した時に、この端末へ送った取り消しの世代
-    const canceledGeneration = (
-      await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get()
-    ).get("updatedAt") as Timestamp;
+    const canceledGeneration = (await alarmSnapshot(alarmID)).get("updatedAt") as Timestamp;
 
     await registerDevice("device-a", "fcm-token-a");
 

@@ -109,15 +109,13 @@ enum AlarmKitScheduler {
                 try await reflect(request: request, dependencies: dependencies)
                 return true
             }
-            if dependencies.generations.isStale(generation: generation, id: request.id) { return false }
             let previous = dependencies.generations.record(generation: generation, id: request.id, now: dependencies.now())
-            // ロックを待ちきれずに実行している時は、上の比較の直後に別のプロセスが新しい世代を記録し得る
             if let previous, generation < previous { return false }
             do {
                 try await reflect(request: request, dependencies: dependencies)
             } catch {
                 if request.action == .schedule {
-                    dependencies.generations.revert(generation: generation, id: request.id, to: previous)
+                    dependencies.generations.revert(generation: generation, id: request.id, previous: previous)
                 }
                 throw error
             }
@@ -199,8 +197,7 @@ enum AlarmKitScheduler {
     /// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
     static func confirmAppCancel(id: UUID, generation: Date, dependencies: AlarmSchedulerDependencies = .live) async {
         await dependencies.applyLock.withLockAcrossSuspension {
-            if dependencies.generations.isStale(generation: generation, id: id) { return }
-            dependencies.generations.record(generation: generation, id: id, now: dependencies.now())
+            if let previous = dependencies.generations.record(generation: generation, id: id, now: dependencies.now()), generation < previous { return }
             // 既に消し終えたアラームの取り消しは失敗し得る
             try? cancel(id: id, dependencies: dependencies)
         }
