@@ -17,11 +17,9 @@ Alerting, Contact points, Add contact point. Choose the **Webhook** integration 
 
 Under **Optional Webhook settings**, enable **Custom Payload** and paste:
 
-{% raw %}
 ```
 {{ coll.Dict "fire_in" 0 "title" (printf "%s: %s" (.Status | toUpper) .CommonLabels.alertname) | data.ToJSON }}
 ```
-{% endraw %}
 
 `coll.Dict` and `data.ToJSON` build the JSON, so an alert name containing a quote or a backslash is escaped correctly. `fire_in: 0` rings within a minute of the alert (the API's minimum lead time is 30 seconds) without any date arithmetic in the template. `.Status` is `firing` or `resolved`; `.CommonLabels.alertname` is the alert rule name.
 
