@@ -3628,8 +3628,8 @@ describe("トークンの失効とアラームの取り消し", () => {
     await registerDevice("device-a", "fcm-token-a");
 
     expect(sentSince(sentBefore)).toEqual([
-      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished" }],
-      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished" }],
+      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished", updated_at: expect.any(String) }],
+      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished", updated_at: expect.any(String) }],
     ]);
     expect(await alarmStatus(alarmID)).toBe("scheduled");
   });
