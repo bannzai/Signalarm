@@ -3791,7 +3791,7 @@ describe("トークンの失効とアラームの取り消し", () => {
   it.each([
     { name: "新しい時刻への登録", fireAt: new Date(LATER_FIRE_AT.getTime() + 60 * 1000) },
     { name: "同じ内容の再送", fireAt: LATER_FIRE_AT },
-  ])("$nameの配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する", async ({ fireAt }) => {
+  ])("配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する: $name", async ({ fireAt }) => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
     context.setNow(new Date(TEST_NOW.getTime() + 2000));
@@ -3817,7 +3817,7 @@ describe("トークンの失効とアラームの取り消し", () => {
       name: "取り消された",
       interrupt: (token: string, alarmID: string) => cancelFromService(token, alarmID).expect(200),
     },
-  ])("取り消しの送り直しのためにアラームを読んだ後に$name時は、世代を進めず、最後にその要求の世代の取り消しを送る", async ({ interrupt }) => {
+  ])("取り消しの送り直しのためにアラームを読んだ後に別の要求が割り込んだ時は、世代を進めず、最後にその要求の世代の取り消しを送る: $name", async ({ interrupt }) => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
     const interruptedAt = new Date(TEST_NOW.getTime() + 2000);
