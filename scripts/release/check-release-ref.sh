@@ -36,7 +36,7 @@ fi
 # tag の push で checkout した時、origin/main が手元に無い・古い場合があるため取り直す
 git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
-if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+if [ "$GITHUB_SHA" != "$(git rev-parse origin/main)" ]; then
   echo "::error::tag ${GITHUB_REF_NAME} のコミット ${GITHUB_SHA} が origin/main に含まれないため配布しない"
   exit 1
 fi
