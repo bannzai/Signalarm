@@ -1,8 +1,8 @@
 import Foundation
 
-/// この端末が最後に反映した指示の世代 (`AlarmRequest.updatedAt`) を、アラームの id ごとに持つ記録。
+/// この端末が最後に反映した指示を、世代 (`AlarmRequest.updatedAt`) と内容ごと、アラームの id ごとに持つ記録。
 /// APNs は同じ端末へ送った通知の順序を入れ替えることがある
-/// (https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns )。後から届いた古い指示を見分けるために使う。
+/// (https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns )。後から届いた古い指示を見分け、古い指示が後から反映を終えた時に新しい指示へ戻すために使う。
 /// app 本体と Notification Service Extension のどちらが受けた指示も同じ記録と比べるため、App Group コンテナに置く。
 /// 他のプロセスが直前に書いた値を必ず読めるよう、UserDefaults (別プロセスの書き込みがいつ見えるかを確かめられていない) ではなく、ロックの中で読み書きするファイルにする
 struct AlarmGenerationStore: Sendable {
@@ -10,12 +10,20 @@ struct AlarmGenerationStore: Sendable {
     /// のため、それより前の世代と比べる指示は届かない
     static let retention: TimeInterval = 30 * 24 * 60 * 60
 
-    /// アラーム 1 つの記録
-    private struct Record: Codable {
+    /// アラーム 1 つの、最後に反映した指示の記録
+    struct Record: Codable, Equatable, Sendable {
         /// アラームの id (UUID の文字列)
         let id: String
-        /// その id で最後に反映した指示の世代
+        /// 指示の世代
         let date: Date
+        /// 登録か取り消しか
+        let action: AlarmRequest.Action
+        /// 登録の発火日時。取り消しでは nil
+        let fireDate: Date?
+        /// 外部サービスが送ったタイトル。タイトルの無い登録と取り消しでは nil
+        let title: String?
+        /// 音を鳴らさない登録か
+        let silent: Bool
     }
 
     /// 記録のファイル。中身は `Record` の配列の JSON で、同じ id の記録は 1 件だけ持つ。
@@ -31,30 +39,38 @@ struct AlarmGenerationStore: Sendable {
         lock: .appGroup
     )
 
-    /// アラーム id で反映した指示の世代 generation を記録する。記録済みの世代の方が新しければそのまま残す (何度呼んでも結果は同じ)。
+    /// アラーム id で最後に反映した指示の記録。記録が無い時と読めない時は nil
+    func latest(id: String) -> Record? {
+        lock.withLock { try? readRecords() }?.first { $0.id == id }
+    }
+
+    /// 反映する指示 record を記録する。同じ id の記録済みの世代の方が新しければそのまま残す (何度呼んでも結果は同じ)。
     /// `retention` を過ぎた記録はここで消す
-    /// - Returns: 記録する前の世代。記録が無かった時と読めない時は nil。generation より新しければ、この指示は古い (同じ世代は送り直しなので古くない)
-    @discardableResult
-    func record(generation: Date, id: UUID, now: Date) -> Date? {
+    /// - Returns: 記録する前の、同じ id の記録。無かった時と読めない時は nil。世代が record より新しければ、record は古い指示 (同じ世代は送り直しなので古くない)
+    func save(record: Record, now: Date) -> Record? {
         lock.withLock {
             guard var records = try? readRecords() else { return nil }
-            let previous = records.first { $0.id == id.uuidString }?.date
-            records.removeAll { $0.id == id.uuidString || $0.date <= now.addingTimeInterval(-Self.retention) }
-            records.append(Record(id: id.uuidString, date: max(generation, previous ?? generation)))
+            let previous = records.first { $0.id == record.id }
+            records.removeAll { $0.id == record.id || $0.date <= now.addingTimeInterval(-Self.retention) }
+            if let previous, record.date < previous.date {
+                records.append(previous)
+            } else {
+                records.append(record)
+            }
             write(records: records)
             return previous
         }
     }
 
-    /// 反映できなかった指示の世代 generation の記録を、記録する前の世代 previous (nil なら記録なし) に戻す。
-    /// 記録が generation と違う時は、別の指示が書き換えた後なので何もしない
-    func revert(generation: Date, id: UUID, previous: Date?) {
+    /// 反映できなかった指示 record の記録を、記録する前の previous (nil なら記録なし) に戻す。
+    /// 記録の世代が record と違う時は、別の指示が書き換えた後なので何もしない
+    func revert(record: Record, previous: Record?) {
         lock.withLock {
             guard var records = try? readRecords(),
-                  let index = records.firstIndex(where: { $0.id == id.uuidString && $0.date == generation }) else { return }
+                  let index = records.firstIndex(where: { $0.id == record.id && $0.date == record.date }) else { return }
             records.remove(at: index)
             if let previous {
-                records.append(Record(id: id.uuidString, date: previous))
+                records.append(previous)
             }
             write(records: records)
         }
