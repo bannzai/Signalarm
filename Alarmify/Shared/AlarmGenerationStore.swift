@@ -10,13 +10,15 @@ struct AlarmGenerationStore: Sendable {
     /// のため、それより前の世代と比べる指示は届かない
     static let retention: TimeInterval = 30 * 24 * 60 * 60
 
-    /// 記録のファイルの中身
-    private struct Contents: Codable {
-        /// アラームの id の文字列をキー、最後に反映した指示の世代を値にした記録
-        var generations: [String: Date] = [:]
+    /// アラーム 1 つの記録
+    private struct Record: Codable {
+        /// アラームの id (UUID の文字列)
+        let id: String
+        /// その id で最後に反映した指示の世代
+        let date: Date
     }
 
-    /// 記録のファイル。中身は `Contents` の JSON。
+    /// 記録のファイル。中身は `Record` の配列の JSON で、同じ id の記録は 1 件だけ持つ。
     /// nil (コンテナが解決できない構成) と読み書きに失敗した時は、比べる記録が無いものとして、どの指示も古くないと答える (アラームを登録しないより、まれな順序の入れ替わりを許す方を選ぶ)。
     /// ファイルがあるのに読めない時は、ほかの id の記録を消さないよう書き戻さない。中身が JSON として壊れている時は、空の記録から作り直す
     let fileURL: URL?
@@ -32,7 +34,7 @@ struct AlarmGenerationStore: Sendable {
     /// 世代 generation の指示が、アラーム id で最後に反映した指示より古いか。同じ世代は送り直しなので古くない。記録が無い時と読めない時は false
     func isStale(generation: Date, id: UUID) -> Bool {
         lock.withLock {
-            guard let recorded = (try? readContents())?.generations[id.uuidString] else { return false }
+            guard let recorded = (try? readRecords())?.first(where: { $0.id == id.uuidString })?.date else { return false }
             return generation < recorded
         }
     }
@@ -42,20 +44,21 @@ struct AlarmGenerationStore: Sendable {
     func record(generation: Date, id: UUID, now: Date) {
         guard let fileURL else { return }
         lock.withLock {
-            guard var contents = try? readContents() else { return }
-            contents.generations = contents.generations.filter { $0.value > now.addingTimeInterval(-Self.retention) }
-            contents.generations[id.uuidString] = max(generation, contents.generations[id.uuidString] ?? generation)
-            try? JSONEncoder().encode(contents).write(to: fileURL, options: .atomic)
+            guard var records = try? readRecords() else { return }
+            let date = max(generation, records.first { $0.id == id.uuidString }?.date ?? generation)
+            records.removeAll { $0.id == id.uuidString || $0.date <= now.addingTimeInterval(-Self.retention) }
+            records.append(Record(id: id.uuidString, date: date))
+            try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
         }
     }
 
-    /// 記録のファイルの中身。まだ 1 件も記録していない時と、中身が JSON として壊れている時は空。ファイルがあるのに読めない時は throw する
-    private func readContents() throws -> Contents {
-        guard let fileURL else { return Contents() }
+    /// 記録済みの全件。まだ 1 件も記録していない時と、中身が JSON として壊れている時は空。ファイルがあるのに読めない時は throw する
+    private func readRecords() throws -> [Record] {
+        guard let fileURL else { return [] }
         do {
-            return try JSONDecoder().decode(Contents.self, from: Data(contentsOf: fileURL))
+            return try JSONDecoder().decode([Record].self, from: Data(contentsOf: fileURL))
         } catch CocoaError.fileReadNoSuchFile, is DecodingError {
-            return Contents()
+            return []
         }
     }
 }
