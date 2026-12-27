@@ -1,4 +1,4 @@
-import type { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
+import type { DocumentData, DocumentReference, Firestore, QueryDocumentSnapshot, Transaction } from "firebase-admin/firestore";
 import { GrpcStatus, Timestamp } from "firebase-admin/firestore";
 import { hashApiToken, hashEquals } from "./apiToken.js";
 import { effectivePlan, monthKey } from "./plan.js";
@@ -109,27 +109,45 @@ export interface RegisteredDevice {
 }
 
 /**
- * push を送れる端末 (FCM トークンを持つ端末) を登録順 (createdAt の昇順) で返す。
- * FCM が登録されていないと返した端末 (fcmToken が null) は、アプリが登録し直すまで含めない。
- * transaction を渡すと、その中の他の読み取りと同じ時点の端末を返す。既定を null にするのは、同じ時点で読む必要があるのが
- * 件数の集計 (countPendingAlarms) だけで、配送先を決める呼び出し元は、送る時点の最新の端末が分かればよいため。
+ * ユーザー uid の登録済みの全端末 (push を送れない端末を含む) の文書を登録順 (createdAt の昇順) で返す。
+ * transaction を渡すと、その中の他の読み取りと同じ時点の端末を返し、null なら呼んだ時点の最新の端末を返す。
  * 一覧取得には必ず limit を付ける (.claude/rules/firestore-db-rules.md)
+ */
+export async function listDeviceDocs(
+  firestore: Firestore,
+  uid: string,
+  transaction: Transaction | null,
+): Promise<QueryDocumentSnapshot[]> {
+  const query = userRef(firestore, uid)
+    .collection(collections.devices)
+    .orderBy("createdAt", "asc")
+    .limit(MAX_DEVICES_PER_USER);
+  return (await (transaction ? transaction.get(query) : query.get())).docs;
+}
+
+/**
+ * 端末の文書 deviceDocs のうち push を送れるもの (FCM トークンを持つ端末) を、同じ順で返す。
+ * FCM が登録されていないと返した端末 (fcmToken が null) は、アプリが登録し直すまで含めない
+ */
+export function sendableDevicesOf(deviceDocs: QueryDocumentSnapshot[]): RegisteredDevice[] {
+  return deviceDocs.flatMap((doc) => {
+    const fcmToken = doc.get("fcmToken");
+    return typeof fcmToken === "string" && fcmToken.length > 0
+      ? [{ deviceId: doc.id, fcmToken, createdAt: doc.get("createdAt") as Timestamp }]
+      : [];
+  });
+}
+
+/**
+ * push を送れる端末 (sendableDevicesOf) を登録順 (createdAt の昇順) で返す。
+ * transaction の扱いは listDeviceDocs と同じ。既定を null にするのは、多くの呼び出し元は、送る時点の最新の端末が分かればよいため
  */
 export async function listDevices(
   firestore: Firestore,
   uid: string,
   transaction: Transaction | null = null,
 ): Promise<RegisteredDevice[]> {
-  const query = userRef(firestore, uid)
-    .collection(collections.devices)
-    .orderBy("createdAt", "asc")
-    .limit(MAX_DEVICES_PER_USER);
-  return (await (transaction ? transaction.get(query) : query.get())).docs.flatMap((doc) => {
-    const fcmToken = doc.get("fcmToken");
-    return typeof fcmToken === "string" && fcmToken.length > 0
-      ? [{ deviceId: doc.id, fcmToken, createdAt: doc.get("createdAt") as Timestamp }]
-      : [];
-  });
+  return sendableDevicesOf(await listDeviceDocs(firestore, uid, transaction));
 }
 
 /**
