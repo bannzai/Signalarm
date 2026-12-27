@@ -118,10 +118,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.scheduleCount, 0)
     }
 
-    /// 登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得る。失敗しても、後から届く古い登録は捨てる
+    /// 登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得る。登録済みの一覧も取得できず失敗として扱っても、後から届く古い登録は捨てる
     func testStaleScheduleAfterFailedCancelIsNotRegistered() async throws {
         var failingCancel = dependencies
         failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+        failingCancel.registeredAlarms = { throw FakeAlarmStore.Failure.unavailable }
         do {
             try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:01.000Z"), dependencies: failingCancel)
             XCTFail("Expected the cancel error to be rethrown")
@@ -374,6 +375,21 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
     }
 
+    /// 取り消しのエラーは、消すアラームが登録済みの一覧に無ければ適用できたと報告し、残っていれば失敗として投げて報告する
+    func testCancelFailureIsReportedOnlyWhenTheAlarmRemains() async throws {
+        var failingCancel = dependencies
+        failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+        try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: failingCancel)
+        XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.applied])
+
+        store.alarms[id] = .init(fireDate: now.addingTimeInterval(600), title: "Deploy finished", isAlerting: false)
+        do {
+            try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: failingCancel)
+            XCTFail("Expected the cancel error to be rethrown")
+        } catch {}
+        XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.failed])
+    }
+
     /// 重なった別の反映が同じ日時で登録し終えていれば、登録のエラーを失敗として扱わない
     func testScheduleFailureIsIgnoredWhenTheSameAlarmIsAlreadyRegistered() async throws {
         let base = dependencies
@@ -537,12 +553,16 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
     }
 
-    /// アプリで取り消した端末には取り消しの push が届かない。サーバーの応答を待つ間に届いた古い登録は消し、その後に届いた古い登録は捨てる
+    /// アプリで取り消した端末には取り消しの push が届かない。サーバーの応答を待つ間に届いた古い登録は消し、その後に届いた古い登録は捨てる。
+    /// 消したことは、古い登録の報告より後に報告する
     func testStaleScheduleAroundAppCancelIsNotRegistered() async throws {
         let stale = scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z")
         try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
         await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z").updatedAt), dependencies: dependencies)
         XCTAssertTrue(store.alarms.isEmpty)
+        let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
+        XCTAssertEqual(pending.map(\.action), [.schedule, .cancel])
+        XCTAssertEqual(pending.map(\.result), [.applied, .applied])
 
         try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
         XCTAssertTrue(store.alarms.isEmpty)

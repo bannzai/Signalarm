@@ -98,7 +98,7 @@ enum AlarmKitScheduler {
     /// 登録は途中で中断するため、反映を 1 件ずつ行う。前の反映を待ちきれずに重なった時も最後の指示の状態になるよう、
     /// 指示を反映の前に記録し、反映を終えた後に新しい指示が記録されていれば、その指示を反映し直す。
     /// 登録に失敗したら前の記録へ戻す。取り消しでは失敗しても戻さない
-    /// (登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得るが、その後に届く古い登録は捨てる必要があるため)。
+    /// (登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得て、登録済みの一覧も取得できないことがあるが、その後に届く古い登録は捨てる必要があるため)。
     /// 報告キューは push の到着元 (Notification Service Extension / background push / 開発者メニュー) を問わず app 本体がバックエンドへ送る
     /// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
     /// - Returns: 反映したら true、古い指示として捨てるか、反映中に届いた新しい指示へ戻したら false
@@ -153,7 +153,7 @@ enum AlarmKitScheduler {
                 _ = dependencies.generations.save(record: latest, now: dependencies.now())
                 report(id: id, action: latest.action, fireDate: latest.fireDate, error: nil, dependencies: dependencies)
             } catch {
-                // 取り消しは、消すアラームが既に無いと失敗し得る
+                // 取り消しの失敗は、消すアラームが残っているかを確かめられない時にも起きる
                 if latest.action == .schedule {
                     report(id: id, action: latest.action, fireDate: latest.fireDate, error: error, dependencies: dependencies)
                 }
@@ -227,20 +227,28 @@ enum AlarmKitScheduler {
 
     /// アプリで取り消したアラームの、サーバーが確定した取り消しの世代 generation を記録し、この端末から消す。
     /// サーバーは取り消した端末へ取り消しの push を送らないため、ここで記録しないと、遅れて届いた古い登録を捨てられない。
-    /// 応答を待つ間に古い登録が届いていれば、それも消す。取り消しより新しい指示を反映済みなら何もせず、消す間に届いたらその指示の状態に戻す。何度呼んでも結果は同じ
+    /// 応答を待つ間に古い登録が届いていれば、それも消す。消せたら、取り消しを適用できたと報告する。取り消しより新しい指示を反映済みなら何もせず、消す間に届いたらその指示の状態に戻す。何度呼んでも結果は同じ
     /// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
     static func confirmAppCancel(id: UUID, generation: Date, dependencies: AlarmSchedulerDependencies = .live) async {
         await dependencies.applyLock.withLockAcrossSuspension {
             let record = AlarmGenerationStore.Record(id: id.uuidString, date: generation, action: .cancel, fireDate: nil, title: nil, silent: false)
             if let previous = dependencies.generations.save(record: record, now: dependencies.now()), generation < previous.date { return }
-            // 既に消し終えたアラームの取り消しは失敗し得る
-            try? cancel(id: id, dependencies: dependencies)
+            // 応答を待つ間に反映した登録の報告が後からサーバーへ届き、取り消し済みの記録を書き換えることがある
+            if (try? cancel(id: id, dependencies: dependencies)) != nil {
+                report(id: id, action: .cancel, fireDate: nil, error: nil, dependencies: dependencies)
+            }
             _ = await reflectNewerInstruction(record: record, id: id, dependencies: dependencies)
         }
     }
 
+    /// アラームを取り消し、記録したタイトルも消す。取り消しがエラーでも、登録済みの一覧に id が無いと確かめられた時は、消し終えているものとして投げない
+    /// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
     static func cancel(id: UUID, dependencies: AlarmSchedulerDependencies = .live) throws {
-        try dependencies.cancel(id)
+        do {
+            try dependencies.cancel(id)
+        } catch {
+            guard (try? dependencies.registeredAlarms())?.contains(where: { $0.id == id }) == false else { throw error }
+        }
         AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock).remove(id: id)
     }
 
