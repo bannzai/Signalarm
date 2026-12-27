@@ -111,6 +111,8 @@ enum AlarmKitScheduler {
             }
             if dependencies.generations.isStale(generation: generation, id: request.id) { return false }
             let previous = dependencies.generations.record(generation: generation, id: request.id, now: dependencies.now())
+            // ロックを待ちきれずに実行している時は、上の比較の直後に別のプロセスが新しい世代を記録し得る
+            if let previous, generation < previous { return false }
             do {
                 try await reflect(request: request, dependencies: dependencies)
             } catch {
