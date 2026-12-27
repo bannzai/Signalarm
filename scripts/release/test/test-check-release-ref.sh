@@ -29,10 +29,10 @@ git switch -q main
 
 failed=0
 
-# 期待する exit code と、スクリプトの引数・ref の種類・名前・コミットを受け取って実行し、結果を 1 行出す
+# 期待する exit code と、スクリプトの引数・ref の種類・名前・コミット・実行の契機 (省くと push) を受け取って実行し、結果を 1 行出す
 expect() {
   local want=$1 name=$2 suffix=$3 ref_type=$4 ref_name=$5 sha=$6
-  GITHUB_REF_TYPE=$ref_type GITHUB_REF_NAME=$ref_name GITHUB_SHA=$sha bash "$script" "$suffix" >/dev/null 2>&1
+  GITHUB_REF_TYPE=$ref_type GITHUB_REF_NAME=$ref_name GITHUB_SHA=$sha GITHUB_EVENT_NAME=${7-push} bash "$script" "$suffix" >/dev/null 2>&1
   local got=$?
   if [ "$got" = "$want" ]; then
     echo "PASS $name"
@@ -65,6 +65,22 @@ git -C "$work_dir/other" push -q origin HEAD:main
 expect 0 "web: 手元の origin/main が古くても origin の main のコミット" web tag 202612.21.163002.web "$(git -C "$work_dir/other" rev-parse HEAD)"
 expect 0 "web: main の先頭より前のコミットの .web の tag (前の版に戻す時)" web tag 202612.21.163000.web "$main_sha"
 expect 0 "server: main の先頭より前のコミットの .server の tag (前の版に戻す時)" server tag 202612.21.163000.server "$main_sha"
+
+expect 1 "コミットが空" web tag 202612.21.163000.web ""
+expect 1 "実行の契機が空" web tag 202612.21.163000.web "$main_sha" ""
+
+# 別の clone から origin に tag を付け、この clone の手元には無いままにする
+git -C "$work_dir/other" tag 202612.21.163000.web
+git -C "$work_dir/other" tag 202612.22.090000.web
+git -C "$work_dir/other" tag 202701.01.000000.server
+git -C "$work_dir/other" push -q origin refs/tags/202612.21.163000.web refs/tags/202612.22.090000.web refs/tags/202701.01.000000.server
+expect 0 "web: push で、同じ末尾のいちばん新しい tag" web tag 202612.22.090000.web "$main_sha"
+expect 0 "web: push で、origin のどの .web の tag よりも新しい tag (末尾の違う tag はより新しい)" web tag 202612.22.090001.web "$main_sha"
+expect 1 "web: push で、同じ末尾のより新しい tag が origin にある" web tag 202612.21.163000.web "$main_sha"
+expect 1 "web: push で、1 秒だけ新しい tag が origin にある" web tag 202612.22.085959.web "$main_sha"
+expect 0 "web: 手動の起動では、より新しい tag があっても通る (前の版に戻す時)" web tag 202612.21.163000.web "$main_sha" workflow_dispatch
+expect 0 "server: push で、より新しい .web の tag があっても .server のいちばん新しい tag" server tag 202701.01.000000.server "$main_sha"
+expect 1 "server: push で、同じ末尾のより新しい tag が origin にある" server tag 202612.31.235959.server "$main_sha"
 
 if [ "$failed" = 0 ]; then
   echo "ALL PASS"

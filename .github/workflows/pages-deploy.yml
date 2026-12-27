@@ -16,8 +16,10 @@ permissions:
   contents: read
 
 # 本番に配信する run (末尾が .web の tag の run) は、tag によらない 1 つの group に入れ、検証の job を含む run の全体を
-# 始まった順に 1 本ずつ流す。配信の job だけを group に入れると、検証が先に終わった新しい tag の配信の後に、
-# 検証が遅れた古い tag の配信が走って本番を古い内容に戻すため、run の全体を group に入れる。
+# 1 本ずつ流す (同じ group で動くのは 1 本、待つのは 1 本で、後から来た run は待っていた run を取り消して代わりに待つ)。
+# group の実行の順は保証されない (「ordering is not guaranteed」) ため、古い tag の配信が新しい tag の配信を
+# 上書きしないことは、配信の job の scripts/release/check-release-ref.sh が確かめる。
+# 出典: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 # それ以外の run (PR の検証・ブランチの手動の起動) は ref ごとの group にして、配信の run を待たせない
 concurrency:
   group: ${{ startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '.web') && 'pages-deploy' || format('pages-{0}', github.ref) }}

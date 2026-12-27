@@ -36,7 +36,7 @@
 ## 配布とデプロイ
 
 - iOS の TestFlight 配布は `.github/workflows/ios-deploy.yml` (main へのマージで自動起動。手動起動は workflow_dispatch)。署名アセットの発行・Secrets の登録・初回配布までの手順は `documents/ios-testflight-distribution.md`
-- 紹介サイト (`pages-deploy.yml`) と API の中継の Worker (`api-proxy-deploy.yml`) は、`origin/main` のコミットに公開用の tag (日時は `date '+%Y%m.%d.%H%M%S'`。紹介サイトは末尾 `.web`、Worker は末尾 `.server`。例: `202612.21.163000.web`) を付けて `refs/tags/<tag>` を push した時だけ本番に配信する。前の版に戻す時は `gh workflow run <workflow> --ref <前の tag>`。tag 以外の ref の手動の起動は配信の job を飛ばし、tag のコミットが `origin/main` に含まれない実行は `scripts/release/check-release-ref.sh` が配信の前に失敗させる
+- 紹介サイト (`pages-deploy.yml`) と API の中継の Worker (`api-proxy-deploy.yml`) は、`origin/main` のコミットに公開用の tag (日時は `date '+%Y%m.%d.%H%M%S'`。紹介サイトは末尾 `.web`、Worker は末尾 `.server`。例: `202612.21.163000.web`) を付けて `refs/tags/<tag>` を push した時だけ本番に配信する。前の版に戻す時は `gh workflow run <workflow> --ref <前の tag>`。tag 以外の ref の手動の起動は配信の job を飛ばし、tag のコミットが `origin/main` に含まれない実行と、tag の push で起動したのに同じ末尾のより新しい tag がある実行は、`scripts/release/check-release-ref.sh` が配信の前に失敗させる
 - Functions のデプロイはローカルが `make deploy-functions`、CI が `.github/workflows/functions-deploy.yml` (workflow_dispatch)。デプロイ先は `firebase/.firebaserc` の alias で明示する。手順は `documents/functions-deploy.md`
 
 ## ストア素材
