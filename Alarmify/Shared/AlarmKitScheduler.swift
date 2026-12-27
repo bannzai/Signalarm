@@ -38,6 +38,10 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
     var userDefaults: UserDefaults
     /// 保存先の書き換えを app 本体と Extension の間で直列化するロック
     var storeLock: SharedStoreLock
+    /// 指示の反映を app 本体と Extension の間で 1 件ずつにするロック
+    var applyLock: SharedStoreLock
+    /// 最後に受け入れた指示の世代の記録
+    var generations: AlarmGenerationStore
     var now: @Sendable () -> Date
 
     /// 実体の AlarmKit に登録する依存
@@ -61,6 +65,8 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
         cancel: { id in try AlarmManager.shared.cancel(id: id) },
         userDefaults: AppGroup.userDefaults,
         storeLock: .appGroup,
+        applyLock: .alarmApply,
+        generations: .appGroup,
         now: { .now }
     )
 }
@@ -88,8 +94,25 @@ enum AlarmKitScheduler {
 
     /// AlarmRequest を AlarmKit に反映し、結果 (登録できた / 失敗した / 取り消した) を報告キューへ積む。
     /// 同じ id の再 schedule は登録し直し (取消 → 登録) で上書きするため、同じ指示の再送は冪等。
+    /// 同じ id で先に受け入れた指示より古い指示は、反映も報告もせずに捨てる。世代の無い指示は比べずに反映する。
+    /// 登録は途中で中断するため、新旧の比較から反映までを 1 件ずつ行い、中断の間に割り込んだ新しい指示を古い指示が上書きしないようにする。
+    /// 世代は反映の前に記録する (未登録の id の取り消しは失敗し得るが、その後に届く古い登録は捨てる必要があるため)
     /// 報告キューは push の到着元 (Notification Service Extension / background push / 開発者メニュー) を問わず app 本体がバックエンドへ送る
-    static func apply(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies = .live) async throws {
+    /// - Returns: 反映したら true、古い指示として捨てたら false
+    @discardableResult
+    static func apply(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies = .live) async throws -> Bool {
+        try await dependencies.applyLock.withLockAcrossSuspension {
+            if let generation = request.updatedAt,
+               !dependencies.generations.accept(generation: generation, id: request.id, now: dependencies.now()) {
+                return false
+            }
+            try await applyAccepted(request, dependencies: dependencies)
+            return true
+        }
+    }
+
+    /// 受け入れた指示を AlarmKit に反映し、結果を報告キューへ積む
+    private static func applyAccepted(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies) async throws {
         let reports = AlarmApplyReportQueue(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         do {
             switch request.action {

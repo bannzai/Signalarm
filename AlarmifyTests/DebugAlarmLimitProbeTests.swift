@@ -32,6 +32,8 @@ final class DebugAlarmLimitProbeTests: XCTestCase {
             cancel: { id in store.cancel(id: id) },
             userDefaults: userDefaults,
             storeLock: noLock,
+            applyLock: noLock,
+            generations: AlarmGenerationStore(fileURL: nil, lock: noLock),
             now: { now }
         )
     }

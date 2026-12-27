@@ -39,7 +39,9 @@
 		8C7D7DA80B2B6086739A741F /* AlarmApplyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC18E1F369C3C2E4A459987A /* AlarmApplyReport.swift */; };
 		C81F1397CFE9DB98EF9AB828 /* AlarmApplyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC18E1F369C3C2E4A459987A /* AlarmApplyReport.swift */; };
 		8E2EF3927F384943AF38745C /* SharedStoreLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A7F7C19BBD420D81A09460 /* SharedStoreLock.swift */; };
+		5C1A7E0B42D94F6E8A3317B1 /* AlarmGenerationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A7E0B42D94F6E8A3317B3 /* AlarmGenerationStore.swift */; };
 		39ACAFE564EE4BD2B1D731D3 /* SharedStoreLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A7F7C19BBD420D81A09460 /* SharedStoreLock.swift */; };
+		5C1A7E0B42D94F6E8A3317B2 /* AlarmGenerationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A7E0B42D94F6E8A3317B3 /* AlarmGenerationStore.swift */; };
 		63963CF8885CD4B41D7C0B6D /* AlarmTitleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8923815E0FD752503A58C83 /* AlarmTitleStore.swift */; };
 		837A72777F3EF709FEB78E19 /* AlarmTitleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8923815E0FD752503A58C83 /* AlarmTitleStore.swift */; };
 		DD24E3F08575976C8781676E /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4A31D02C70ED149CD0E8AD /* DesignTokens.swift */; };
@@ -204,6 +206,7 @@
 		AF42B6B43C8D0969ECFA49E8 /* AlarmKitScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitScheduler.swift; sourceTree = "<group>"; };
 		FC18E1F369C3C2E4A459987A /* AlarmApplyReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmApplyReport.swift; sourceTree = "<group>"; };
 		D5A7F7C19BBD420D81A09460 /* SharedStoreLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedStoreLock.swift; sourceTree = "<group>"; };
+		5C1A7E0B42D94F6E8A3317B3 /* AlarmGenerationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmGenerationStore.swift; sourceTree = "<group>"; };
 		D8923815E0FD752503A58C83 /* AlarmTitleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmTitleStore.swift; sourceTree = "<group>"; };
 		6C4A31D02C70ED149CD0E8AD /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 		C0322177BB332B5FFED6C2BD /* DesignComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignComponents.swift; sourceTree = "<group>"; };
@@ -379,6 +382,7 @@
 				5C0A9FE4587A2FC91D86E8CB /* DesignSystem */,
 				DD24C3E43B6B73E9312095FA /* Log.swift */,
 				D5A7F7C19BBD420D81A09460 /* SharedStoreLock.swift */,
+				5C1A7E0B42D94F6E8A3317B3 /* AlarmGenerationStore.swift */,
 				28800000000000000000F003 /* SilentAlarm.caf */,
 			);
 			path = Shared;
@@ -1020,6 +1024,7 @@
 				C81F1397CFE9DB98EF9AB828 /* AlarmApplyReport.swift in Sources */,
 				A245000000000000000000B2 /* AlarmNotificationContent.swift in Sources */,
 				39ACAFE564EE4BD2B1D731D3 /* SharedStoreLock.swift in Sources */,
+				5C1A7E0B42D94F6E8A3317B2 /* AlarmGenerationStore.swift in Sources */,
 				837A72777F3EF709FEB78E19 /* AlarmTitleStore.swift in Sources */,
 				830A815B37A8B5866E106755 /* DesignTokens.swift in Sources */,
 				AC3FD73CE08F56F35251424B /* AppGroup.swift in Sources */,
@@ -1041,6 +1046,7 @@
 				8C7D7DA80B2B6086739A741F /* AlarmApplyReport.swift in Sources */,
 				A245000000000000000000B1 /* AlarmNotificationContent.swift in Sources */,
 				8E2EF3927F384943AF38745C /* SharedStoreLock.swift in Sources */,
+				5C1A7E0B42D94F6E8A3317B1 /* AlarmGenerationStore.swift in Sources */,
 				63963CF8885CD4B41D7C0B6D /* AlarmTitleStore.swift in Sources */,
 				DD24E3F08575976C8781676E /* DesignTokens.swift in Sources */,
 				7CA17941E207FE09D8AE04C0 /* DesignComponents.swift in Sources */,

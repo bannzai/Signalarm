@@ -17,6 +17,13 @@ struct SharedStoreLock: Sendable {
             .appending(path: "shared-store.lock")
     )
 
+    /// アラームの指示の反映 (`AlarmKitScheduler.apply`) を、app 本体と Extension の間で 1 件ずつにするロック。
+    /// 反映の途中で共有ストアを書き換える (`appGroup` のロックを取る) ため、別のファイルにする
+    static let alarmApply = SharedStoreLock(
+        fileURL: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.identifier)?
+            .appending(path: "alarm-apply.lock")
+    )
+
     /// body をロックの中で実行する。ロックファイルを開けない・ロックできない場合はロックなしで実行する
     /// (書き込みを止めるより、まれな競合で 1 件を失う方を選ぶ)。同じロックの中で再びこの関数を呼ぶと自分を待ち続けるため、入れ子にしない
     func withLock<T>(_ body: () throws -> T) rethrows -> T {
@@ -27,5 +34,23 @@ struct SharedStoreLock: Sendable {
         guard flock(descriptor, LOCK_EX) == 0 else { return try body() }
         defer { flock(descriptor, LOCK_UN) }
         return try body()
+    }
+
+    /// 途中で中断 (await) する body をロックの中で実行する。待つ間もスレッドを塞がない。
+    /// ロックファイルを開けない時と、timeout まで待ってもロックできない時は、ロックなしで実行する (アラームを登録しないより、まれな競合を許す方を選ぶ)
+    /// - Parameter timeout: 待つ上限。既定の 10 秒は、Notification Service Extension が通知を書き換えられる約 30 秒
+    ///   (https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension ) の中で、待った後の反映にも時間を残すための値
+    func withLockAcrossSuspension<T>(timeout: Duration = .seconds(10), _ body: () async throws -> T) async rethrows -> T {
+        guard let fileURL else { return try await body() }
+        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else { return try await body() }
+        // 閉じるとロックも外れる
+        defer { close(descriptor) }
+        let deadline = ContinuousClock.now + timeout
+        while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EWOULDBLOCK || errno == EINTR, ContinuousClock.now < deadline,
+                  (try? await Task.sleep(for: .milliseconds(20))) != nil else { break }
+        }
+        return try await body()
     }
 }

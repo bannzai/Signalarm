@@ -28,6 +28,18 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertNil(AlarmRequest(payload: payload.merging(["silent": "yes"]) { $1 }))
     }
 
+    /// updated_at はミリ秒まで読む (1 秒以内に続いた指示の新旧を比べるため)。無い時は nil、日時でない時は形式不正として弾く
+    func testUpdatedAtIsReadWithMilliseconds() throws {
+        let payload: [String: Any] = ["id": id.uuidString, "action": "cancel"]
+        let earlier = try XCTUnwrap(AlarmRequest(payload: payload.merging(["updated_at": "2026-09-03T07:00:00.123Z"]) { $1 })?.updatedAt)
+
+        XCTAssertEqual(earlier.timeIntervalSince1970, 1_788_418_800.123, accuracy: 0.0001)
+        XCTAssertLessThan(earlier, try XCTUnwrap(AlarmRequest(payload: payload.merging(["updated_at": "2026-09-03T07:00:00.124Z"]) { $1 })?.updatedAt))
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload)).updatedAt)
+        XCTAssertNil(AlarmRequest(payload: payload.merging(["updated_at": "yesterday"]) { $1 }))
+        XCTAssertNil(AlarmRequest(payload: payload.merging(["updated_at": 1_788_418_800]) { $1 }))
+    }
+
     func testCancelRequestDoesNotRequireFireDate() {
         let request = AlarmRequest(payload: ["id": id.uuidString, "action": "cancel"])
 

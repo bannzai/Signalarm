@@ -4,7 +4,7 @@ import Foundation
 /// push payload の `alarm` キー配下の JSON を表す。schedule は fire_at 必須、cancel は id だけで足りる
 ///
 /// ```json
-/// { "alarm": { "id": "<UUID>", "action": "schedule", "fire_at": "2026-09-03T07:00:00Z", "title": "Deploy finished", "silent": true } }
+/// { "alarm": { "id": "<UUID>", "action": "schedule", "fire_at": "2026-09-03T07:00:00Z", "title": "Deploy finished", "silent": true, "updated_at": "2026-09-02T00:00:00.123Z" } }
 /// ```
 struct AlarmRequest: Equatable, Sendable {
     /// Codable は適用結果の報告 (`AlarmApplyReport`) の保存と、履歴 (`AlarmHistoryEntry`) の受信で使う
@@ -22,6 +22,9 @@ struct AlarmRequest: Equatable, Sendable {
     var title: String?
     /// 音を鳴らさず、画面とバイブだけで知らせるアラームか。payload の `silent` が無い時は false (標準のアラーム音で鳴らす)
     var silent: Bool
+    /// この指示を決めた、サーバー側のアラームの状態の世代 (ミリ秒までの ISO 8601 の `updated_at`)。同じ id の指示の新旧を比べるのに使う。
+    /// 世代を送らないサーバーの payload では nil
+    var updatedAt: Date?
 
     /// push の userInfo 全体から生成する。`alarm` キーが無い・形式不正なら nil
     init?(userInfo: [AnyHashable: Any]) {
@@ -44,10 +47,17 @@ struct AlarmRequest: Equatable, Sendable {
             guard let isSilent = silentValue as? Bool else { return nil }
             silent = isSilent
         }
+        var updatedAt: Date?
+        if let updatedAtValue = payload["updated_at"] {
+            guard let updatedAtString = updatedAtValue as? String,
+                  let date = try? Date(updatedAtString, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) else { return nil }
+            updatedAt = date
+        }
         self.id = id
         self.action = action
         self.fireDate = fireDate
         self.title = payload["title"] as? String
         self.silent = silent
+        self.updatedAt = updatedAt
     }
 }
