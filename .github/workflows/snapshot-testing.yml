@@ -39,8 +39,9 @@ jobs:
     if: github.event_name != 'pull_request'
     # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
     runs-on: xcode-27
-    # 45: ビルドと日本語・英語の比較に、一致しない時の撮り直しが足される。ci.yml の上限 (30 分) より、撮り直しの分だけ長く取る
-    timeout-minutes: 45
+    # 60: 比較の失敗と撮り直しまでの実測が約 29 分 (https://github.com/bannzai/Signalarm/actions/runs/52131397030 )。全部の画面が違う時は、
+    # 1 枚につき最大 10 秒の待ち (AppScreenSnapshotTests.swift) が比較と撮り直しで計 80 回足され、約 13 分延びる
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

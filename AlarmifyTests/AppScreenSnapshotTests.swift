@@ -16,7 +16,7 @@ struct AppScreenSnapshotTests {
     private let sampleDate = Date(timeIntervalSince1970: 1_780_000_000)
 
     /// content を simulator の window に height ポイントの高さで出し、ライトとダークのそれぞれで screenName の基準画像と比べる。
-    /// 違う時と基準画像が無い時にテストを失敗させる
+    /// 一致するまで上限の時間だけ待ち、それでも違う時と基準画像が無い時にテストを失敗させる
     private func expectMatchesBaseline(content: some View, screenName: String, height: CGFloat) async throws {
         for (appearanceName, userInterfaceStyle) in [("light", UIUserInterfaceStyle.light), ("dark", .dark)] {
             let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
@@ -29,25 +29,36 @@ struct AppScreenSnapshotTests {
             window.overrideUserInterfaceStyle = userInterfaceStyle
             window.rootViewController = UIHostingController(rootView: content)
             window.makeKeyAndVisible()
-            // 2 秒: 画面を出した時の非同期の読み込み (スタブの応答・権限の状態) と、CI の simulator での描画の反映を待つ見当
-            try await Task.sleep(for: .seconds(2))
             let format = UIGraphicsImageRendererFormat()
             // 1: 基準画像のファイルを小さく保つため、1 ポイントを 1 ピクセルで描く
             format.scale = 1
             format.opaque = true
-            if let failure = verifySnapshot(
-                of: UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            let imageRenderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            // 0.98: 人の目で見分けられない色の差 (文字の縁のにじみの揺れ) だけを通す値 (swift-snapshot-testing の perceptualPrecision の説明の「98-99% mimics the precision of the human eye」)。
+            // precision は既定 (全部のピクセルが一致) のままにし、小さな文字だけの変化も落とす
+            let snapshotting = Snapshotting<UIImage, UIImage>.image(perceptualPrecision: 0.98, scale: 1)
+            let baselineDirectory = URL(filePath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appending(path: "snapshot-tests/__Snapshots__/app/\(try #require(Bundle.main.preferredLocalizations.first))")
+            // 基準画像が無い時 (撮り直しを含む) は nil になり、下の期限まで待ってから撮る
+            let baseline = (try? Data(contentsOf: baselineDirectory.appending(path: "app.\(screenName)-\(appearanceName).png"))).map(snapshotting.diffing.fromData)
+            // 10 秒: 画面を出した時の非同期の読み込み (スタブの応答・権限の状態) を待つ上限。起動直後の CI の simulator では固定の 2 秒で足りず、
+            // ホームが読み込み前の表示で撮れた (https://github.com/bannzai/Signalarm/actions/runs/52131397030 )
+            let deadline = ContinuousClock.now + .seconds(10)
+            var image: UIImage
+            repeat {
+                // 1 秒: 一致した画面を早く終わらせつつ、撮影の負荷で読み込みを遅らせない間隔の見当
+                try await Task.sleep(for: .seconds(1))
+                image = imageRenderer.image { _ in
                     window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                },
-                // 0.98: 人の目で見分けられない色の差 (文字の縁のにじみの揺れ) だけを通す値 (swift-snapshot-testing の perceptualPrecision の説明の「98-99% mimics the precision of the human eye」)。
-                // precision は既定 (全部のピクセルが一致) のままにし、小さな文字だけの変化も落とす
-                as: .image(perceptualPrecision: 0.98, scale: 1),
+                }
+            } while ContinuousClock.now < deadline && baseline.map { snapshotting.diffing.diffV2($0, image) == nil } != true
+            if let failure = verifySnapshot(
+                of: image,
+                as: snapshotting,
                 named: "\(screenName)-\(appearanceName)",
-                snapshotDirectory: URL(filePath: #filePath)
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .appending(path: "snapshot-tests/__Snapshots__/app/\(try #require(Bundle.main.preferredLocalizations.first))")
-                    .path(percentEncoded: false),
+                snapshotDirectory: baselineDirectory.path(percentEncoded: false),
                 testName: "app"
             ) {
                 Issue.record("\(screenName)-\(appearanceName): \(failure)")
