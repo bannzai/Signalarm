@@ -82,6 +82,7 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
         fireAt: alarm.fireAt,
         title: alarm.title,
         silent: alarm.silent,
+        updatedAt: alarm.updatedAt,
         mode,
       }),
     ),
@@ -177,6 +178,8 @@ export interface AlarmPush {
   title: string | null;
   /** 音を鳴らさないアラームか */
   silent: boolean;
+  /** この指示を決めた、アラームの状態の世代 (AlarmState の updatedAt) */
+  updatedAt: Date;
 }
 
 /** 状態に対応する push の内容。取り消しの指示には発火時刻を載せない */
@@ -188,7 +191,22 @@ export function alarmPushOf(alarmID: string, state: AlarmState): AlarmPush {
     fireAt: action === "cancel" ? null : state.fireAt,
     title: state.title,
     silent: state.silent,
+    updatedAt: state.updatedAt.toDate(),
   };
+}
+
+/**
+ * アラームの文書 alarmSnapshot を時刻 now に受けた要求が書き換える時の、新しい世代 (alarms の updatedAt)。純粋関数。
+ * 通常は now。書き換える前の世代が now 以上の時は、その 1 ミリ秒後にする。now は要求を受けた時刻のため、先に受けた要求が後に確定した時や
+ * 同じミリ秒に続いた時に now のまま書くと、後に確定した指示を、端末が古い指示として捨てるか、新旧を比べられなくなる。
+ * 文書を読んだのと同じトランザクションの中で書く。文書が無ければ now
+ */
+export function nextGeneration(alarmSnapshot: DocumentSnapshot, now: Date): Timestamp {
+  return Timestamp.fromMillis(
+    alarmSnapshot.exists
+      ? Math.max(now.getTime(), (alarmSnapshot.get("updatedAt") as Timestamp).toMillis() + 1)
+      : now.getTime(),
+  );
 }
 
 /** 最後に送った指示と、その配送結果 (`deliverUntilCurrent` の戻り値) */
@@ -533,6 +551,11 @@ export async function cancelAlarm(
     if (resendOnly && sendablePendingDeviceIDs.length === 0) {
       return null;
     }
+    // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
+    const generation =
+      alarmSnapshot.get("status") !== "canceled"
+        ? nextGeneration(alarmSnapshot, now)
+        : (alarmSnapshot.get("updatedAt") as Timestamp);
     transaction.update(alarmRef, {
       cancelPushPendingDeviceIDs: pendingDeviceIDs,
       ...(pendingDeviceIDs.length === 0 ? { cancelPushPendingFireAt: null } : {}),
@@ -541,7 +564,7 @@ export async function cancelAlarm(
       transaction.update(alarmRef, {
         status: "canceled",
         cancelTargetDeviceIDs: deviceIDs,
-        updatedAt: Timestamp.fromDate(now),
+        updatedAt: generation,
         // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
         expiresAt: expiresAfter(now),
       });
@@ -564,9 +587,7 @@ export async function cancelAlarm(
           : alarmSnapshot.get("status") !== "canceled"
             ? deviceIDs
             : (alarmSnapshot.get("cancelTargetDeviceIDs") as string[] | undefined),
-      // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
-      generation:
-        alarmSnapshot.get("status") !== "canceled" ? Timestamp.fromDate(now) : (alarmSnapshot.get("updatedAt") as Timestamp),
+      generation,
     };
   });
   if (!canceled) {

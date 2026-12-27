@@ -334,6 +334,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: "2026-09-03T07:00:00Z",
       title: "Deploy finished",
+      updated_at: TEST_NOW.toISOString(),
     });
 
     const stored = await userRef(context.deps.firestore, context.uid)
@@ -614,8 +615,32 @@ describe("外部サービス向け API", () => {
         id: created.body.id,
         action: "cancel",
         title: "Deploy finished",
+        // 登録と同じ時刻に受けた取り消しも、登録より新しい世代にする。繰り返した取り消しは送り直しなので同じ世代のまま
+        updated_at: new Date(TEST_NOW.getTime() + 1).toISOString(),
       });
     }
+  });
+
+  it("先に受けた要求が後に確定しても、後に確定した指示の updated_at が前の指示より新しくなる", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const send = (body: object) =>
+      request(externalApi).post("/v1/alarms").set("authorization", `Bearer ${issued.token}`).send(body);
+    const alarmID = (await send({ fire_at: toIso8601Seconds(FIRE_AT) }).expect(201)).body.id as string;
+    const sentBefore = context.sentBatches.length;
+    // 2 秒後に受けた要求が確定した後に、1 秒後・1.5 秒後に受けた要求が確定した形
+    for (const { receivedAt, run } of [
+      { receivedAt: 2000, run: () => send({ id: alarmID, fire_at: toIso8601Seconds(new Date(FIRE_AT.getTime() + 60_000)) }).expect(200) },
+      { receivedAt: 1000, run: () => send({ id: alarmID, fire_at: toIso8601Seconds(FIRE_AT) }).expect(200) },
+      { receivedAt: 1500, run: () => cancelFromService(issued.token, alarmID).expect(200) },
+    ]) {
+      context.setNow(new Date(TEST_NOW.getTime() + receivedAt));
+      await run();
+    }
+
+    expect(
+      context.sentBatches.slice(sentBefore).map(([message]) => (message.apns?.payload?.alarm as { updated_at: string }).updated_at),
+    ).toEqual([2000, 2001, 2002].map((elapsed) => new Date(TEST_NOW.getTime() + elapsed).toISOString()));
   });
 
   it("保持期間より先の fire_at でも、発火まではアラームの記録が残る", async () => {
@@ -789,6 +814,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: toIso8601Seconds(rescheduled),
       title: "second",
+      updated_at: expect.any(String),
     });
   });
 
@@ -2334,7 +2360,7 @@ describe("鳴らさない時間帯", () => {
         .suppressed_by_quiet_hours,
     ).toBe(true);
     expect(context.sentBatches).toHaveLength(2);
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
     // 時間帯の中への変更は鳴らさないため消費しない (最初の 1 件だけ)
     expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
   });
@@ -2373,7 +2399,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(3);
-    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
   });
 
   it("取り消しを送る前に止まった登録 (端末へ送ったことのある抑止) の再送でも、取り消しを送る", async () => {
@@ -2394,7 +2420,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(2);
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
   });
 
   it("端末へ送ったことの無い抑止を別の時刻で時間帯の中へ移しても、push しない", async () => {
@@ -2424,7 +2450,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(3);
-    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
   });
 
   it("端末へ送ったことの無い抑止を取り消した後、同じ id で時間帯の中へ登録し直しても push しない", async () => {
@@ -2466,7 +2492,7 @@ describe("鳴らさない時間帯", () => {
 
     expect(context.sentBatches).toHaveLength(2);
     expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
   });
 
   it("登録の書き込みの後に別の要求が端末へ送った記録を書いた時は、読み直した記録で取り消しを送る", async () => {
@@ -2490,7 +2516,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
 
     expect(context.sentBatches).toHaveLength(1);
-    expect(context.sentBatches[0][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", updated_at: expect.any(String) });
   });
 
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
@@ -4184,7 +4210,7 @@ describe("トークンの失効とアラームの取り消し", () => {
           pushes: [
             {
               device: { deviceId: "device-a", fcmToken: "fcm-token-a", createdAt: Timestamp.fromDate(TEST_NOW) },
-              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false },
+              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false, updatedAt: new Date(TEST_NOW.getTime() + 1000) },
             },
           ],
           superseded: [],
@@ -4565,6 +4591,7 @@ describe("アプリからのアラームの取り消し", () => {
         id: created.body.id,
         action: "cancel",
         title: "Deploy finished",
+        updated_at: expect.any(String),
       });
     }
 

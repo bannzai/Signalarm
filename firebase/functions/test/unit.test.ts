@@ -247,6 +247,8 @@ describe("RevenueCat の webhook イベント", () => {
 
 describe("push payload", () => {
   const fireAt = new Date("2026-09-03T07:00:00.123Z");
+  /** 指示の世代。ミリ秒が落ちないことを見るため、秒未満を持つ値にする */
+  const updatedAt = new Date("2026-09-02T00:00:00.456Z");
 
   it("fire_at は小数秒を含まない ISO 8601 にする (iOS の ISO8601DateFormatter が既定で解釈できる形式)", () => {
     expect(toIso8601Seconds(fireAt)).toBe("2026-09-03T07:00:00Z");
@@ -260,6 +262,7 @@ describe("push payload", () => {
       fireAt,
       title: "Deploy finished",
       silent: false,
+      updatedAt,
       mode: "notification-service",
     });
     expect(message.apns?.payload?.aps.sound).toBe("default");
@@ -271,11 +274,12 @@ describe("push payload", () => {
       action: "schedule",
       fire_at: "2026-09-03T07:00:00Z",
       title: "Deploy finished",
+      updated_at: "2026-09-02T00:00:00.456Z",
     });
   });
 
   it("音を鳴らさないアラームは、登録の指示に silent を載せ、登録と取り消しの通知の音も鳴らさない", () => {
-    const input = { fcmToken: "fcm-token", id: "alarm-1", title: "Quiet", silent: true, mode: "notification-service" } as const;
+    const input = { fcmToken: "fcm-token", id: "alarm-1", title: "Quiet", silent: true, updatedAt, mode: "notification-service" } as const;
     const scheduled = buildAlarmMessage({ ...input, action: "schedule", fireAt });
     expect(scheduled.apns?.payload?.alarm).toEqual({
       id: "alarm-1",
@@ -283,11 +287,17 @@ describe("push payload", () => {
       fire_at: "2026-09-03T07:00:00Z",
       title: "Quiet",
       silent: true,
+      updated_at: "2026-09-02T00:00:00.456Z",
     });
     expect(scheduled.apns?.payload?.aps.mutableContent).toBe(true);
     expect(scheduled.apns?.payload?.aps).not.toHaveProperty("sound");
     const canceled = buildAlarmMessage({ ...input, action: "cancel", fireAt: null });
-    expect(canceled.apns?.payload?.alarm).toEqual({ id: "alarm-1", action: "cancel", title: "Quiet" });
+    expect(canceled.apns?.payload?.alarm).toEqual({
+      id: "alarm-1",
+      action: "cancel",
+      title: "Quiet",
+      updated_at: "2026-09-02T00:00:00.456Z",
+    });
     expect(canceled.apns?.payload?.aps).not.toHaveProperty("sound");
   });
 
@@ -299,15 +309,17 @@ describe("push payload", () => {
       fireAt: null,
       title: null,
       silent: false,
+      updatedAt,
       mode: "background",
     });
     expect(message.apns?.headers?.["apns-push-type"]).toBe("background");
     expect(message.apns?.payload?.aps.contentAvailable).toBe(true);
     expect(message.apns?.payload?.aps.alert).toBeUndefined();
-    // cancel は id と action だけで足りる (AlarmRequest.swift)
+    // cancel は発火時刻とタイトルが無くてもよい (AlarmRequest.swift)
     expect(message.apns?.payload?.alarm).toEqual({
       id: "3B0E0C6E-9F1B-4C0A-9E7D-1F2A3B4C5D6E",
       action: "cancel",
+      updated_at: "2026-09-02T00:00:00.456Z",
     });
   });
 
@@ -453,7 +465,7 @@ describe("createFcmPushSender", () => {
 
   /** トークン token 宛ての取り消しの push */
   function cancelMessage(token: string): Message {
-    return buildAlarmMessage({ fcmToken: token, id: "alarm-1", action: "cancel", fireAt: null, title: null, silent: false, mode: "notification-service" });
+    return buildAlarmMessage({ fcmToken: token, id: "alarm-1", action: "cancel", fireAt: null, title: null, silent: false, updatedAt: new Date("2026-09-02T00:00:00Z"), mode: "notification-service" });
   }
 
   it("届いた送り先のトークンを deliveredFCMTokens に、登録されていないと返した送り先のトークンだけを unregisteredFCMTokens に、送った順に合わせて集める", async () => {
@@ -489,8 +501,9 @@ describe("createFcmPushSender", () => {
 describe("devicePushesOf", () => {
   const oldDevice = { deviceId: "device-old", fcmToken: "fcm-old", createdAt: Timestamp.fromMillis(0) };
   const newDevice = { deviceId: "device-new", fcmToken: "fcm-new", createdAt: Timestamp.fromMillis(0) };
-  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null, silent: false };
-  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null, silent: false };
+  const updatedAt = new Date("2026-09-04T00:00:00Z");
+  const schedulePush = { id: "alarm-1", action: "schedule" as const, fireAt: new Date("2026-09-04T06:00:00Z"), title: null, silent: false, updatedAt };
+  const cancelPush = { id: "alarm-1", action: "cancel" as const, fireAt: null, title: null, silent: false, updatedAt };
 
   /** 送り先の端末の id と指示の組 */
   function actionsOf(pushes: ReturnType<typeof devicePushesOf>): [string, string][] {
