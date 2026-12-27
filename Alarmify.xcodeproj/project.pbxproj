@@ -54,6 +54,8 @@
 		88B141540E2EC6394FC31316 /* AlarmHistoryEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37894222C38139E382801850 /* AlarmHistoryEntry.swift */; };
 		9A39FEEA7DB51F2AFA56F016 /* AlarmKitSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2777C0D279353A7CDA9FEFD5 /* AlarmKitSchedulerTests.swift */; };
 		D2A25BFA4F043C07A2EEA4F5 /* AlarmApplyReportQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BBB6D5FF0830897265AD06A /* AlarmApplyReportQueueTests.swift */; };
+		A327000000000000000000B1 /* AppScreenSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A327000000000000000000F1 /* AppScreenSnapshotTests.swift */; };
+		A327000000000000000000B2 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = A327000000000000000000C1 /* SnapshotTesting */; };
 		1CD11AA85286485F9F205BCF /* SharedStoreLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2903ECD26746A0BF767878 /* SharedStoreLockTests.swift */; };
 		E9E8F58B61DBC3A66DCD71B7 /* AlarmifyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 35576E1E6E1C349E73C60B0A /* AlarmifyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EB78EA59DDA5273EB6BE7614 /* AlarmLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AD83FE37A50A790D0662E0 /* AlarmLiveActivityWidget.swift */; };
@@ -216,6 +218,7 @@
 		37894222C38139E382801850 /* AlarmHistoryEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmHistoryEntry.swift; sourceTree = "<group>"; };
 		2777C0D279353A7CDA9FEFD5 /* AlarmKitSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitSchedulerTests.swift; sourceTree = "<group>"; };
 		2BBB6D5FF0830897265AD06A /* AlarmApplyReportQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmApplyReportQueueTests.swift; sourceTree = "<group>"; };
+		A327000000000000000000F1 /* AppScreenSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppScreenSnapshotTests.swift; sourceTree = "<group>"; };
 		9E2903ECD26746A0BF767878 /* SharedStoreLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedStoreLockTests.swift; sourceTree = "<group>"; };
 		B1D59240FA08DA6A59E19F97 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		B4CBF45DA44727442FBE4178 /* Alarmify.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Alarmify.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -310,6 +313,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A327000000000000000000B2 /* SnapshotTesting in Frameworks */,
 				A5CF3A8BE4ED35D95C0EF1F1 /* StoreKitTest.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -447,6 +451,7 @@
 			children = (
 				59C005C06E1EB7413CF2AE3C /* AccountDeletionTests.swift */,
 				2BBB6D5FF0830897265AD06A /* AlarmApplyReportQueueTests.swift */,
+				A327000000000000000000F1 /* AppScreenSnapshotTests.swift */,
 				9E2903ECD26746A0BF767878 /* SharedStoreLockTests.swift */,
 				2777C0D279353A7CDA9FEFD5 /* AlarmKitSchedulerTests.swift */,
 				A65A1C2946B3D5F000921443 /* AlarmRequestTests.swift */,
@@ -706,6 +711,7 @@
 			);
 			name = AlarmifyTests;
 			packageProductDependencies = (
+				A327000000000000000000C1 /* SnapshotTesting */,
 			);
 			productName = AlarmifyTests;
 			productReference = E9717C42C34501711DD130DE /* AlarmifyTests.xctest */;
@@ -884,6 +890,7 @@
 				151D05933BFDA938EF79396D /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				0C2E434DF069FBBC1E0AD4CE /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
 				AE41A5A1041B4C8082092703 /* XCRemoteSwiftPackageReference "LicenseList" */,
+				A327000000000000000000D1 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
@@ -1004,6 +1011,7 @@
 				A245000000000000000000B3 /* AlarmNotificationContentTests.swift in Sources */,
 				9A39FEEA7DB51F2AFA56F016 /* AlarmKitSchedulerTests.swift in Sources */,
 				D2A25BFA4F043C07A2EEA4F5 /* AlarmApplyReportQueueTests.swift in Sources */,
+				A327000000000000000000B1 /* AppScreenSnapshotTests.swift in Sources */,
 				1CD11AA85286485F9F205BCF /* SharedStoreLockTests.swift in Sources */,
 				0D7327D88A274C7BB56113AF /* DebugPushPayloadTests.swift in Sources */,
 				7C1E4A9B2D3F4E5A8B6C0D02 /* DebugAlarmLimitProbeTests.swift in Sources */,
@@ -1673,6 +1681,14 @@
 				minimumVersion = 5.83.1;
 			};
 		};
+		A327000000000000000000D1 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.7;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1705,6 +1721,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0C2E434DF069FBBC1E0AD4CE /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
 			productName = RevenueCat;
+		};
+		A327000000000000000000C1 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A327000000000000000000D1 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

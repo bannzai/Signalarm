@@ -469,6 +469,15 @@ final class AccountSession {
         await registerDeviceIfPossible()
     }
 
+    #if DEBUG
+    /// 画面の snapshot テスト (AlarmifyTests/AppScreenSnapshotTests.swift) 用に、通信も保存もせずにサインイン済みの見本のアカウントへ切り替える。
+    /// API の呼び出し口は、履歴の日時を `fixedNow` から決める新しいスタブになる。Firebase Auth と保存済みの設定には触れない
+    func showSampleAccount(fixedNow: Date) {
+        uid = "sample-account"
+        apiClient = StubAlarmifyAPIClient(fixedNow: fixedNow)
+    }
+    #endif
+
     /// API トークン画面が使う呼び出し口。設定に応じた実装を返す
     var client: AlarmifyAPIClient { apiClient }
 

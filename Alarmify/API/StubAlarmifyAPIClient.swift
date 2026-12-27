@@ -1,12 +1,14 @@
 import Foundation
 
-/// バックエンドを起動せずに API トークン画面を動作確認するための、メモリ上のスタブ。
-/// 開発者メニューからのみ有効化する (`.claude/rules/debug-menu-for-verification.md`)
+/// バックエンドを起動せずに画面を動作確認・撮影するための、メモリ上のスタブ。
+/// アプリの操作では開発者メニューからのみ有効化し (`.claude/rules/debug-menu-for-verification.md`)、画面の snapshot テストは `AccountSession.showSampleAccount(fixedNow:)` で有効化する
 actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     /// 無料プランで同時に持てる API トークンの数 (functions/src/lib/plan.ts の planLimits.free.apiTokens と同じ)。
     /// 上限に達した時のペイウォール表示をバックエンド無しで確認できるよう、スタブも同じ上限で 403 を返す
     static let freePlanAPITokenLimit = 1
 
+    /// 履歴の見本の日時の基準。nil なら呼ばれた時の時刻
+    private let fixedNow: Date?
     private var tokens: [APIToken] = []
     private var registeredFCMRegistrationToken: String?
     /// 発行済みトークンの連番。プレフィックスを毎回変えて一覧で見分けられるようにする
@@ -17,6 +19,11 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     private var alarmsCanceledTokenIDs: Set<String> = []
     /// 受け取ったお問い合わせ (送信順)
     private(set) var contactInquiries: [ContactInquiry] = []
+
+    /// fixedNow は履歴の見本の日時の基準で、撮る時刻で表示を変えたくない画面の snapshot テストが渡す
+    init(fixedNow: Date? = nil) {
+        self.fixedNow = fixedNow
+    }
 
     func registerDevice(fcmRegistrationToken: String) async throws {
         registeredFCMRegistrationToken = fcmRegistrationToken
@@ -83,17 +90,18 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
     /// ホームの履歴の表示を確認するための見本。外部サービスからの登録 1 件・鳴らさない時間帯で抑止した登録 1 件・取り消し 1 件を返す
     /// (バックエンドが正を持つ値の代わりではなく、スタブを選んだ時だけ使う fixture)
     func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage {
+        let now = fixedNow ?? .now
         let entries = [
             AlarmHistoryEntry(
                 id: "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e",
                 status: .scheduled,
                 title: "Deploy finished",
-                fireAt: .now.addingTimeInterval(30 * 60),
-                createdAt: .now.addingTimeInterval(-60),
+                fireAt: now.addingTimeInterval(30 * 60),
+                createdAt: now.addingTimeInterval(-60),
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
                 deviceReports: [
-                    AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: .now.addingTimeInterval(-55)),
+                    AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: now.addingTimeInterval(-55)),
                 ],
                 suppressedByQuietHours: false,
                 deliveredToDevices: true
@@ -102,8 +110,8 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 id: "c4d5e6f7-0a1b-4c2d-8e3f-405162738495",
                 status: .scheduled,
                 title: "Claude rate limit reset",
-                fireAt: .now.addingTimeInterval(5 * 60 * 60),
-                createdAt: .now.addingTimeInterval(-10 * 60),
+                fireAt: now.addingTimeInterval(5 * 60 * 60),
+                createdAt: now.addingTimeInterval(-10 * 60),
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 0, failureCount: 0),
                 deviceReports: [],
@@ -114,13 +122,13 @@ actor StubAlarmifyAPIClient: AlarmifyAPIClient {
                 id: "7f6d8c1a-2b3e-4f50-9a61-0b1c2d3e4f5a",
                 status: .canceled,
                 title: "Nightly backup",
-                fireAt: .now.addingTimeInterval(-2 * 60 * 60),
-                createdAt: .now.addingTimeInterval(-3 * 60 * 60),
+                fireAt: now.addingTimeInterval(-2 * 60 * 60),
+                createdAt: now.addingTimeInterval(-3 * 60 * 60),
                 tokenID: "stub-0001",
                 delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
                 // 報告が無いと「反映待ち」になるため、この端末が取り消しを反映した見本にする
                 deviceReports: [
-                    AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .cancel, result: .applied, error: nil, occurredAt: .now.addingTimeInterval(-150 * 60)),
+                    AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .cancel, result: .applied, error: nil, occurredAt: now.addingTimeInterval(-150 * 60)),
                 ],
                 suppressedByQuietHours: false,
                 deliveredToDevices: true

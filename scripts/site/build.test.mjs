@@ -37,3 +37,19 @@ test('API の表とコードが HTML になり、Markdown の原本が配信さ�
   await assert.rejects(access(resolve(output, 'api.md')));
   await access(resolve(output, '404.html'));
 });
+
+test('連携レシピに Jekyll の raw の印が出ず、設定例のテンプレート構文は残る', async () => {
+  for (const entry of await readdir(output, { recursive: true })) {
+    if (!entry.endsWith('.html')) continue;
+    assert.doesNotMatch(await readFile(resolve(output, entry), 'utf8'), /\{% (?:end)?raw/, entry);
+  }
+  for (const [page, template] of [
+    ['github-actions', '${{ secrets.SIGNALARM_TOKEN }}'],
+    ['grafana', '| data.ToJSON }}'],
+    ['home-assistant', '{{ fire_at | to_json }}'],
+    ['uptime-kuma', '{% when 0 %}'],
+    ['uptime-kuma', '{{ msg | json }}'],
+  ]) {
+    assert.ok((await readFile(resolve(output, 'recipes', `${page}.html`), 'utf8')).includes(template), `${page}: ${template}`);
+  }
+});
