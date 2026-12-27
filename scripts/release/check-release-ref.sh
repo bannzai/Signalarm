@@ -7,6 +7,7 @@
 #   - tag のコミットが origin/main に含まれない
 #     (main に入っていないコミットを本番に出さない)
 #   - tag の push で起動した実行で、同じ末尾のより新しい tag が origin にある
+#     (比べるのは origin/main に含まれるコミットの tag だけ。main に無いコミットの tag は配布されないため)
 #     (続けて付けた 2 つの tag の実行の順が入れ替わっても、古い tag の配布が新しい tag の配布を上書きしない。
 #      GitHub Actions は同じ concurrency の group の実行の順を保証しない:「ordering is not guaranteed」
 #      https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency )
@@ -50,7 +51,7 @@ fi
 
 if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
   git fetch --tags --force origin
-  newest_tag=$({ git tag -l "*.${suffix}" | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+  newest_tag=$({ git tag -l "*.${suffix}" --merged origin/main | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
   if [[ "$newest_tag" != "$GITHUB_REF_NAME" ]]; then
     echo "::error::より新しい tag ${newest_tag} があるため、tag ${GITHUB_REF_NAME} は配布しない (前の版に戻す時は gh workflow run で tag を指定する)"
     exit 1
