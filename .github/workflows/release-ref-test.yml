@@ -1,0 +1,27 @@
+name: release-ref-test
+
+# 本番への配布の前に ref を確かめるスクリプト (scripts/release/) のテスト
+on:
+  pull_request:
+    paths:
+      - 'scripts/release/**'
+      - '.github/workflows/release-ref-test.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # テストは数秒で終わるため、runner が固まった時に早く止める
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/release/test/test-check-release-ref.sh
