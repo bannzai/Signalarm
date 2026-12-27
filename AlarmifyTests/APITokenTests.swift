@@ -1641,7 +1641,7 @@ final class AppCancelRecordTests: XCTestCase {
         XCTAssertNil(message)
     }
 
-    /// サーバーが返した取り消しの世代をこの端末に記録し、それより古い指示を受け入れなくする
+    /// サーバーが返した取り消しの世代をこの端末に記録し、それより古い指示を見分けられるようにする
     func testRecordedCancelRemembersTheGeneration() async {
         let client = OrderedResponseAPIClient()
         let alarmID = UUID()
@@ -1665,7 +1665,7 @@ final class AppCancelRecordTests: XCTestCase {
         ))
 
         XCTAssertNil(message)
-        XCTAssertFalse(generations.accept(generation: generation.addingTimeInterval(-1), id: alarmID, now: generation))
+        XCTAssertTrue(generations.isStale(generation: generation.addingTimeInterval(-1), id: alarmID))
     }
 
     /// サーバーに無いアラームと見なすのは、404 で code が alarm_not_found の応答だけ。

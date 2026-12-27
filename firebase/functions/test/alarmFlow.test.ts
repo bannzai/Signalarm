@@ -2988,19 +2988,28 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(sentSince(sentBefore)).toEqual([]);
   });
 
-  /** 次に始まるトランザクションの直前に operation を割り込ませて、run を実行する */
-  async function withInterruptionBeforeTransaction<T>(operation: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+  /** 次に始まるトランザクションの直前に operation を割り込ませる。割り込みをやめて元へ戻す関数を返す */
+  function interruptNextTransaction(operation: () => Promise<unknown>): () => void {
     const firestore = context.deps.firestore;
     const originalRunTransaction = firestore.runTransaction.bind(firestore);
-    firestore.runTransaction = async (...args) => {
+    const restore = () => {
       firestore.runTransaction = originalRunTransaction;
+    };
+    firestore.runTransaction = async (...args) => {
+      restore();
       await operation();
       return originalRunTransaction(...args);
     };
+    return restore;
+  }
+
+  /** 次に始まるトランザクションの直前に operation を割り込ませて、run を実行する */
+  async function withInterruptionBeforeTransaction<T>(operation: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+    const restore = interruptNextTransaction(operation);
     try {
       return await run();
     } finally {
-      firestore.runTransaction = originalRunTransaction;
+      restore();
     }
   }
 
@@ -3773,6 +3782,66 @@ describe("トークンの失効とアラームの取り消し", () => {
       return sendPush(messages);
     };
   }
+
+  /** テストのユーザーのアラーム alarmID の文書 */
+  function alarmSnapshot(alarmID: string) {
+    return userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get();
+  }
+
+  it("登録の配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する", async () => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 2000));
+    // 送った後の読み直しより後に割り込ませるため、push を送る時に、次のトランザクション (配送結果の記録) への割り込みを仕掛ける
+    interruptNextPush(async () => {
+      interruptNextTransaction(() => resendPendingCancels(context.deps, context.uid));
+    });
+
+    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+
+    const snapshot = await alarmSnapshot(alarmID);
+    expect((snapshot.get("updatedAt") as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2001);
+    expect(snapshot.get("delivery")).toMatchObject({ successCount: 2, failureCount: 0 });
+    expect(snapshot.get("delivery").sentAt).not.toBeNull();
+  });
+
+  it.each([
+    {
+      name: "登録し直された",
+      interrupt: (token: string, alarmID: string) => reschedule(token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000)),
+    },
+    {
+      name: "取り消された",
+      interrupt: (token: string, alarmID: string) => cancelFromService(token, alarmID).expect(200),
+    },
+  ])("取り消しの送り直しのためにアラームを読んだ後に$name時は、世代を進めず、最後にその要求の世代の取り消しを送る", async ({ interrupt }) => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    const interruptedAt = new Date(TEST_NOW.getTime() + 2000);
+    context.setNow(interruptedAt);
+
+    await withInterruptionBeforeTransaction(
+      () => interrupt(issued.token, alarmID),
+      () => resendPendingCancels(context.deps, context.uid),
+    );
+
+    expect(((await alarmSnapshot(alarmID)).get("updatedAt") as Timestamp).toMillis()).toBe(interruptedAt.getTime());
+    expect(sentSince(0).at(-1)).toMatchObject([
+      "fcm-token-a",
+      { id: alarmID, action: "cancel", updated_at: interruptedAt.toISOString() },
+    ]);
+  });
+
+  it("取り消しの送り直しのためにアラームを読んだ後に文書が消えた時は、文書を作り直さない", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+
+    await withInterruptionBeforeTransaction(
+      async () => (await alarmSnapshot(alarmID)).ref.delete(),
+      () => resendPendingCancels(context.deps, context.uid),
+    );
+
+    expect((await alarmSnapshot(alarmID)).exists).toBe(false);
+  });
 
   it("取り消しを送り直している間に、その端末へ届く登録へ変わったら、最後に新しい登録を送る", async () => {
     const issued = await issueApiToken();

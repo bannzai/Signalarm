@@ -40,7 +40,7 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
     var storeLock: SharedStoreLock
     /// 指示の反映を app 本体と Extension の間で 1 件ずつにするロック
     var applyLock: SharedStoreLock
-    /// 最後に受け入れた指示の世代の記録
+    /// 最後に反映した指示の世代の記録
     var generations: AlarmGenerationStore
     var now: @Sendable () -> Date
 
@@ -94,25 +94,33 @@ enum AlarmKitScheduler {
 
     /// AlarmRequest を AlarmKit に反映し、結果 (登録できた / 失敗した / 取り消した) を報告キューへ積む。
     /// 同じ id の再 schedule は登録し直し (取消 → 登録) で上書きするため、同じ指示の再送は冪等。
-    /// 同じ id で先に受け入れた指示より古い指示は、反映も報告もせずに捨てる。世代の無い指示は比べずに反映する。
+    /// 同じ id で先に反映した指示より古い指示は、反映も報告もせずに捨てる。世代の無い指示は比べずに反映する。
     /// 登録は途中で中断するため、新旧の比較から反映までを 1 件ずつ行い、中断の間に割り込んだ新しい指示を古い指示が上書きしないようにする。
-    /// 世代は反映の前に記録する (未登録の id の取り消しは失敗し得るが、その後に届く古い登録は捨てる必要があるため)
+    /// 世代は、登録では AlarmKit に登録できた後に記録する。取り消しでは失敗しても記録する
+    /// (登録より先に届いた取り消しは、未登録の id の取り消しとして失敗し得るが、その後に届く古い登録は捨てる必要があるため)。
     /// 報告キューは push の到着元 (Notification Service Extension / background push / 開発者メニュー) を問わず app 本体がバックエンドへ送る
     /// - Returns: 反映したら true、古い指示として捨てたら false
     @discardableResult
     static func apply(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies = .live) async throws -> Bool {
         try await dependencies.applyLock.withLockAcrossSuspension {
-            if let generation = request.updatedAt,
-               !dependencies.generations.accept(generation: generation, id: request.id, now: dependencies.now()) {
-                return false
+            guard let generation = request.updatedAt else {
+                try await reflect(request: request, dependencies: dependencies)
+                return true
             }
-            try await applyAccepted(request, dependencies: dependencies)
+            if dependencies.generations.isStale(generation: generation, id: request.id) { return false }
+            if request.action == .cancel {
+                dependencies.generations.record(generation: generation, id: request.id, now: dependencies.now())
+            }
+            try await reflect(request: request, dependencies: dependencies)
+            if request.action == .schedule {
+                dependencies.generations.record(generation: generation, id: request.id, now: dependencies.now())
+            }
             return true
         }
     }
 
-    /// 受け入れた指示を AlarmKit に反映し、結果を報告キューへ積む
-    private static func applyAccepted(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies) async throws {
+    /// 新旧を比べずに指示を AlarmKit に反映し、結果を報告キューへ積む。反映に失敗したら、失敗の報告を積んでから throw する
+    private static func reflect(request: AlarmRequest, dependencies: AlarmSchedulerDependencies) async throws {
         let reports = AlarmApplyReportQueue(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         do {
             switch request.action {
@@ -181,10 +189,11 @@ enum AlarmKitScheduler {
 
     /// アプリで取り消したアラームの、サーバーが確定した取り消しの世代 generation を記録し、この端末から消す。
     /// サーバーは取り消した端末へ取り消しの push を送らないため、ここで記録しないと、遅れて届いた古い登録を捨てられない。
-    /// 応答を待つ間に古い登録が届いていれば、それも消す。取り消しより新しい指示を受け入れ済みなら何もしない。何度呼んでも結果は同じ
+    /// 応答を待つ間に古い登録が届いていれば、それも消す。取り消しより新しい指示を反映済みなら何もしない。何度呼んでも結果は同じ
     static func confirmAppCancel(id: UUID, generation: Date, dependencies: AlarmSchedulerDependencies = .live) async {
         await dependencies.applyLock.withLockAcrossSuspension {
-            guard dependencies.generations.accept(generation: generation, id: id, now: dependencies.now()) else { return }
+            if dependencies.generations.isStale(generation: generation, id: id) { return }
+            dependencies.generations.record(generation: generation, id: id, now: dependencies.now())
             // 既に消し終えたアラームの取り消しは失敗し得る
             try? cancel(id: id, dependencies: dependencies)
         }

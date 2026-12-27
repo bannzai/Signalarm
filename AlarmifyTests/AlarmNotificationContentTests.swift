@@ -11,7 +11,7 @@ final class AlarmNotificationContentTests: XCTestCase {
     private let applyFailure = NSError(domain: "AlarmNotificationContentTests", code: 1, userInfo: [NSLocalizedDescriptionKey: "boom"])
     /// 報告キューとタイトルの保存先。テストごとに空の suite
     private var userDefaults: UserDefaults!
-    /// 受け入れた指示の世代の記録。テストごとに空のファイル
+    /// 反映した指示の世代の記録。テストごとに空のファイル
     private var generations: AlarmGenerationStore!
 
     override func setUp() {

@@ -37,12 +37,14 @@ final class SharedStoreLockTests: XCTestCase {
     /// 相手がロックを持ち続けても、timeout を過ぎたらロックなしで実行する (アラームの登録を止めない)
     func testWithLockAcrossSuspensionRunsTheBodyAfterTheTimeout() async {
         let lock = SharedStoreLock(
-            fileURL: FileManager.default.temporaryDirectory.appending(path: "SharedStoreLockTests.\(UUID().uuidString).lock")
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "SharedStoreLockTests.\(UUID().uuidString).lock"),
+            // 待ちきれずに実行するまでを短くするための、テストの待ち時間
+            suspensionTimeout: .milliseconds(200)
         )
         let start = ContinuousClock.now
 
         let elapsed = await lock.withLockAcrossSuspension {
-            await lock.withLockAcrossSuspension(timeout: .milliseconds(200)) { ContinuousClock.now - start }
+            await lock.withLockAcrossSuspension { ContinuousClock.now - start }
         }
 
         XCTAssertGreaterThanOrEqual(elapsed, .milliseconds(200))

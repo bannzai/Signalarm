@@ -1,6 +1,7 @@
 import AlarmKit
 import AVFoundation
 import XCTest
+import os
 @testable import Alarmify
 
 /// `AlarmRequest` → `AlarmKitScheduler.apply` の冪等性と、件数上限対策の整理ロジックのテスト。
@@ -10,7 +11,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
     private let id = UUID(uuidString: "3B0E0C6E-9F1B-4C0A-9E7D-1F2A3B4C5D6E")!
     private var store: FakeAlarmStore!
     private var userDefaults: UserDefaults!
-    /// 受け入れた指示の世代の記録。テストごとに空のファイル
+    /// 反映した指示の世代の記録。テストごとに空のファイル
     private var generations: AlarmGenerationStore!
     /// テストは 1 プロセスで順に動き、競合する書き手がいないためロックしない
     private let noLock = SharedStoreLock(fileURL: nil)
@@ -160,17 +161,91 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
     }
 
-    /// 世代は id ごとに比べ、保持期間を過ぎた記録は次の記録の時に消す
-    func testGenerationsAreComparedPerIDAndForgottenAfterRetention() {
+    /// 前の登録がロックを持ったまま待つ上限を超え、新しい登録がロックなしで反映を終えた後に登録されても、新しい時刻に戻る
+    func testNewerScheduleWinsEvenIfTheOlderScheduleOutlastsTheLockTimeout() async throws {
+        let store = store!
+        let olderEntered = expectation(description: "older schedule entered")
+        let isNewerScheduled = OSAllocatedUnfairLock(initialState: false)
+        let olderFireDate = now.addingTimeInterval(600)
+        let newerFireDate = now.addingTimeInterval(1200)
+        var dependencies = dependencies
+        dependencies.applyLock = SharedStoreLock(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "AlarmKitSchedulerTests.\(UUID().uuidString).lock"),
+            // 新しい登録がロックを待ちきれなくなるまでの、テストの待ち時間
+            suspensionTimeout: .milliseconds(500)
+        )
+        dependencies.schedule = { id, fireDate, title, silent in
+            if fireDate == olderFireDate {
+                olderEntered.fulfill()
+                while !isNewerScheduled.withLock({ $0 }) {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+            }
+            try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
+            if fireDate == newerFireDate {
+                isNewerScheduled.withLock { $0 = true }
+            }
+        }
+
+        let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, updatedAt: "2026-09-03T06:00:00.123Z")] in
+            try await AlarmKitScheduler.apply(older, dependencies: dependencies)
+        }
+        await fulfillment(of: [olderEntered], timeout: 2)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: newerFireDate, updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+        _ = try await olderTask.value
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, newerFireDate)
+        XCTAssertEqual(store.scheduleCount, 3, "新しい登録 (ロックなし) → 前の登録 → 新しい登録のやり直し")
+    }
+
+    /// 登録に失敗した指示は反映していないため、それより古い登録が後から届いたら反映する
+    func testScheduleOlderThanAFailedScheduleIsApplied() async throws {
+        store.scheduleError = .limitReached
+        do {
+            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+            XCTFail("Expected the schedule error to be rethrown")
+        } catch {}
+        store.scheduleError = nil
+
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
+    }
+
+    /// 世代は id ごとに比べ、ほかの id を記録しても残る
+    func testGenerationsAreComparedPerID() {
         let generations = generations!
         let other = UUID()
-        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
-        XCTAssertFalse(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
-        XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: other, now: now))
+        generations.record(generation: now, id: id, now: now)
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+        XCTAssertFalse(generations.isStale(generation: now, id: id))
+        XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(-1), id: other))
 
-        let afterRetention = now.addingTimeInterval(AlarmGenerationStore.retention + 1)
-        XCTAssertTrue(generations.accept(generation: afterRetention, id: other, now: afterRetention))
-        XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: afterRetention))
+        generations.record(generation: now, id: other, now: now)
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+    }
+
+    /// 古い世代を後から記録しても、新しい世代の記録を戻さない
+    func testRecordingAnOlderGenerationKeepsTheNewerOne() {
+        let generations = generations!
+        generations.record(generation: now, id: id, now: now)
+        generations.record(generation: now.addingTimeInterval(-2), id: id, now: now)
+
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+    }
+
+    /// 記録は保持期間の直前まで残り、保持期間ちょうどになると次の記録の時に消える
+    func testGenerationsAreForgottenAtTheRetention() {
+        let generations = generations!
+        generations.record(generation: now, id: id, now: now)
+
+        let beforeRetention = now.addingTimeInterval(AlarmGenerationStore.retention - 1)
+        generations.record(generation: beforeRetention, id: UUID(), now: beforeRetention)
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+
+        let atRetention = now.addingTimeInterval(AlarmGenerationStore.retention)
+        generations.record(generation: atRetention, id: UUID(), now: atRetention)
+        XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
     }
 
     /// アプリで取り消した端末には取り消しの push が届かない。サーバーの応答を待つ間に届いた古い登録は消し、その後に届いた古い登録は捨てる
@@ -197,28 +272,30 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let generations = generations!
         try Data("broken".utf8).write(to: XCTUnwrap(generations.fileURL))
 
-        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
-        XCTAssertFalse(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
+        XCTAssertFalse(generations.isStale(generation: now, id: id))
+        generations.record(generation: now, id: id, now: now)
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
     }
 
-    /// 記録の置き場が無い構成では、新旧を比べずに受け入れる
+    /// 記録の置き場が無い構成では、どの指示も古いと見なさない
     func testGenerationsWithoutAFileAcceptEverything() {
         let generations = AlarmGenerationStore(fileURL: nil, lock: noLock)
-        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
-        XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
+        generations.record(generation: now, id: id, now: now)
+        XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
     }
 
-    /// 記録のファイルが一時的に読めない間は指示を受け入れ、読めるようになった後は、読めなくなる前の記録と比べる
+    /// 記録のファイルが一時的に読めない間は指示を古いと見なさず、読めるようになった後は、読めなくなる前の記録と比べる
     func testUnreadableGenerationsAreAcceptedWithoutLosingTheRecord() throws {
         let generations = generations!
         let path = try XCTUnwrap(generations.fileURL).path(percentEncoded: false)
-        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
+        generations.record(generation: now, id: id, now: now)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
-        XCTAssertTrue(generations.accept(generation: now, id: UUID(), now: now))
+        XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+        generations.record(generation: now, id: UUID(), now: now)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
 
-        XCTAssertFalse(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
     }
 
     func testApplyingTheSameScheduleTwiceKeepsOneAlarm() async throws {

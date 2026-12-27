@@ -494,7 +494,6 @@ struct ContentView: View {
         }
         refresh()
         errorMessage = await recordAppCancel(alarmID: alarm.id, client: session.client)
-        refresh()
         await historyModel.load()
     }
 

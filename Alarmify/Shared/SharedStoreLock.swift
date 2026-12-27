@@ -9,19 +9,20 @@ import Foundation
 struct SharedStoreLock: Sendable {
     /// ロックファイルの場所。nil ならロックせずに実行する (ユニットテストの単独実行など、競合する相手がいない場合)
     let fileURL: URL?
+    /// `withLockAcrossSuspension` が 1 回に待つ上限。10 秒は、最大 2 回待っても、Notification Service Extension が通知を書き換えられる約 30 秒
+    /// (https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension ) の中に反映の時間を残すための値
+    var suspensionTimeout: Duration = .seconds(10)
 
     /// App Group コンテナのロック。コンテナが解決できない構成 (entitlements 不足) ではロックなしで動かす
     /// (ロックが無くても単体の読み書きは成立するため、`AppGroup.userDefaults` のように落とさない)
     static let appGroup = SharedStoreLock(
-        fileURL: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.identifier)?
-            .appending(path: "shared-store.lock")
+        fileURL: AppGroup.containerFileURL(fileName: "shared-store.lock")
     )
 
     /// アラームの指示の反映 (`AlarmKitScheduler.apply`) を、app 本体と Extension の間で 1 件ずつにするロック。
     /// 反映の途中で共有ストアを書き換える (`appGroup` のロックを取る) ため、別のファイルにする
     static let alarmApply = SharedStoreLock(
-        fileURL: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.identifier)?
-            .appending(path: "alarm-apply.lock")
+        fileURL: AppGroup.containerFileURL(fileName: "alarm-apply.lock")
     )
 
     /// body をロックの中で実行する。ロックファイルを開けない・ロックできない場合はロックなしで実行する
@@ -35,20 +36,33 @@ struct SharedStoreLock: Sendable {
     }
 
     /// 途中で中断 (await) する body をロックの中で実行する。待つ間もスレッドを塞がない。
-    /// ロックファイルを開けない時と、timeout まで待ってもロックできない時は、ロックなしで実行する (アラームを登録しないより、まれな競合を許す方を選ぶ)
-    /// - Parameter timeout: 待つ上限。既定の 10 秒は、Notification Service Extension が通知を書き換えられる約 30 秒
-    ///   (https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension ) の中で、待った後の反映にも時間を残すための値
-    func withLockAcrossSuspension<T>(timeout: Duration = .seconds(10), _ body: () async throws -> T) async rethrows -> T {
+    /// ロックファイルを開けない時と、`suspensionTimeout` まで待ってもロックできない時は、ロックなしで実行する (アラームを登録しないより、まれな競合を許す方を選ぶ)。
+    /// 待ちきれずに実行した時は、ロックを持っていた側が後から結果を上書きし得るため、もう一度 `suspensionTimeout` まで待ち、取れたらロックの中で body を実行し直す。
+    /// そのため body は 2 回呼ばれることがあり、2 回実行しても結果が同じ処理だけを渡す。返す値と投げるエラーは最後に実行した回のもの
+    func withLockAcrossSuspension<T, E: Error>(_ body: () async throws(E) -> T) async throws(E) -> T {
         guard let descriptor = openLockFile() else { return try await body() }
         // 閉じるとロックも外れる
         defer { close(descriptor) }
-        let deadline = ContinuousClock.now + timeout
+        if await acquire(descriptor: descriptor) { return try await body() }
+        let unlockedResult: Result<T, E>
+        do throws(E) {
+            unlockedResult = .success(try await body())
+        } catch {
+            unlockedResult = .failure(error)
+        }
+        guard await acquire(descriptor: descriptor) else { return try unlockedResult.get() }
+        return try await body()
+    }
+
+    /// 開いたロックファイル descriptor のロックを、`suspensionTimeout` まで待って取る。取れたら true
+    private func acquire(descriptor: Int32) async -> Bool {
+        let deadline = ContinuousClock.now + suspensionTimeout
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
             // 20 ミリ秒は、待つ上限 (既定 10 秒) に対して無視できる遅れで、待つ間の再試行を 1 秒に 50 回に抑える値
             guard errno == EWOULDBLOCK || errno == EINTR, ContinuousClock.now < deadline,
-                  (try? await Task.sleep(for: .milliseconds(20))) != nil else { break }
+                  (try? await Task.sleep(for: .milliseconds(20))) != nil else { return false }
         }
-        return try await body()
+        return true
     }
 
     /// ロックファイルを開き (無ければ作り)、呼び出し側が閉じる記述子を返す。ロックファイルが無い構成か、開けない時は nil

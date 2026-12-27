@@ -166,6 +166,17 @@ function alarmStateOf(snapshot: DocumentSnapshot): AlarmState {
   };
 }
 
+/** アラームの状態 a と b が、世代 (updatedAt) を除いて同じ指示を表すか */
+function hasSameContent(a: AlarmState, b: AlarmState): boolean {
+  return (
+    a.status === b.status &&
+    a.fireAt.getTime() === b.fireAt.getTime() &&
+    a.title === b.title &&
+    a.silent === b.silent &&
+    a.suppressedByQuietHours === b.suppressedByQuietHours
+  );
+}
+
 /** 端末へ送るアラームの指示の内容 */
 export interface AlarmPush {
   /** アラームの id */
@@ -252,14 +263,7 @@ async function deliverUntilCurrent(
   };
   for (let attempt = 1; ; attempt += 1) {
     const latest = await currentAlarmState(deps, uid, alarmID, current.state);
-    if (
-      latest.updatedAt.isEqual(current.state.updatedAt) &&
-      latest.status === current.state.status &&
-      latest.fireAt.getTime() === current.state.fireAt.getTime() &&
-      latest.title === current.state.title &&
-      latest.silent === current.state.silent &&
-      latest.suppressedByQuietHours === current.state.suppressedByQuietHours
-    ) {
+    if (latest.updatedAt.isEqual(current.state.updatedAt) && hasSameContent(latest, current.state)) {
       return current;
     }
     if (attempt >= MAX_DELIVERY_ATTEMPTS) {
@@ -344,6 +348,8 @@ function deliveryRecordOf(deps: Deps, delivery: PushResult) {
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
  * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
+ * ただし、内容が同じまま世代だけが進み、配送結果がまだ無い (sentAt が null) 時は書く。端末の登録し直しでの送り直し
+ * (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、この登録の結果がどの要求からも記録されない。
  * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
  */
 export async function recordDelivery(deps: Deps, uid: string, alarmID: string, delivered: CurrentDelivery): Promise<void> {
@@ -354,7 +360,8 @@ export async function recordDelivery(deps: Deps, uid: string, alarmID: string, d
       throw new Error(`alarm ${alarmID} was deleted before its delivery was recorded`);
     }
     const update = {
-      ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt)
+      ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt) ||
+      ((current.get("delivery") as Alarm["delivery"]).sentAt === null && hasSameContent(alarmStateOf(current), delivered.state))
         ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
