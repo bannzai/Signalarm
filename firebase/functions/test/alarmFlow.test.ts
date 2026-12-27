@@ -3814,6 +3814,14 @@ describe("トークンの失効とアラームの取り消し", () => {
       name: "同じ内容で同じ時刻の配送結果が書かれた",
       changes: { "delivery.sentAt": Timestamp.fromMillis(TEST_NOW.getTime() + 2000), "delivery.successCount": 1 },
     },
+    {
+      name: "同じ内容で、時計より先の世代の配送結果が書かれた",
+      changes: {
+        "delivery.sentAt": Timestamp.fromMillis(TEST_NOW.getTime() + 1999),
+        "delivery.alarmUpdatedAt": Timestamp.fromMillis(TEST_NOW.getTime() + 2001),
+        "delivery.successCount": 1,
+      },
+    },
   ])("配送結果を書く直前に、別の要求が世代を進めていたら、配送結果を上書きしない: $name", async ({ changes }) => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);

@@ -113,14 +113,18 @@ enum AlarmKitScheduler {
             do {
                 try await reflect(id: request.id, action: request.action, fireDate: request.fireDate, title: request.title, silent: request.silent, dependencies: dependencies)
             } catch {
-                if let record, await reflectNewerInstruction(than: record, id: request.id, dependencies: dependencies) { return false }
+                if let record, await reflectNewerInstruction(record: record, id: request.id, dependencies: dependencies) { return false }
                 report(id: request.id, action: request.action, fireDate: request.fireDate, error: error, dependencies: dependencies)
                 if let record, record.action == .schedule {
                     dependencies.generations.revert(record: record, previous: previous)
                 }
                 throw error
             }
-            if let record, await reflectNewerInstruction(than: record, id: request.id, dependencies: dependencies) { return false }
+            if let record {
+                // 同じ世代の送り直しが重なって失敗し、記録を戻していることがある
+                _ = dependencies.generations.save(record: record, now: dependencies.now())
+                if await reflectNewerInstruction(record: record, id: request.id, dependencies: dependencies) { return false }
+            }
             report(id: request.id, action: request.action, fireDate: request.fireDate, error: nil, dependencies: dependencies)
             return true
         }
@@ -138,13 +142,16 @@ enum AlarmKitScheduler {
     }
 
     /// 指示 record の反映を終えるまでの間に、アラーム id へのより新しい指示が記録されていれば、record の反映で上書きした状態をその指示の状態に戻す。
-    /// 新しい指示の結果は、それを受けた側が報告するため、ここでは戻せなかった登録の失敗だけを報告する
+    /// 新しい指示を受けた側が失敗し、記録を戻して失敗を報告していることがあるため、戻せた指示は記録し直して、適用できたと報告する。
+    /// 戻せなかった時は、登録の失敗だけを報告する
     /// - Returns: より新しい指示があったら true
-    private static func reflectNewerInstruction(than record: AlarmGenerationStore.Record, id: UUID, dependencies: AlarmSchedulerDependencies) async -> Bool {
+    private static func reflectNewerInstruction(record: AlarmGenerationStore.Record, id: UUID, dependencies: AlarmSchedulerDependencies) async -> Bool {
         var reflected = record
         while let latest = dependencies.generations.latest(id: record.id), latest.date > reflected.date {
             do {
                 try await reflect(id: id, action: latest.action, fireDate: latest.fireDate, title: latest.title, silent: latest.silent, dependencies: dependencies)
+                _ = dependencies.generations.save(record: latest, now: dependencies.now())
+                report(id: id, action: latest.action, fireDate: latest.fireDate, error: nil, dependencies: dependencies)
             } catch {
                 // 取り消しは、消すアラームが既に無いと失敗し得る
                 if latest.action == .schedule {
@@ -189,7 +196,8 @@ enum AlarmKitScheduler {
     /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
     /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
     /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
-    /// 未来のアラームを勝手に消して枠を作ることはしない
+    /// 未来のアラームを勝手に消して枠を作ることはしない。
+    /// 登録がエラーでも、取り消して無くなった id が同じ日時で登録されていれば、重なった別の反映が登録し終えたものとして投げない
     /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
     /// - Parameter silent: 音を鳴らさないか。既定の false は、アプリ内のテストアラームが標準のアラーム音を試すためのもの
     static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, dependencies: AlarmSchedulerDependencies = .live) async throws {
@@ -202,11 +210,12 @@ enum AlarmKitScheduler {
             }
         }
         try? dependencies.cancel(id)
+        // 取り消せずに残った前の登録を、下で登録できたものと取り違えないために確かめる。一覧を取得できない時は、残っているものとして扱う
+        let isRemoved = (try? dependencies.registeredAlarms())?.contains { $0.id == id } == false
         do {
             try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle, silent)
         } catch {
-            // 直前に取り消した id が同じ日時で登録されているのは、重なった別の反映が同じ指示を先に登録し終えた時
-            guard (try? dependencies.registeredAlarms())?.contains(where: { $0.id == id && $0.fixedFireDate == fireDate }) == true else { throw error }
+            guard isRemoved, (try? dependencies.registeredAlarms())?.contains(where: { $0.id == id && $0.fixedFireDate == fireDate }) == true else { throw error }
         }
         // タイトル無しで登録し直した時に、前の登録のタイトルを残さない
         if let title {
@@ -226,7 +235,7 @@ enum AlarmKitScheduler {
             if let previous = dependencies.generations.save(record: record, now: dependencies.now()), generation < previous.date { return }
             // 既に消し終えたアラームの取り消しは失敗し得る
             try? cancel(id: id, dependencies: dependencies)
-            _ = await reflectNewerInstruction(than: record, id: id, dependencies: dependencies)
+            _ = await reflectNewerInstruction(record: record, id: id, dependencies: dependencies)
         }
     }
 

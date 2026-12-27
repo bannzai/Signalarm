@@ -9,6 +9,11 @@ export const alarmDeliverySchema = z.object({
   successCount: z.number().int().nonnegative(),
   failureCount: z.number().int().nonnegative(),
   errors: z.array(z.string()),
+  /**
+   * この配送結果を得た指示の世代 (送った時のアラームの updatedAt)。
+   * 既存ドキュメントと、まだ配送していないアラームには無いフィールドのため optional。無い時は sentAt を世代の代わりに使う
+   */
+  alarmUpdatedAt: timestampSchema.optional(),
 });
 export type AlarmDelivery = z.infer<typeof alarmDeliverySchema>;
 

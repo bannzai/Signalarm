@@ -2,7 +2,7 @@ import type { DocumentSnapshot, Query } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { FieldPath } from "firebase-admin/firestore";
 import type { Message } from "firebase-admin/messaging";
-import { collections, type Alarm, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
+import { collections, type Alarm, type AlarmDelivery, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
 import { alarmActionOf, buildAlarmMessage, type PushResult } from "./push.js";
@@ -335,20 +335,21 @@ export function deliveryResponse(delivery: PushResult): { success_count: number;
   return { success_count: delivery.successCount, failure_count: delivery.failureCount };
 }
 
-/** 配送結果を、アラームの delivery に保存する形にする */
-function deliveryRecordOf(deps: Deps, delivery: PushResult) {
+/** 最後に送った指示の配送結果 delivered を、アラームの delivery に保存する形にする */
+function deliveryRecordOf(deps: Deps, { delivery, state }: CurrentDelivery): AlarmDelivery {
   return {
     sentAt: Timestamp.fromDate(deps.now()),
     successCount: delivery.successCount,
     failureCount: delivery.failureCount,
     errors: delivery.errors,
+    alarmUpdatedAt: state.updatedAt,
   };
 }
 
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
  * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
- * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (sentAt が null か、送った状態の世代より前) の時は書く。
+ * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (sentAt が null か、配送結果の世代が送った状態の世代より前) の時は書く。
  * 端末の登録し直しでの送り直し (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、
  * この登録の結果がどの要求からも記録されず、同じ内容の再送では前の配送結果が残る。
  * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
@@ -360,12 +361,13 @@ export async function recordDelivery(deps: Deps, uid: string, alarmID: string, d
     if (!current.exists) {
       throw new Error(`alarm ${alarmID} was deleted before its delivery was recorded`);
     }
-    const recordedAt = (current.get("delivery") as Alarm["delivery"]).sentAt;
+    const recorded = current.get("delivery") as AlarmDelivery;
+    const recordedGeneration = recorded.alarmUpdatedAt ?? recorded.sentAt;
     const update = {
       ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt) ||
-      ((recordedAt === null || recordedAt.toMillis() < delivered.state.updatedAt.toMillis()) &&
+      ((recordedGeneration === null || recordedGeneration.toMillis() < delivered.state.updatedAt.toMillis()) &&
         hasSameContent(alarmStateOf(current), delivered.state))
-        ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
+        ? { delivery: deliveryRecordOf(deps, delivered) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
     };
@@ -640,7 +642,7 @@ export async function cancelAlarm(
     }
     const update = {
       ...(delivered.state.updatedAt.isEqual(generation) && (current.get("updatedAt") as Timestamp).isEqual(generation)
-        ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
+        ? { delivery: deliveryRecordOf(deps, delivered) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
     };
