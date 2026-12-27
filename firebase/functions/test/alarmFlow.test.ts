@@ -4598,7 +4598,7 @@ describe("アプリからのアラームの取り消し", () => {
       expect(response.body.status).toBe("canceled");
       expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
       // push を送らない取り消した端末にも、push と同じ世代を応答で返す
-      expect(response.body.updated_at).toBe(new Date(TEST_NOW.getTime() + 1).toISOString());
+      expect(response.body.updated_at).toBe(new Date(TEST_NOW.getTime() + 1001).toISOString());
     }
     for (const messages of context.sentBatches.slice(1)) {
       expect(messages.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-2"]);
@@ -4606,7 +4606,7 @@ describe("アプリからのアラームの取り消し", () => {
         id: created.body.id,
         action: "cancel",
         title: "Deploy finished",
-        updated_at: expect.any(String),
+        updated_at: new Date(TEST_NOW.getTime() + 1001).toISOString(),
       });
     }
 
