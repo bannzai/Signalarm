@@ -82,6 +82,12 @@ expect 0 "web: 手動の起動では、より新しい tag があっても通る
 expect 0 "server: push で、より新しい .web の tag があっても .server のいちばん新しい tag" server tag 202701.01.000000.server "$main_sha"
 expect 1 "server: push で、同じ末尾のより新しい tag が origin にある" server tag 202612.31.235959.server "$main_sha"
 
+# main に無いコミットに、origin/main のどの .web の tag よりも新しい tag を付ける (配布されない tag)
+git tag 202612.23.000000.web "$feature_sha"
+git push -q origin refs/tags/202612.23.000000.web
+expect 0 "web: push で、より新しい tag が main に無いコミットのものだけなら通る" web tag 202612.22.090001.web "$main_sha"
+expect 1 "web: push で、main に無いコミットのいちばん新しい tag" web tag 202612.23.000000.web "$feature_sha"
+
 if [ "$failed" = 0 ]; then
   echo "ALL PASS"
 fi
