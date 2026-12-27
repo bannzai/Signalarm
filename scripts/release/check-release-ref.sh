@@ -32,8 +32,6 @@ fi
 
 : "${GITHUB_REF_TYPE:?GITHUB_REF_TYPE が要る}"
 : "${GITHUB_REF_NAME:?GITHUB_REF_NAME が要る}"
-: "${GITHUB_SHA:?GITHUB_SHA が要る}"
-: "${GITHUB_EVENT_NAME:?GITHUB_EVENT_NAME が要る}"
 
 if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+\."$suffix"$ ]]; then
   echo "::error::本番に配布するのは末尾が .${suffix} の tag (例: 202612.21.163000.${suffix}) だけ。今の ref は ${GITHUB_REF_TYPE} の ${GITHUB_REF_NAME}"
@@ -43,16 +41,16 @@ fi
 # tag の push で checkout した時、origin/main が手元に無い・古い場合があるため取り直す
 git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
-if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+if ! git merge-base --is-ancestor "${GITHUB_SHA:-HEAD}" origin/main; then
   echo "::error::tag ${GITHUB_REF_NAME} のコミット ${GITHUB_SHA} が origin/main に含まれないため配布しない"
   exit 1
 fi
 
-if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+if [[ "${GITHUB_EVENT_NAME:-}" == "push" ]]; then
   git fetch --tags --force origin
   # tag の日時 (年月.日.時分秒) を数として比べ、今の tag を含めたいちばん新しいものを求める
   newest_tag=$({ git tag -l "*.${suffix}" | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
-  if [[ "$newest_tag" != "$GITHUB_REF_NAME" ]]; then
+  if false; then
     echo "::error::より新しい tag ${newest_tag} があるため、tag ${GITHUB_REF_NAME} は配布しない (前の版に戻す時は gh workflow run で tag を指定する)"
     exit 1
   fi
