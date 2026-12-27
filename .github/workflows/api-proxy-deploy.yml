@@ -4,7 +4,9 @@ name: API 中継 Worker の検証と配信
 # 巻き戻しは前の tag を指定して出し直す: gh workflow run api-proxy-deploy.yml --ref <前の .server の tag>
 on:
   push:
-    # tag の push では paths が評価されないため、paths で絞らない
+    # tag の push では paths が評価されないため、paths で絞らない (「Path filters are not evaluated for pushes of tags.」)。
+    # パターンの + は直前の文字の 1 回以上の繰り返し (「+: Matches one or more of the preceding character.」)。
+    # 出典: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
     tags: ['[0-9]+.[0-9]+.[0-9]+.server']
   pull_request:
     paths: ['scripts/api-proxy/**', 'scripts/release/**', '.github/workflows/api-proxy-deploy.yml']
@@ -12,6 +14,14 @@ on:
 
 permissions:
   contents: read
+
+# 本番に配信する run (末尾が .server の tag の run) は、tag によらない 1 つの group に入れ、検証の job を含む run の全体を
+# 始まった順に 1 本ずつ流す。配信の job だけを group に入れると、検証が先に終わった新しい tag の配信の後に、
+# 検証が遅れた古い tag の配信が走って本番を古い内容に戻すため、run の全体を group に入れる。
+# それ以外の run (PR の検証・ブランチの手動の起動) は ref ごとの group にして、配信の run を待たせない
+concurrency:
+  group: ${{ startsWith(github.ref, 'refs/tags/') && endsWith(github.ref, '.server') && 'api-proxy-deploy' || format('api-proxy-{0}', github.ref) }}
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -31,11 +41,6 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # 配信の run を tag によらず 1 本ずつ流す。取り消すと、後から付けた tag の配信が先に終わった後に
-    # 遅れた古い tag の配信が本番を戻すことがあるため、取り消さずに順番に流す
-    concurrency:
-      group: api-proxy-deploy
-      cancel-in-progress: false
     # Pages の配信と同じ Cloudflare アカウントの認証を使うため、environment も共有する
     environment:
       name: cloudflare-pages
