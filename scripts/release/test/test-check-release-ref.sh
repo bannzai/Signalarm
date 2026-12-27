@@ -13,17 +13,23 @@ work_dir=$(mktemp -d)
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 
-git init -q --bare -b main "$work_dir/origin.git"
-git clone -q "$work_dir/origin.git" "$work_dir/repo" 2>/dev/null
+# 準備の git コマンドが失敗した時に止める。準備が欠けたまま進むと、確かめたい検査を通らずに期待どおりの exit code になるケースがある
+setup_failed() {
+  echo "FAIL テストの準備の git コマンドが失敗した (${BASH_LINENO[0]} 行目)"
+  exit 1
+}
+
+git init -q --bare -b main "$work_dir/origin.git" || setup_failed
+git clone -q "$work_dir/origin.git" "$work_dir/repo" 2>/dev/null || setup_failed
 cd "$work_dir/repo" || exit 1
 git switch -q -c main 2>/dev/null
-git commit -q --allow-empty -m first
-git push -q origin HEAD:main
+git commit -q --allow-empty -m first || setup_failed
+git push -q origin HEAD:main || setup_failed
 main_sha=$(git rev-parse HEAD)
 
 # main に入っていないコミット
 git switch -q -c feature
-git commit -q --allow-empty -m feature
+git commit -q --allow-empty -m feature || setup_failed
 feature_sha=$(git rev-parse HEAD)
 git switch -q main
 
@@ -59,9 +65,9 @@ expect 1 "引数なし" "" tag 202612.21.163000.web "$main_sha"
 expect 1 "web でも server でもない引数" app tag 202612.21.163000.app "$main_sha"
 
 # 別の clone から origin の main を進め、この clone の origin/main を古いままにする
-git clone -q "$work_dir/origin.git" "$work_dir/other" 2>/dev/null
-git -C "$work_dir/other" commit -q --allow-empty -m newer
-git -C "$work_dir/other" push -q origin HEAD:main
+git clone -q "$work_dir/origin.git" "$work_dir/other" 2>/dev/null || setup_failed
+git -C "$work_dir/other" commit -q --allow-empty -m newer || setup_failed
+git -C "$work_dir/other" push -q origin HEAD:main || setup_failed
 expect 0 "web: 手元の origin/main が古くても origin の main のコミット" web tag 202612.21.163002.web "$(git -C "$work_dir/other" rev-parse HEAD)"
 expect 0 "web: main の先頭より前のコミットの .web の tag (前の版に戻す時)" web tag 202612.21.163000.web "$main_sha"
 expect 0 "server: main の先頭より前のコミットの .server の tag (前の版に戻す時)" server tag 202612.21.163000.server "$main_sha"
@@ -70,10 +76,10 @@ expect 1 "コミットが空" web tag 202612.21.163000.web ""
 expect 1 "実行の契機が空" web tag 202612.21.163000.web "$main_sha" ""
 
 # 別の clone から origin に tag を付け、この clone の手元には無いままにする
-git -C "$work_dir/other" tag 202612.21.163000.web
-git -C "$work_dir/other" tag 202612.22.090000.web
-git -C "$work_dir/other" tag 202701.01.000000.server
-git -C "$work_dir/other" push -q origin refs/tags/202612.21.163000.web refs/tags/202612.22.090000.web refs/tags/202701.01.000000.server
+git -C "$work_dir/other" tag 202612.21.163000.web || setup_failed
+git -C "$work_dir/other" tag 202612.22.090000.web || setup_failed
+git -C "$work_dir/other" tag 202701.01.000000.server || setup_failed
+git -C "$work_dir/other" push -q origin refs/tags/202612.21.163000.web refs/tags/202612.22.090000.web refs/tags/202701.01.000000.server || setup_failed
 expect 0 "web: push で、同じ末尾のいちばん新しい tag" web tag 202612.22.090000.web "$main_sha"
 expect 0 "web: push で、origin のどの .web の tag よりも新しい tag (末尾の違う tag はより新しい)" web tag 202612.22.090001.web "$main_sha"
 expect 1 "web: push で、同じ末尾のより新しい tag が origin にある" web tag 202612.21.163000.web "$main_sha"
@@ -83,10 +89,24 @@ expect 0 "server: push で、より新しい .web の tag があっても .serve
 expect 1 "server: push で、同じ末尾のより新しい tag が origin にある" server tag 202612.31.235959.server "$main_sha"
 
 # main に無いコミットに、origin/main のどの .web の tag よりも新しい tag を付ける (配布されない tag)
-git tag 202612.23.000000.web "$feature_sha"
-git push -q origin refs/tags/202612.23.000000.web
+git tag 202612.23.000000.web "$feature_sha" || setup_failed
+git push -q origin refs/tags/202612.23.000000.web || setup_failed
 expect 0 "web: push で、より新しい tag が main に無いコミットのものだけなら通る" web tag 202612.22.090001.web "$main_sha"
 expect 1 "web: push で、main に無いコミットのいちばん新しい tag" web tag 202612.23.000000.web "$feature_sha"
+
+# tag の一覧だけが失敗する git を PATH の先頭に置く (一覧を取れない時に、より新しい tag が無いものとして通さないことを確かめる)
+mkdir "$work_dir/failing-tag-list-bin" || setup_failed
+real_git=$(command -v git)
+cat > "$work_dir/failing-tag-list-bin/git" <<FAKE_GIT
+#!/bin/bash
+if [ "\$1" = "tag" ]; then
+  exit 128
+fi
+exec "$real_git" "\$@"
+FAKE_GIT
+chmod +x "$work_dir/failing-tag-list-bin/git" || setup_failed
+PATH="$work_dir/failing-tag-list-bin:$PATH" expect 1 "web: push で、tag の一覧を取れない" web tag 202612.22.090001.web "$main_sha"
+PATH="$work_dir/failing-tag-list-bin:$PATH" expect 0 "web: 手動の起動では、tag の一覧を取れなくても通る (一覧を使わない)" web tag 202612.21.163000.web "$main_sha" workflow_dispatch
 
 if [ "$failed" = 0 ]; then
   echo "ALL PASS"
