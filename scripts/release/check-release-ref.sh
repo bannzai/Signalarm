@@ -1,7 +1,7 @@
 #!/bin/bash
 # 本番に配布してよい ref かを、配布の前に確かめるスクリプト。
 # GitHub Actions の配布の workflow (pages-deploy.yml・api-proxy-deploy.yml) が、配布のコマンドより前の step で呼ぶ。
-# 次のどちらかに当たれば exit 1 で終わり、配布の step に進ませない。
+# 次のいずれかに当たれば exit 1 で終わり、配布の step に進ませない。
 #   - 実行の ref が `202612.21.163000.<末尾>` の形の tag でない
 #     (workflow_dispatch でブランチや別の形の tag を指定した実行は、本番に配布しない)
 #   - tag のコミットが origin/main に含まれない
@@ -50,7 +50,6 @@ fi
 
 if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
   git fetch --tags --force origin
-  # tag の日時 (年月.日.時分秒) を数として比べ、今の tag を含めたいちばん新しいものを求める
   newest_tag=$({ git tag -l "*.${suffix}" | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
   if [[ "$newest_tag" != "$GITHUB_REF_NAME" ]]; then
     echo "::error::より新しい tag ${newest_tag} があるため、tag ${GITHUB_REF_NAME} は配布しない (前の版に戻す時は gh workflow run で tag を指定する)"

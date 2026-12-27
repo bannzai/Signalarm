@@ -29,7 +29,7 @@ git switch -q main
 
 failed=0
 
-# 期待する exit code と、スクリプトの引数・ref の種類・名前・コミット・実行の契機 (省くと push) を受け取って実行し、結果を 1 行出す
+# 期待する exit code・ケースの名前・スクリプトの引数・ref の種類・ref の名前・コミット・実行の契機 (省くと push) を受け取って実行し、結果を 1 行出す
 expect() {
   local want=$1 name=$2 suffix=$3 ref_type=$4 ref_name=$5 sha=$6
   GITHUB_REF_TYPE=$ref_type GITHUB_REF_NAME=$ref_name GITHUB_SHA=$sha GITHUB_EVENT_NAME=${7-push} bash "$script" "$suffix" >/dev/null 2>&1
