@@ -33,8 +33,8 @@ export interface AlarmPushInput {
   title: string | null;
   /** 音を鳴らさないアラームか。true なら、登録・取り消しを知らせる通知の音も鳴らさない */
   silent: boolean;
-  /** この指示を決めた、アラームの状態の世代 (alarms の updatedAt)。端末が、届いた順と逆の古い指示を捨てるのに使う */
-  updatedAt: Date;
+  /** この指示を決めた、アラームの状態の世代 (alarms の generation)。端末が、届いた順と逆の古い指示を捨てるのに使う */
+  generation: Date;
   mode: PushDeliveryMode;
 }
 
@@ -98,7 +98,7 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
     id: input.id,
     action: input.action,
     // 1 秒以内に続いた指示の新旧も比べられるよう、toIso8601Seconds を使わずミリ秒まで送る
-    updated_at: input.updatedAt.toISOString(),
+    generation: input.generation.toISOString(),
   };
   if (input.fireAt) {
     alarm.fire_at = toIso8601Seconds(input.fireAt);

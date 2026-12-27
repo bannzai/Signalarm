@@ -37,7 +37,7 @@ protocol AlarmifyAPIClient: Sendable {
     func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage
     /// アプリで取り消したアラームを、サーバーの取り消しとして記録する。サーバーはこの端末以外の登録済みの全端末へ取り消しの push を送る。
     /// サーバーが知らないアラーム (テストアラーム等) は `AlarmifyAPIError.server` の 404 を投げる。
-    /// 返すのは取り消しの世代 (`AlarmRequest.updatedAt` と比べる値)。取り消しの直後に同じ id で登録し直されていた時と、世代を返さない前の版のサーバーでは nil
+    /// 返すのは取り消しの世代 (`AlarmRequest.generation` と比べる値)。取り消しの直後に同じ id で登録し直されていた時と、世代を返さない前の版のサーバーでは nil
     func cancelAlarm(id: UUID) async throws -> Date?
     /// 今月 (UTC) の登録数と、今のプランの月の上限を返す
     func monthlyUsage() async throws -> MonthlyUsage
@@ -168,7 +168,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
             CancelAlarmResponse.self,
             from: try await send(method: "POST", path: "/v1/alarms/\(id.uuidString.lowercased())/cancel", body: ["device_id": deviceID])
         )
-        return response.status == .canceled ? response.updatedAt : nil
+        return response.status == .canceled ? response.generation : nil
     }
 
     /// 今月 (UTC) の登録数とプランの月の上限を返す
@@ -249,13 +249,7 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
         /// 応答の時点のアラームの状態。取り消しの直後に登録し直されていれば scheduled
         let status: AlarmHistoryEntry.Status
         /// status の状態の世代。世代を返さない前の版のサーバーの応答では nil
-        let updatedAt: Date?
-
-        /// API の snake_case のキーとの対応
-        private enum CodingKeys: String, CodingKey {
-            case status
-            case updatedAt = "updated_at"
-        }
+        let generation: Date?
     }
 
     /// 一覧の応答。`nextCursor` は続きのページを指し、最後のページでは nil になる

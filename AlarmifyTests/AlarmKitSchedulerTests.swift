@@ -75,26 +75,26 @@ final class AlarmKitSchedulerTests: XCTestCase {
     }
 
     /// 同じ `id` の、世代つきの登録の指示。世代はサーバーと同じ、ミリ秒までの ISO 8601 で渡す
-    private func scheduleRequest(fireDate: Date, updatedAt: String) -> AlarmRequest {
+    private func scheduleRequest(fireDate: Date, generation: String) -> AlarmRequest {
         AlarmRequest(payload: [
             "id": id.uuidString,
             "action": "schedule",
             "fire_at": ISO8601DateFormatter().string(from: fireDate),
             "title": "Deploy finished",
-            "updated_at": updatedAt,
+            "generation": generation,
         ])!
     }
 
     /// 同じ `id` の、世代つきの取り消しの指示
-    private func cancelRequest(updatedAt: String) -> AlarmRequest {
-        AlarmRequest(payload: ["id": id.uuidString, "action": "cancel", "updated_at": updatedAt])!
+    private func cancelRequest(generation: String) -> AlarmRequest {
+        AlarmRequest(payload: ["id": id.uuidString, "action": "cancel", "generation": generation])!
     }
 
     /// 登録し直しの前の登録が後から届いても、新しい時刻のアラームが残る。1 秒以内 (1 ミリ秒差) に続いた指示でも取り違えず、捨てた指示は報告しない
     func testStaleScheduleDoesNotReplaceTheNewerSchedule() async throws {
         let newer = now.addingTimeInterval(1200)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: newer, updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: newer, generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, newer)
         XCTAssertEqual(store.scheduleCount, 1, "古い指示は、登録してから戻すのではなく、一度も登録しない")
@@ -103,16 +103,16 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 送った順に届いた指示は、1 ミリ秒差でも後の指示を反映する
     func testNewerScheduleReplacesTheOlderSchedule() async throws {
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
     }
 
     /// 取り消しより古い登録が後から届いても、アラームを登録しない
     func testStaleScheduleAfterCancelIsNotRegistered() async throws {
-        try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:01.000Z"), dependencies: dependencies)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:01.000Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
 
         XCTAssertTrue(store.alarms.isEmpty)
         XCTAssertEqual(store.scheduleCount, 0)
@@ -124,11 +124,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
         failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
         failingCancel.registeredAlarms = { throw FakeAlarmStore.Failure.unavailable }
         do {
-            try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:01.000Z"), dependencies: failingCancel)
+            try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:01.000Z"), dependencies: failingCancel)
             XCTFail("Expected the cancel error to be rethrown")
         } catch {}
 
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.000Z"), dependencies: dependencies)
 
         XCTAssertTrue(store.alarms.isEmpty)
         XCTAssertEqual(store.scheduleCount, 0)
@@ -136,7 +136,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 同じ世代の指示は送り直しなので反映する (前の反映が失敗していても、送り直しで登録できる)
     func testSameGenerationIsAppliedAgain() async throws {
-        let request = scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z")
+        let request = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
         store.scheduleError = .limitReached
         do {
             try await AlarmKitScheduler.apply(request, dependencies: dependencies)
@@ -151,7 +151,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 世代の無い指示 (世代を送らないサーバーからの push) は、世代を記録した後でも反映する
     func testRequestWithoutGenerationIsAlwaysApplied() async throws {
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
@@ -175,11 +175,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
         }
 
-        let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, updatedAt: "2026-09-03T06:00:00.123Z")] in
+        let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, generation: "2026-09-03T06:00:00.123Z")] in
             try await AlarmKitScheduler.apply(older, dependencies: dependencies)
         }
         await fulfillment(of: [olderEntered], timeout: 2)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
         _ = try await olderTask.value
 
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
@@ -211,11 +211,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
             }
         }
 
-        let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, updatedAt: "2026-09-03T06:00:00.123Z")] in
+        let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, generation: "2026-09-03T06:00:00.123Z")] in
             try await AlarmKitScheduler.apply(older, dependencies: dependencies)
         }
         await fulfillment(of: [olderEntered], timeout: 2)
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: newerFireDate, updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: newerFireDate, generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
         let isOlderApplied = try await olderTask.value
 
         XCTAssertFalse(isOlderApplied)
@@ -245,12 +245,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
         }
 
-        let newerTask = Task { [dependencies, newer = scheduleRequest(fireDate: newerFireDate, updatedAt: "2026-09-03T06:00:00.124Z")] in
+        let newerTask = Task { [dependencies, newer = scheduleRequest(fireDate: newerFireDate, generation: "2026-09-03T06:00:00.124Z")] in
             try await AlarmKitScheduler.apply(newer, dependencies: dependencies)
         }
         await fulfillment(of: [newerEntered], timeout: 2)
         let isOlderApplied = try await AlarmKitScheduler.apply(
-            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"),
             dependencies: dependencies
         )
         isOlderFinished.withLock { $0 = true }
@@ -284,10 +284,10 @@ final class AlarmKitSchedulerTests: XCTestCase {
             "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(1200)),
             "title": "Newer",
             "silent": true,
-            "updated_at": "2026-09-03T06:00:00.124Z",
+            "generation": "2026-09-03T06:00:00.124Z",
         ])!
         let isApplied = try await AlarmKitScheduler.apply(
-            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"),
             dependencies: dependenciesInterruptingOlderSchedule { try await AlarmKitScheduler.apply(newer, dependencies: $0) }
         )
 
@@ -298,9 +298,9 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 古い登録の途中で取り消しが終わっていたら、登録したアラームを消す
     func testOlderScheduleFinishingAfterACancelIsRemoved() async throws {
-        let cancel = cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z")
+        let cancel = cancelRequest(generation: "2026-09-03T06:00:00.124Z")
         let isApplied = try await AlarmKitScheduler.apply(
-            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"),
             dependencies: dependenciesInterruptingOlderSchedule { try await AlarmKitScheduler.apply(cancel, dependencies: $0) }
         )
 
@@ -312,9 +312,9 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// 古い登録が、途中で終わった新しい登録のアラームを消してから失敗しても、新しい登録へ戻し、古い登録の失敗は報告しない
     func testNewerScheduleIsRestoredAfterTheOlderScheduleFails() async throws {
         let store = store!
-        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z")
+        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z")
         let isApplied = try await AlarmKitScheduler.apply(
-            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"),
             dependencies: dependenciesInterruptingOlderSchedule {
                 try await AlarmKitScheduler.apply(newer, dependencies: $0)
                 store.cancel(id: newer.id)
@@ -330,9 +330,9 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// 新しい登録へ戻せなかったら、新しい登録の失敗として報告する
     func testFailureToRestoreTheNewerScheduleIsReported() async throws {
         let store = store!
-        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z")
+        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z")
         let isApplied = try await AlarmKitScheduler.apply(
-            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"),
             dependencies: dependenciesInterruptingOlderSchedule {
                 try await AlarmKitScheduler.apply(newer, dependencies: $0)
                 store.scheduleError = .limitReached
@@ -347,7 +347,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 取り消しの途中で新しい登録が終わっていたら、消した後に新しい登録へ戻す。push の取り消しとアプリでの取り消しの確定のどちらでも同じ
     func testNewerScheduleIsRestoredAfterAnOlderCancel() async throws {
-        let generation = try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.123Z").updatedAt)
+        let generation = try XCTUnwrap(cancelRequest(generation: "2026-09-03T06:00:00.123Z").generation)
         let newer = AlarmGenerationStore.Record(
             id: id.uuidString,
             date: generation.addingTimeInterval(1),
@@ -365,7 +365,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
             store.cancel(id: id)
         }
 
-        let isApplied = try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        let isApplied = try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
         XCTAssertFalse(isApplied)
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
 
@@ -379,12 +379,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
     func testCancelFailureIsReportedOnlyWhenTheAlarmRemains() async throws {
         var failingCancel = dependencies
         failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
-        try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: failingCancel)
+        try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:00.123Z"), dependencies: failingCancel)
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.applied])
 
         store.alarms[id] = .init(fireDate: now.addingTimeInterval(600), title: "Deploy finished", isAlerting: false)
         do {
-            try await AlarmKitScheduler.apply(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: failingCancel)
+            try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:00.124Z"), dependencies: failingCancel)
             XCTFail("Expected the cancel error to be rethrown")
         } catch {}
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.failed])
@@ -424,11 +424,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
     func testNewerScheduleThatFailedIsRecordedWhenTheOlderScheduleRestoresIt() async throws {
         let store = store!
         let generations = generations!
-        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z")
+        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z")
         let previous = AlarmGenerationStore.Record.cancel(generation: Date(timeIntervalSince1970: 0), id: id)
         let isRestoring = OSAllocatedUnfairLock(initialState: false)
         var dependencies = dependenciesInterruptingOlderSchedule {
-            _ = generations.save(record: .init(id: newer.id.uuidString, date: newer.updatedAt!, action: .schedule, fireDate: newer.fireDate, title: newer.title, silent: newer.silent), now: $0.now())
+            _ = generations.save(record: .init(id: newer.id.uuidString, date: newer.generation!, action: .schedule, fireDate: newer.fireDate, title: newer.title, silent: newer.silent), now: $0.now())
             isRestoring.withLock { $0 = true }
         }
         let schedule = dependencies.schedule
@@ -440,10 +440,10 @@ final class AlarmKitSchedulerTests: XCTestCase {
             }
         }
 
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, newer.fireDate)
-        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, newer.updatedAt)
+        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, newer.generation)
         let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
         XCTAssertEqual(pending.map(\.result), [.applied])
         XCTAssertEqual(pending.map(\.fireAt), [newer.fireDate])
@@ -451,8 +451,8 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 古い登録を新しい登録へ戻している間に、さらに新しい登録が終わっても、最後の登録の状態になる
     func testNewestScheduleWinsWhenItArrivesWhileRestoring() async throws {
-        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z")
-        let newest = scheduleRequest(fireDate: now.addingTimeInterval(1800), updatedAt: "2026-09-03T06:00:00.125Z")
+        let newer = scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z")
+        let newest = scheduleRequest(fireDate: now.addingTimeInterval(1800), generation: "2026-09-03T06:00:00.125Z")
         let base = dependencies
         let isRestoring = OSAllocatedUnfairLock(initialState: false)
         var dependencies = dependenciesInterruptingOlderSchedule {
@@ -467,7 +467,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try await schedule(id, fireDate, title, silent)
         }
 
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, newest.fireDate)
     }
@@ -475,12 +475,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// 同じ指示の送り直しが重なって失敗し、記録を戻していても、反映できた側が記録し直す
     func testAppliedScheduleIsRecordedEvenIfAnOverlappingResendRevertedIt() async throws {
         let generations = generations!
-        let request = scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z")
+        let request = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
         try await AlarmKitScheduler.apply(request, dependencies: dependenciesInterruptingOlderSchedule { _ in
             generations.revert(record: generations.latest(id: request.id.uuidString)!, previous: nil)
         })
 
-        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, request.updatedAt)
+        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, request.generation)
     }
 
     /// 反映できなかった指示は前の記録へ戻し、別の指示が書き換えた後の記録と、同じ世代の別の id の記録は変えない
@@ -507,12 +507,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
     func testScheduleOlderThanAFailedScheduleIsApplied() async throws {
         store.scheduleError = .limitReached
         do {
-            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), updatedAt: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
+            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
             XCTFail("Expected the schedule error to be rethrown")
         } catch {}
         store.scheduleError = nil
 
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
     }
@@ -556,9 +556,9 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// アプリで取り消した端末には取り消しの push が届かない。サーバーの応答を待つ間に届いた古い登録は消し、その後に届いた古い登録は捨てる。
     /// 消したことは、古い登録の報告より後に報告する
     func testStaleScheduleAroundAppCancelIsNotRegistered() async throws {
-        let stale = scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z")
+        let stale = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
         try await AlarmKitScheduler.apply(stale, dependencies: dependencies)
-        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z").updatedAt), dependencies: dependencies)
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(generation: "2026-09-03T06:00:00.124Z").generation), dependencies: dependencies)
         XCTAssertTrue(store.alarms.isEmpty)
         let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
         XCTAssertEqual(pending.map(\.action), [.schedule, .cancel])
@@ -571,8 +571,8 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// アプリでの取り消しの後に登録し直した指示が先に届いていれば、遅れた取り消しの応答で消さない
     func testAppCancelDoesNotRemoveTheNewerSchedule() async throws {
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.125Z"), dependencies: dependencies)
-        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(updatedAt: "2026-09-03T06:00:00.124Z").updatedAt), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.125Z"), dependencies: dependencies)
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: try XCTUnwrap(cancelRequest(generation: "2026-09-03T06:00:00.124Z").generation), dependencies: dependencies)
 
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
     }

@@ -105,7 +105,7 @@ enum AlarmKitScheduler {
     @discardableResult
     static func apply(_ request: AlarmRequest, dependencies: AlarmSchedulerDependencies = .live) async throws -> Bool {
         try await dependencies.applyLock.withLockAcrossSuspension {
-            let record = request.updatedAt.map {
+            let record = request.generation.map {
                 AlarmGenerationStore.Record(id: request.id.uuidString, date: $0, action: request.action, fireDate: request.fireDate, title: request.title, silent: request.silent)
             }
             let previous = record.flatMap { dependencies.generations.save(record: $0, now: dependencies.now()) }

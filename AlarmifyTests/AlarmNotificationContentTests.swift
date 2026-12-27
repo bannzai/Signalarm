@@ -112,9 +112,9 @@ final class AlarmNotificationContentTests: XCTestCase {
     func testStaleScheduleLeavesSubtitleEmpty() async {
         let content = UNMutableNotificationContent()
         var cancel = cancelRequest
-        cancel.updatedAt = Date(timeIntervalSince1970: 1_788_418_801)
+        cancel.generation = Date(timeIntervalSince1970: 1_788_418_801)
         var staleSchedule = scheduleRequest
-        staleSchedule.updatedAt = Date(timeIntervalSince1970: 1_788_418_800)
+        staleSchedule.generation = Date(timeIntervalSince1970: 1_788_418_800)
 
         await applyAlarmRequest(request: cancel, notificationContent: UNMutableNotificationContent(), dependencies: dependencies(failure: nil))
         await applyAlarmRequest(request: staleSchedule, notificationContent: content, dependencies: dependencies(failure: nil))

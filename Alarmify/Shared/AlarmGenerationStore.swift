@@ -1,6 +1,6 @@
 import Foundation
 
-/// この端末が最後に反映した指示を、世代 (`AlarmRequest.updatedAt`) と内容ごと、アラームの id ごとに持つ記録。
+/// この端末が最後に反映した指示を、世代 (`AlarmRequest.generation`) と内容ごと、アラームの id ごとに持つ記録。
 /// APNs は同じ端末へ送った通知の順序を入れ替えることがある
 /// (https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns )。後から届いた古い指示を見分け、古い指示が後から反映を終えた時に新しい指示へ戻すために使う。
 /// app 本体と Notification Service Extension のどちらが受けた指示も同じ記録と比べるため、App Group コンテナに置く。

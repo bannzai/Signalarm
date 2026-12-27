@@ -570,7 +570,7 @@ export function createAppApi(deps: Deps): Express {
     // 取り消した端末には push を送らないため、端末が後から届いた古い登録を捨てられるよう、push と同じ世代を応答で返す
     res.status(200).json({
       ...alarmResponse(alarmID, canceled.state, canceled.delivery),
-      updated_at: canceled.state.updatedAt.toDate().toISOString(),
+      generation: canceled.state.generation.toDate().toISOString(),
     });
   });
 

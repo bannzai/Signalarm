@@ -257,7 +257,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
             XCTAssertEqual(request.httpMethod, "POST")
             XCTAssertEqual(request.url?.path(), "/demo-alarmify/asia-northeast1/appApi/v1/alarms/3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e/cancel")
             XCTAssertEqual(try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: String], ["device_id": "device-1"])
-            return (200, Data(#"{"id":"3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e","status":"canceled","updated_at":"2026-09-03T07:00:00.123Z"}"#.utf8))
+            return (200, Data(#"{"id":"3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e","status":"canceled","generation":"2026-09-03T07:00:00.123Z"}"#.utf8))
         }
 
         let generation = try await makeClient().cancelAlarm(id: UUID(uuidString: "3B0E0C6E-9F1B-4C0A-9E7D-1F2A3B4C5D6E")!)
@@ -266,7 +266,7 @@ final class AlarmifyAPIClientTests: XCTestCase {
 
     /// 取り消しの直後に登録し直された応答と、世代の無い応答 (前の版のサーバー) では、取り消しの世代を返さない
     func testCancelAlarmWithoutTheCancelGeneration() async throws {
-        for body in [#"{"status":"scheduled","updated_at":"2026-09-03T07:00:00.123Z"}"#, #"{"status":"canceled"}"#] {
+        for body in [#"{"status":"scheduled","generation":"2026-09-03T07:00:00.123Z"}"#, #"{"status":"canceled"}"#] {
             StubURLProtocol.handler = { _ in (200, Data(body.utf8)) }
             let generation = try await makeClient().cancelAlarm(id: UUID())
             XCTAssertNil(generation)
