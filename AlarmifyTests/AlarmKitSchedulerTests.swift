@@ -172,6 +172,19 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertTrue(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: afterRetention))
     }
 
+    /// 記録のファイルが一時的に読めない間は指示を受け入れ、読めるようになった後は、読めなくなる前の記録と比べる
+    func testUnreadableGenerationsAreAcceptedWithoutLosingTheRecord() throws {
+        let generations = generations!
+        let path = try XCTUnwrap(generations.fileURL).path(percentEncoded: false)
+        XCTAssertTrue(generations.accept(generation: now, id: id, now: now))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        XCTAssertTrue(generations.accept(generation: now, id: UUID(), now: now))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+
+        XCTAssertFalse(generations.accept(generation: now.addingTimeInterval(-1), id: id, now: now))
+    }
+
     func testApplyingTheSameScheduleTwiceKeepsOneAlarm() async throws {
         let request = scheduleRequest(fireDate: now.addingTimeInterval(600))
 
