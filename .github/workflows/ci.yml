@@ -51,10 +51,12 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES
       - name: Test
+        # AppScreenSnapshotTests は基準画像との比較で、snapshot-testing.yml が言語を指定して流す
         run: |
           set -o pipefail
           xcodebuild -project Alarmify.xcodeproj -scheme Alarmify \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -skip-testing:AlarmifyTests/AppScreenSnapshotTests \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES test
 
   # Firebase Functions (バックエンド) の lint とエミュレータ上のテスト

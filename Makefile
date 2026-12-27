@@ -52,11 +52,12 @@ ios: build-ios
 	xcrun simctl install "$$simulator_udid" $(APP); \
 	xcrun simctl launch "$$simulator_udid" $(BUNDLE_ID)
 
+# -skip-testing: 基準画像は CI の snapshot-testing.yml の simulator で撮ったもので、ほかの機種・OS では描画が違って落ちるため
 test:
 	@set -e; \
 	destination="$(DESTINATION)"; \
 	[ -n "$$destination" ] && [ "$$destination" != "platform=iOS Simulator,id=" ] || { echo "Error: sim-boot でSimulatorを解決できません (sim-bootがPATHにあるか確認するか、DESTINATION='<destination>'またはSIMULATOR_UDID=<UDID>を指定してください)" >&2; exit 1; }; \
-	xcodebuild -project $(XCODEPROJ) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA) -destination "$$destination" $(SIM_CODE_SIGN) test
+	xcodebuild -project $(XCODEPROJ) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA) -destination "$$destination" -skip-testing:AlarmifyTests/AppScreenSnapshotTests $(SIM_CODE_SIGN) test
 
 # Firebase Functions のテスト。Firestore エミュレータ (demo-alarmify) 上で実行する
 test-functions:

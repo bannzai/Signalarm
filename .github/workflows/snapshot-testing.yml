@@ -1,0 +1,206 @@
+# 手動管理: アプリの画面と公開サイトの 2 つを比べるため、setup-snapshot-testing skill (bannzai/castle) の SwiftUI と Expo の雛形から手で変えた
+# 画面の画像を基準画像 (snapshot-tests/__Snapshots__/) と比べ、見た目 (文言・色・余白・翻訳・アイコン) の変更を検出する。
+# - pull_request (公開サイトだけ)・main への push・workflow_dispatch: 基準画像と比べる。一致しない・基準画像が無い時は、撮り直した画像を artifact snapshot-baselines に上げて失敗する
+# - workflow_dispatch (update=true): 比べずに撮り直し、artifact snapshot-baselines に上げて失敗で終わる (auto-merge-pr.sh が、比べていない run を比較の成功として数えないため。update-baselines.sh は run の成否を見ずに artifact を取り込む)
+# アプリの画面の job は macOS の runner を 5 分以上使うため、PR の push では動かさない (実測は job の timeout-minutes の隣)。
+# 次の行の印がある workflow は、auto-merge-pr.sh がマージの前に PR の head で起動して成功を確かめる (アプリの画面の描画の入力にならないファイルだけの PR を除く)
+# dispatch-before-merge: paths-ignore=\.md$|^docs/|^documents/|^firebase/|^scripts/(site|api-proxy|release|store|test)/|^\.claude/|^fastlane/|^AppStoreScreenshots|^Makefile$|^snapshot-tests/(__Snapshots__/landing/|[^/]+$)
+# 基準画像は simulator・ブラウザ・OS で描画が変わるため、この workflow で撮ったものだけを使う。更新は setup-snapshot-testing skill の
+# update-baselines.sh (artifact を取得して commit・push する) で行う
+name: snapshot-testing
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      update:
+        description: 基準画像と比べずに撮り直して artifact に上げる
+        type: boolean
+        # false: auto-merge-pr.sh が引数なしで起動した時に、撮り直しではなく比較をさせるため (update-baselines.sh は update=true を渡す)
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # 撮り直しは別の group: 撮り直しの起動が、同じブランチの実行中の比較を取り消さないため
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.update && '-update' || '' }}
+  cancel-in-progress: true
+
+env:
+  # update-baselines.sh がこの値を読み、artifact snapshot-baselines の中身で置き換える
+  SNAPSHOT_BASELINE_DIR: snapshot-tests/__Snapshots__
+
+jobs:
+  # アプリの主要な画面 (AlarmifyTests/AppScreenSnapshotTests.swift)
+  app-screens:
+    if: github.event_name != 'pull_request'
+    # iOS 27 の SDK と simulator が入っている GitHub-hosted runner は xcode-27 だけ
+    runs-on: xcode-27
+    # 60: 比較の失敗と撮り直しまでの実測が約 29 分 (https://github.com/bannzai/Signalarm/actions/runs/52131397030 )。全部の画面が違う時は、
+    # AppScreenSnapshotTests.swift の deadline までの待ちが、比較と撮り直しの両方で全部の画像の分だけ足される
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: simulator を用意する
+        # iPhone 17: ci.yml と同じ機種。機種・OS を変えたら基準画像を撮り直す
+        run: |
+          udid=$(xcrun simctl create snapshot-testing "iPhone 17")
+          xcrun simctl boot "$udid"
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: ライセンス生成プラグインを準備
+        run: bash scripts/prepare_license_list_plugin.sh
+      - name: テストをビルドする
+        id: build
+        run: |
+          xcodebuild build-for-testing -project Alarmify.xcodeproj -scheme Alarmify \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES
+      - name: 基準画像と比べる
+        id: compare
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update) }}
+        env:
+          # xcodebuild は TEST_RUNNER_ を外した名前でテストのプロセスに渡す。never: 基準画像が無い時に書き込まずに失敗させる
+          TEST_RUNNER_SNAPSHOT_TESTING_RECORD: never
+          # 基準画像と違った画面の、今回撮った画像の書き出し先
+          TEST_RUNNER_SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/snapshot-failures
+        # bash を名指しすると pipefail が付く。付けないと tee の成功で xcodebuild の失敗が消え、一致しないまま成功する
+        shell: bash
+        run: |
+          result=0
+          for language in ja en; do
+            mkdir -p "snapshot-failures/$language"
+            TEST_RUNNER_SNAPSHOT_ARTIFACTS="$TEST_RUNNER_SNAPSHOT_ARTIFACTS/$language" \
+              xcodebuild test-without-building -project Alarmify.xcodeproj -scheme Alarmify \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+              -only-testing:AlarmifyTests/AppScreenSnapshotTests \
+              -testLanguage "$language" 2>&1 | tee "compare-$language.log" || result=1
+            bash scripts/snapshot-testing-checks.sh tests-ran "compare-$language.log" || result=1
+          done
+          exit "$result"
+      - name: 基準画像を撮り直す
+        id: record
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.compare.outcome != 'success' }}
+        env:
+          TEST_RUNNER_SNAPSHOT_TESTING_RECORD: all
+        # || true: 撮り直しの間、swift-snapshot-testing は撮った画面を全部テストの失敗として報告するため。撮れなかった画面が無いかは次の行で確かめる
+        shell: bash
+        run: |
+          mv "$SNAPSHOT_BASELINE_DIR/app" previous-app-baselines 2>/dev/null || true
+          for language in ja en; do
+            xcodebuild test-without-building -project Alarmify.xcodeproj -scheme Alarmify \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath DerivedData \
+              -only-testing:AlarmifyTests/AppScreenSnapshotTests \
+              -testLanguage "$language" 2>&1 | tee "record-$language.log" || true
+            bash scripts/snapshot-testing-checks.sh recorded-all "record-$language.log"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # 撮り直しが途中で失敗した時は、撮れなかった画面の基準画像が取り込みで消えるため上げない
+        if: ${{ !cancelled() && (steps.compare.outcome == 'success' || steps.record.outcome == 'success') }}
+        with:
+          name: snapshot-part-app
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
+          if-no-files-found: error
+          # 7: PR のレビューの間だけあればよい
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: snapshot-failures-app
+          path: snapshot-failures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 公開サイトのページ (snapshot-tests/landing.spec.ts)
+  landing-page:
+    runs-on: ubuntu-24.04
+    # ブラウザ・日本語の書体の版で描画が変わるため、版を固定したコンテナで撮る。版は snapshot-tests/package.json の @playwright/test と揃え、変えたら基準画像を撮り直す
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    # 10: サイトの生成とページの撮影だけのため
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 配信するサイトを生成する
+        # pages-deploy.yml と同じ手順
+        run: |
+          npm ci --prefix scripts/site --ignore-scripts
+          npm run build --prefix scripts/site
+      - name: Playwright を入れる
+        id: install
+        working-directory: snapshot-tests
+        run: npm ci
+      - name: 基準画像と比べる
+        id: compare
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update) }}
+        working-directory: snapshot-tests
+        # HOME=/root: コンテナの中で HOME が /github/home になると Firefox・Chromium が起動しないことがあるため (出典: https://playwright.dev/docs/ci#via-containers )
+        # --update-snapshots=none: 基準画像が無い時に書き込まずに失敗させる
+        run: HOME=/root npx playwright test --update-snapshots=none
+      - name: 基準画像を撮り直す
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.compare.outcome != 'success' }}
+        working-directory: snapshot-tests
+        # Playwright は開始時に出力先を空にするため、撮り直しの出力は別のディレクトリにして比較の差分画像を残す
+        run: |
+          mv __Snapshots__/landing previous-landing-baselines 2>/dev/null || true
+          HOME=/root npx playwright test --update-snapshots=all --output record-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # 撮り直しが途中で失敗した時は、撮れなかったページの基準画像が取り込みで消えるため上げない
+        if: ${{ !cancelled() && (steps.compare.outcome == 'success' || steps.record.outcome == 'success') }}
+        with:
+          name: snapshot-part-landing
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/landing
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: snapshot-failures-landing
+          path: snapshot-tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 2 つの結果をまとめる。check の名前 snapshot-testing と artifact の名前 snapshot-baselines は、自動マージの検査と update-baselines.sh が読む
+  snapshot-testing:
+    needs: [app-screens, landing-page]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # update-baselines.sh が基準画像のディレクトリを artifact の中身で置き換えるため、2 つを合わせて上げる。
+      # PR で飛ばしたアプリの画面は、リポジトリの今の基準画像を入れる。どちらかが撮れなかった時は、その基準画像が取り込みで消えるため上げない
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 判定のスクリプトのテスト
+        run: bash scripts/test/test-snapshot-testing-checks.sh
+      - name: 撮った側の今の基準画像を退避する
+        env:
+          APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
+        run: bash scripts/snapshot-testing-checks.sh set-aside-recorded "$SNAPSHOT_BASELINE_DIR" "$APP_SCREENS_RESULT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.app-screens.result != 'skipped' }}
+        with:
+          name: snapshot-part-app
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/app
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snapshot-part-landing
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}/landing
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapshot-baselines
+          path: ${{ env.SNAPSHOT_BASELINE_DIR }}
+          if-no-files-found: error
+      - name: 比較の結果を確かめる
+        env:
+          APP_SCREENS_RESULT: ${{ needs.app-screens.result }}
+          LANDING_PAGE_RESULT: ${{ needs.landing-page.result }}
+          UPDATE: ${{ inputs.update == true }}
+        run: bash scripts/snapshot-testing-checks.sh result "$GITHUB_EVENT_NAME" "$UPDATE" "$APP_SCREENS_RESULT" "$LANDING_PAGE_RESULT"

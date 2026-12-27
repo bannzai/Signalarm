@@ -28,3 +28,6 @@ firebase/functions/lib/
 firebase/functions/.secret.local
 # RevenueCat の実キー (appl_) を置くローカル上書き。実値をコミットしないため追跡しない (Config.xcconfig のコメント参照)
 Config.local.xcconfig
+# snapshot-tests/ (公開サイトの snapshot テスト) の出力
+snapshot-tests/test-results/
+snapshot-tests/record-results/
