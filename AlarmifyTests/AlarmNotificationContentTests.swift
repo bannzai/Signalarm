@@ -26,10 +26,11 @@ final class AlarmNotificationContentTests: XCTestCase {
         )
     }
 
-    /// 登録・取消が failure を投げる (nil なら成功する) 外部リソース
+    /// 登録・取消・登録済みの一覧の取得が failure を投げる (nil なら成功する) 外部リソース。
+    /// 一覧に無いと確かめられた取り消しは成功として扱われるため、取り消しの失敗を作るには一覧の取得も失敗させる
     private func dependencies(failure: Error?) -> AlarmSchedulerDependencies {
         AlarmSchedulerDependencies(
-            registeredAlarms: { [] },
+            registeredAlarms: { if let failure { throw failure } else { return [] } },
             schedule: { _, _, _, _ in if let failure { throw failure } },
             cancel: { _ in if let failure { throw failure } },
             userDefaults: userDefaults,
