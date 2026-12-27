@@ -52,11 +52,7 @@ fi
 
 if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
   git fetch --tags --force origin
-  if ! merged_tags=$(git tag -l "*.${suffix}" --merged origin/main); then
-    echo "::error::origin/main に含まれる tag の一覧を取れないため、tag ${GITHUB_REF_NAME} は配布しない"
-    exit 1
-  fi
-  newest_tag=$({ grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" <<<"$merged_tags" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+  newest_tag=$({ git tag -l "*.${suffix}" --merged origin/main | grep -E "^[0-9]+\.[0-9]+\.[0-9]+\.${suffix}$" || true; echo "$GITHUB_REF_NAME"; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
   if [[ "$newest_tag" != "$GITHUB_REF_NAME" ]]; then
     echo "::error::より新しい tag ${newest_tag} があるため、tag ${GITHUB_REF_NAME} は配布しない (前の版に戻す時は gh workflow run で tag を指定する)"
     exit 1
