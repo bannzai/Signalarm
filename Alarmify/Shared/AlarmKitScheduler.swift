@@ -227,15 +227,18 @@ enum AlarmKitScheduler {
 
     /// アプリで取り消したアラームの、サーバーが確定した取り消しの世代 generation を記録し、この端末から消す。
     /// サーバーは取り消した端末へ取り消しの push を送らないため、ここで記録しないと、遅れて届いた古い登録を捨てられない。
-    /// 応答を待つ間に古い登録が届いていれば、それも消す。消せたら、取り消しを適用できたと報告する。取り消しより新しい指示を反映済みなら何もせず、消す間に届いたらその指示の状態に戻す。何度呼んでも結果は同じ
+    /// 応答を待つ間に古い登録が届いていれば、それも消す。消せたかどうかは、取り消しの適用結果として報告する。取り消しより新しい指示を反映済みなら何もせず、消す間に届いたらその指示の状態に戻す。何度呼んでも結果は同じ
     /// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
     static func confirmAppCancel(id: UUID, generation: Date, dependencies: AlarmSchedulerDependencies = .live) async {
         await dependencies.applyLock.withLockAcrossSuspension {
             let record = AlarmGenerationStore.Record(id: id.uuidString, date: generation, action: .cancel, fireDate: nil, title: nil, silent: false)
             if let previous = dependencies.generations.save(record: record, now: dependencies.now()), generation < previous.date { return }
             // 応答を待つ間に反映した登録の報告が後からサーバーへ届き、取り消し済みの記録を書き換えることがある
-            if (try? cancel(id: id, dependencies: dependencies)) != nil {
+            do {
+                try cancel(id: id, dependencies: dependencies)
                 report(id: id, action: .cancel, fireDate: nil, error: nil, dependencies: dependencies)
+            } catch {
+                report(id: id, action: .cancel, fireDate: nil, error: error, dependencies: dependencies)
             }
             _ = await reflectNewerInstruction(record: record, id: id, dependencies: dependencies)
         }

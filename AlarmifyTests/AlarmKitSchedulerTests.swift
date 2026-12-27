@@ -569,6 +569,18 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.scheduleCount, 1, "取り消しの後に届いた古い登録は、一度も登録しない")
     }
 
+    /// アプリでの取り消しを確定した時に、割り込んだ登録のアラームを消せずに残っていれば、取り消しの失敗を報告する
+    func testAppCancelReportsFailureWhenTheAlarmRemains() async throws {
+        store.alarms[id] = .init(fireDate: now.addingTimeInterval(600), title: "Deploy finished", isAlerting: false)
+        var failingCancel = dependencies
+        failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: now, dependencies: failingCancel)
+
+        let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
+        XCTAssertEqual(pending.map(\.action), [.cancel])
+        XCTAssertEqual(pending.map(\.result), [.failed])
+    }
+
     /// アプリでの取り消しの後に登録し直した指示が先に届いていれば、遅れた取り消しの応答で消さない
     func testAppCancelDoesNotRemoveTheNewerSchedule() async throws {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.125Z"), dependencies: dependencies)

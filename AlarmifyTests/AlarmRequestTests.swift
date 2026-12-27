@@ -29,7 +29,7 @@ final class AlarmRequestTests: XCTestCase {
     }
 
     /// generation はミリ秒まで読む (1 秒以内に続いた指示の新旧を比べるため)。無い時は nil、日時でない時は形式不正として弾く
-    func testUpdatedAtIsReadWithMilliseconds() throws {
+    func testGenerationIsReadWithMilliseconds() throws {
         let payload: [String: Any] = ["id": id.uuidString, "action": "cancel"]
         let earlier = try XCTUnwrap(AlarmRequest(payload: payload.merging(["generation": "2026-09-03T07:00:00.123Z"]) { $1 })?.generation)
 
