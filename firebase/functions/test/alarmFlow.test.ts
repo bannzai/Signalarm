@@ -3809,6 +3809,31 @@ describe("トークンの失効とアラームの取り消し", () => {
   });
 
   it.each([
+    { name: "内容が変わった", changes: { title: "別の要求のタイトル" } },
+    {
+      name: "同じ内容で新しい配送結果が書かれた",
+      changes: { "delivery.sentAt": Timestamp.fromMillis(TEST_NOW.getTime() + 2001), "delivery.successCount": 1 },
+    },
+  ])("配送結果を書く直前に、別の要求が世代を進めていたら、配送結果を上書きしない: $name", async ({ changes }) => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 2000));
+    let deliveryOfOtherRequest: unknown;
+    // 送った後の読み直しより後に割り込ませるため、push を送る時に、次のトランザクション (配送結果の記録) への割り込みを仕掛ける
+    interruptNextPush(async () => {
+      interruptNextTransaction(async () => {
+        await (await alarmSnapshot(alarmID)).ref.update({ updatedAt: Timestamp.fromMillis(TEST_NOW.getTime() + 2001), ...changes });
+        deliveryOfOtherRequest = (await alarmSnapshot(alarmID)).get("delivery");
+      });
+    });
+
+    await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+
+    expect(deliveryOfOtherRequest).toBeDefined();
+    expect((await alarmSnapshot(alarmID)).get("delivery")).toEqual(deliveryOfOtherRequest);
+  });
+
+  it.each([
     {
       name: "登録し直された",
       interrupt: (token: string, alarmID: string) => reschedule(token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000)),

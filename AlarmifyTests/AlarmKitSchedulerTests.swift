@@ -198,6 +198,59 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.scheduleCount, 3, "新しい登録 (ロックなし) → 前の登録 → 新しい登録のやり直し")
     }
 
+    /// 新しい登録がロックを持ったまま待つ上限を超えても、待ちきれなくなった古い登録は反映されない
+    func testOlderScheduleIsDiscardedEvenIfTheNewerScheduleOutlastsTheLockTimeout() async throws {
+        let store = store!
+        let newerEntered = expectation(description: "newer schedule entered")
+        let isOlderFinished = OSAllocatedUnfairLock(initialState: false)
+        let newerFireDate = now.addingTimeInterval(1200)
+        var dependencies = dependencies
+        dependencies.applyLock = SharedStoreLock(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "AlarmKitSchedulerTests.\(UUID().uuidString).lock"),
+            // 古い登録がロックを待ちきれなくなるまでの、テストの待ち時間
+            suspensionTimeout: .milliseconds(200)
+        )
+        dependencies.schedule = { id, fireDate, title, silent in
+            if fireDate == newerFireDate {
+                newerEntered.fulfill()
+                while !isOlderFinished.withLock({ $0 }) {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+            }
+            try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
+        }
+
+        let newerTask = Task { [dependencies, newer = scheduleRequest(fireDate: newerFireDate, updatedAt: "2026-09-03T06:00:00.124Z")] in
+            try await AlarmKitScheduler.apply(newer, dependencies: dependencies)
+        }
+        await fulfillment(of: [newerEntered], timeout: 2)
+        let isOlderApplied = try await AlarmKitScheduler.apply(
+            scheduleRequest(fireDate: now.addingTimeInterval(600), updatedAt: "2026-09-03T06:00:00.123Z"),
+            dependencies: dependencies
+        )
+        isOlderFinished.withLock { $0 = true }
+        _ = try await newerTask.value
+
+        XCTAssertFalse(isOlderApplied)
+        XCTAssertEqual(store.alarms[id]?.fireDate, newerFireDate)
+        XCTAssertEqual(store.scheduleCount, 1)
+    }
+
+    /// 反映できなかった世代は前の記録へ戻し、別の指示が書き換えた後の記録は戻さない
+    func testRevertRestoresThePreviousGenerationUnlessItWasReplaced() {
+        let generations = generations!
+        generations.record(generation: now, id: id, now: now)
+        let failed = now.addingTimeInterval(2)
+        XCTAssertEqual(generations.record(generation: failed, id: id, now: now), now)
+        generations.revert(generation: failed, id: id, to: now)
+        XCTAssertFalse(generations.isStale(generation: now.addingTimeInterval(1), id: id))
+        XCTAssertTrue(generations.isStale(generation: now.addingTimeInterval(-1), id: id))
+
+        generations.record(generation: now.addingTimeInterval(3), id: id, now: now)
+        generations.revert(generation: failed, id: id, to: now)
+        XCTAssertTrue(generations.isStale(generation: failed, id: id))
+    }
+
     /// 登録に失敗した指示は反映していないため、それより古い登録が後から届いたら反映する
     func testScheduleOlderThanAFailedScheduleIsApplied() async throws {
         store.scheduleError = .limitReached

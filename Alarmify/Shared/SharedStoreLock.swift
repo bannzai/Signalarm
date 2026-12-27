@@ -39,7 +39,7 @@ struct SharedStoreLock: Sendable {
     /// ロックファイルを開けない時と、`suspensionTimeout` まで待ってもロックできない時は、ロックなしで実行する (アラームを登録しないより、まれな競合を許す方を選ぶ)。
     /// 待ちきれずに実行した時は、ロックを持っていた側が後から結果を上書きし得るため、もう一度 `suspensionTimeout` まで待ち、取れたらロックの中で body を実行し直す。
     /// そのため body は 2 回呼ばれることがあり、2 回実行しても結果が同じ処理だけを渡す。返す値と投げるエラーは最後に実行した回のもの
-    func withLockAcrossSuspension<T, E: Error>(_ body: () async throws(E) -> T) async throws(E) -> T {
+    func withLockAcrossSuspension<T, E: Error>(body: () async throws(E) -> T) async throws(E) -> T {
         guard let descriptor = openLockFile() else { return try await body() }
         // 閉じるとロックも外れる
         defer { close(descriptor) }
@@ -58,7 +58,7 @@ struct SharedStoreLock: Sendable {
     private func acquire(descriptor: Int32) async -> Bool {
         let deadline = ContinuousClock.now + suspensionTimeout
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
-            // 20 ミリ秒は、待つ上限 (既定 10 秒) に対して無視できる遅れで、待つ間の再試行を 1 秒に 50 回に抑える値
+            // 20 ミリ秒は、`suspensionTimeout` に対して無視できる遅れで、待つ間の再試行を 1 秒に 50 回に抑える値
             guard errno == EWOULDBLOCK || errno == EINTR, ContinuousClock.now < deadline,
                   (try? await Task.sleep(for: .milliseconds(20))) != nil else { return false }
         }

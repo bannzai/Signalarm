@@ -41,13 +41,31 @@ struct AlarmGenerationStore: Sendable {
 
     /// アラーム id で反映した指示の世代 generation を記録する。記録済みの世代の方が新しければそのまま残す (何度呼んでも結果は同じ)。
     /// `retention` を過ぎた記録はここで消す
-    func record(generation: Date, id: UUID, now: Date) {
+    /// - Returns: 記録する前の世代。記録が無かった時と読めない時は nil
+    @discardableResult
+    func record(generation: Date, id: UUID, now: Date) -> Date? {
+        guard let fileURL else { return nil }
+        return lock.withLock {
+            guard var records = try? readRecords() else { return nil }
+            let previous = records.first { $0.id == id.uuidString }?.date
+            records.removeAll { $0.id == id.uuidString || $0.date <= now.addingTimeInterval(-Self.retention) }
+            records.append(Record(id: id.uuidString, date: max(generation, previous ?? generation)))
+            try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
+            return previous
+        }
+    }
+
+    /// 反映できなかった指示の世代 generation の記録を、記録する前の世代 previous (nil なら記録なし) に戻す。
+    /// 記録が generation と違う時は、別の指示が書き換えた後なので何もしない
+    func revert(generation: Date, id: UUID, to previous: Date?) {
         guard let fileURL else { return }
         lock.withLock {
-            guard var records = try? readRecords() else { return }
-            let date = max(generation, records.first { $0.id == id.uuidString }?.date ?? generation)
-            records.removeAll { $0.id == id.uuidString || $0.date <= now.addingTimeInterval(-Self.retention) }
-            records.append(Record(id: id.uuidString, date: date))
+            guard var records = try? readRecords(),
+                  let index = records.firstIndex(where: { $0.id == id.uuidString && $0.date == generation }) else { return }
+            records.remove(at: index)
+            if let previous {
+                records.append(Record(id: id.uuidString, date: previous))
+            }
             try? JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
         }
     }
