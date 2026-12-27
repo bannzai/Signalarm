@@ -3788,7 +3788,10 @@ describe("トークンの失効とアラームの取り消し", () => {
     return userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get();
   }
 
-  it("登録の配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する", async () => {
+  it.each([
+    { name: "新しい時刻への登録", fireAt: new Date(LATER_FIRE_AT.getTime() + 60 * 1000) },
+    { name: "同じ内容の再送", fireAt: LATER_FIRE_AT },
+  ])("$nameの配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する", async ({ fireAt }) => {
     const issued = await issueApiToken();
     const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
     context.setNow(new Date(TEST_NOW.getTime() + 2000));
@@ -3797,12 +3800,12 @@ describe("トークンの失効とアラームの取り消し", () => {
       interruptNextTransaction(() => resendPendingCancels(context.deps, context.uid));
     });
 
-    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    await reschedule(issued.token, alarmID, fireAt);
 
     const snapshot = await alarmSnapshot(alarmID);
     expect((snapshot.get("updatedAt") as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2001);
     expect(snapshot.get("delivery")).toMatchObject({ successCount: 2, failureCount: 0 });
-    expect(snapshot.get("delivery").sentAt).not.toBeNull();
+    expect((snapshot.get("delivery").sentAt as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2000);
   });
 
   it.each([

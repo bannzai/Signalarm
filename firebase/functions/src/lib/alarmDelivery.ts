@@ -348,8 +348,9 @@ function deliveryRecordOf(deps: Deps, delivery: PushResult) {
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
  * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
- * ただし、内容が同じまま世代だけが進み、配送結果がまだ無い (sentAt が null) 時は書く。端末の登録し直しでの送り直し
- * (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、この登録の結果がどの要求からも記録されない。
+ * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (sentAt が null か、送った状態の世代より前) の時は書く。
+ * 端末の登録し直しでの送り直し (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、
+ * この登録の結果がどの要求からも記録されず、同じ内容の再送では前の配送結果が残る。
  * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
  */
 export async function recordDelivery(deps: Deps, uid: string, alarmID: string, delivered: CurrentDelivery): Promise<void> {
@@ -359,9 +360,11 @@ export async function recordDelivery(deps: Deps, uid: string, alarmID: string, d
     if (!current.exists) {
       throw new Error(`alarm ${alarmID} was deleted before its delivery was recorded`);
     }
+    const recordedAt = (current.get("delivery") as Alarm["delivery"]).sentAt;
     const update = {
       ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt) ||
-      ((current.get("delivery") as Alarm["delivery"]).sentAt === null && hasSameContent(alarmStateOf(current), delivered.state))
+      ((recordedAt === null || recordedAt.toMillis() < delivered.state.updatedAt.toMillis()) &&
+        hasSameContent(alarmStateOf(current), delivered.state))
         ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
