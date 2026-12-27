@@ -51,9 +51,11 @@ struct AppScreenSnapshotTests {
             repeat {
                 // 1 秒: 一致した画面を早く終わらせつつ、撮影の負荷で読み込みを遅らせない間隔の見当
                 try await Task.sleep(for: .seconds(1))
-                image = imageRenderer.image { _ in
+                // PNG にしてから読む: swift-snapshot-testing の色の差の計算は色空間を揃えないため、描いたままの画像 (拡張 sRGB) と PNG の基準画像 (Display P3) では、
+                // 同じ見た目でも色の付いた部分が perceptualPrecision を下回る (https://github.com/bannzai/Signalarm/actions/runs/52136473271 )
+                image = snapshotting.diffing.fromData(imageRenderer.pngData { _ in
                     window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
+                })
             } while ContinuousClock.now < deadline && baseline.map { snapshotting.diffing.diffV2($0, image) == nil } != true
             if let failure = verifySnapshot(
                 of: image,
