@@ -12,6 +12,9 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct AppScreenSnapshotTests {
+    /// 見本のデータの日時。1_780_000_000 (2026-05-28): 過ぎた時刻なら、撮る日で「登録済み」「鳴りました」の表示が変わらない
+    private let sampleDate = Date(timeIntervalSince1970: 1_780_000_000)
+
     /// content を simulator の window に height ポイントの高さで出し、ライトとダークのそれぞれで screenName の基準画像と比べる。
     /// 違う時と基準画像が無い時にテストを失敗させる
     private func expectMatchesBaseline(content: some View, screenName: String, height: CGFloat) async throws {
@@ -57,18 +60,15 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: OnboardingView(), screenName: "onboarding", height: 874)
     }
 
-    /// サインイン前で、権限をまだ許可していないホームが基準画像と一致する。
-    /// サインイン後の履歴は、スタブの日時が今の時刻で変わるため `historyRowsMatchBaseline` で固定の日時を渡して比べる
+    /// サインイン済みで、権限をまだ許可していないホームが、履歴と連携の行まで基準画像と一致する
     @Test func homeMatchesBaseline() async throws {
-        AccountSession.shared.showSampleAccount(sampleUID: nil)
-        try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1000)
+        AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
+        try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1200)
     }
 
     /// 履歴の行が、鳴った・鳴らさない時間帯で飛ばした・取り消したの 3 つの状態で基準画像と一致する
     @Test func historyRowsMatchBaseline() async throws {
-        // 1_780_000_000: 過ぎた時刻なら撮る日で表示が変わらないため、過去の固定の時刻 (2026-05-28) にする
-        let fireAt = Date(timeIntervalSince1970: 1_780_000_000)
-        let token = APIToken(id: "sample", name: "GitHub Actions", prefix: "alm_9f2c", createdAt: fireAt, lastUsedAt: nil, quietHours: nil)
+        let token = APIToken(id: "sample", name: "GitHub Actions", prefix: "alm_9f2c", createdAt: sampleDate, lastUsedAt: nil, quietHours: nil)
         try await expectMatchesBaseline(
             content: VStack(spacing: 0) {
                 ForEach([
@@ -76,11 +76,11 @@ struct AppScreenSnapshotTests {
                         id: "rang",
                         status: .scheduled,
                         title: "Deploy finished",
-                        fireAt: fireAt,
-                        createdAt: fireAt,
+                        fireAt: sampleDate,
+                        createdAt: sampleDate,
                         tokenID: token.id,
                         delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
-                        deviceReports: [AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: fireAt)],
+                        deviceReports: [AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .schedule, result: .applied, error: nil, occurredAt: sampleDate)],
                         suppressedByQuietHours: false,
                         deliveredToDevices: true
                     ),
@@ -88,8 +88,8 @@ struct AppScreenSnapshotTests {
                         id: "skipped",
                         status: .scheduled,
                         title: "Nightly backup",
-                        fireAt: fireAt,
-                        createdAt: fireAt,
+                        fireAt: sampleDate,
+                        createdAt: sampleDate,
                         tokenID: token.id,
                         delivery: AlarmHistoryEntry.Delivery(successCount: 0, failureCount: 0),
                         deviceReports: [],
@@ -100,11 +100,11 @@ struct AppScreenSnapshotTests {
                         id: "canceled",
                         status: .canceled,
                         title: nil,
-                        fireAt: fireAt,
-                        createdAt: fireAt,
+                        fireAt: sampleDate,
+                        createdAt: sampleDate,
                         tokenID: token.id,
                         delivery: AlarmHistoryEntry.Delivery(successCount: 1, failureCount: 0),
-                        deviceReports: [AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .cancel, result: .applied, error: nil, occurredAt: fireAt)],
+                        deviceReports: [AlarmHistoryEntry.DeviceReport(deviceID: DeviceIdentifier.current, action: .cancel, result: .applied, error: nil, occurredAt: sampleDate)],
                         suppressedByQuietHours: false,
                         deliveredToDevices: true
                     ),
@@ -124,7 +124,7 @@ struct AppScreenSnapshotTests {
 
     /// トークンがまだ無い API トークンの画面が基準画像と一致する
     @Test func apiTokensMatchesBaseline() async throws {
-        AccountSession.shared.showSampleAccount(sampleUID: "sample-account")
+        AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: NavigationStack { APITokenView() }, screenName: "api-tokens", height: 874)
     }
 
@@ -162,19 +162,19 @@ struct AppScreenSnapshotTests {
 
     /// 無料プランの設定の画面が、下端まで基準画像と一致する
     @Test func settingsMatchesBaseline() async throws {
-        AccountSession.shared.showSampleAccount(sampleUID: "sample-account")
+        AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: NavigationStack { SettingsView() }, screenName: "settings", height: 1300)
     }
 
     /// お問い合わせの画面が基準画像と一致する
     @Test func contactUsMatchesBaseline() async throws {
-        AccountSession.shared.showSampleAccount(sampleUID: "sample-account")
+        AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: NavigationStack { ContactUsView() }, screenName: "contact-us", height: 1000)
     }
 
     /// 価格を取得できない時のペイウォールが基準画像と一致する (テストでは RevenueCat を初期化しないため、価格のカードは出ない)
     @Test func paywallMatchesBaseline() async throws {
-        AccountSession.shared.showSampleAccount(sampleUID: "sample-account")
+        AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: PaywallPage(trigger: .settings), screenName: "paywall", height: 874)
     }
 }
