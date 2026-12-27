@@ -143,7 +143,7 @@ enum AlarmKitScheduler {
 
     /// 指示 record の反映を終えるまでの間に、アラーム id へのより新しい指示が記録されていれば、record の反映で上書きした状態をその指示の状態に戻す。
     /// 新しい指示を受けた側が失敗し、記録を戻して失敗を報告していることがあるため、戻せた指示は記録し直して、適用できたと報告する。
-    /// 戻せなかった時は、登録の失敗だけを報告する
+    /// 戻せなかった時は、新しい指示を受けた側が先に適用できたと報告していることがあるため、失敗を報告する
     /// - Returns: より新しい指示があったら true
     private static func reflectNewerInstruction(record: AlarmGenerationStore.Record, id: UUID, dependencies: AlarmSchedulerDependencies) async -> Bool {
         var reflected = record
@@ -153,10 +153,7 @@ enum AlarmKitScheduler {
                 _ = dependencies.generations.save(record: latest, now: dependencies.now())
                 report(id: id, action: latest.action, fireDate: latest.fireDate, error: nil, dependencies: dependencies)
             } catch {
-                // 取り消しの失敗は、消すアラームが残っているかを確かめられない時にも起きる
-                if latest.action == .schedule {
-                    report(id: id, action: latest.action, fireDate: latest.fireDate, error: error, dependencies: dependencies)
-                }
+                report(id: id, action: latest.action, fireDate: latest.fireDate, error: error, dependencies: dependencies)
             }
             reflected = latest
         }

@@ -309,6 +309,19 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.action), [.cancel])
     }
 
+    /// 後から終わった古い登録を、先に適用できた取り消しへ戻せずにアラームが残ったら、取り消しの報告を失敗に置き換える
+    func testCancelFailureIsReportedWhenTheOlderScheduleCannotBeRemoved() async throws {
+        let cancel = cancelRequest(generation: "2026-09-03T06:00:00.124Z")
+        var dependencies = dependenciesInterruptingOlderSchedule { try await AlarmKitScheduler.apply(cancel, dependencies: $0) }
+        dependencies.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
+        let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
+        XCTAssertEqual(pending.map(\.action), [.cancel])
+        XCTAssertEqual(pending.map(\.result), [.failed])
+    }
+
     /// 古い登録が、途中で終わった新しい登録のアラームを消してから失敗しても、新しい登録へ戻し、古い登録の失敗は報告しない
     func testNewerScheduleIsRestoredAfterTheOlderScheduleFails() async throws {
         let store = store!
