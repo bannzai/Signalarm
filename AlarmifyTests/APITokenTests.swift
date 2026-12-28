@@ -128,6 +128,26 @@ final class APITokenTests: XCTestCase {
         XCTAssertFalse(model.showsFirstTokenPrompt)
     }
 
+    /// 発行の後に取得した一覧に、発行したトークンがまだ含まれていなくても、発行直後のカードが出ている間は促さない
+    @MainActor
+    func testFirstTokenPromptStaysHiddenWhileTheIssuedCardIsShown() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let issue = Task { await model.issue(name: "") }
+        try await client.waitForPendingIssues(count: 1)
+        client.respondIssue(IssuedAPIToken(
+            token: APIToken(id: "tok_1", name: "Signalarm", prefix: "alm_1", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+            secret: "alm_1_secret"
+        ))
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await issue.value
+
+        XCTAssertNotNil(model.issued)
+        XCTAssertTrue(model.tokens.isEmpty)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
     /// 発行の後の一覧の取得を待つ間も、取得に失敗した後も、発行直後のカードを閉じた時に、発行済みのトークンが無いかのように促さない
     @MainActor
     func testFirstTokenPromptStaysHiddenWhenTheListFailsAfterIssuing() async throws {
