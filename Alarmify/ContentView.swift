@@ -819,8 +819,7 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                             } label: {
                                 // ja: アラームを取り消す
                                 Text("Cancel alarm")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.paperTertiary)
+                                    .destructiveCapsule()
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")

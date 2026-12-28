@@ -94,6 +94,17 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(border, lineWidth: DesignMetrics.hairlineWidth))
     }
 
+    /// 行の中に置く、破壊的な操作 (トークンの失効・アラームの取り消し) のボタンのラベル。`destructive` の文字とカプセルの枠。
+    /// 灰色の文字だけだと状態や補足の表示に見えるため、色と枠でボタンだと分かるようにする
+    func destructiveCapsule() -> some View {
+        font(.subheadline)
+            .foregroundStyle(Color.destructive)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
+            .contentShape(Capsule())
+    }
+
     /// 画面の地。NavigationStack の中身に付ける
     func screenBackground() -> some View {
         background(Color.night.ignoresSafeArea())
