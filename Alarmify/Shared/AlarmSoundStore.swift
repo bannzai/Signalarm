@@ -6,11 +6,11 @@ import Foundation
 /// Extension からはアプリ本体のコンテナのファイルを確かめられないため、音があるかは App Group の名前の一覧で判断する
 struct AlarmSoundStore {
     /// 登録した音の名前からファイル名への辞書を保存するキー
-    private static let fileNamesKey = "alarmSoundFileNames"
+    private static let alarmSoundFileNamesKey = "alarmSoundFileNames"
     /// アプリの既定の音の名前を保存するキー
-    private static let defaultNameKey = "defaultAlarmSoundName"
+    private static let defaultAlarmSoundNameKey = "defaultAlarmSoundName"
     /// API トークンの id から音の名前への辞書を保存するキー
-    private static let tokenNamesKey = "apiTokenAlarmSoundNames"
+    private static let apiTokenAlarmSoundNamesKey = "apiTokenAlarmSoundNames"
 
     /// 音の名前の長さの上限 (文字数)。API が受け付ける上限 (firebase/functions/src/schema/request.ts の alarmSoundNameSchema) と同じ値
     static let maximumNameLength = 64
@@ -34,30 +34,30 @@ struct AlarmSoundStore {
 
     /// 登録した音の名前 (辞書順)
     var names: [String] {
-        fileNames.keys.sorted()
+        alarmSoundFileNames.keys.sorted()
     }
 
     /// アプリの既定の音の名前。標準の音なら nil
-    var defaultName: String? {
-        userDefaults.string(forKey: Self.defaultNameKey)
+    var defaultAlarmSoundName: String? {
+        userDefaults.string(forKey: Self.defaultAlarmSoundNameKey)
     }
 
     /// API トークンに割り当てた音の名前。割り当てていなければ nil
     func name(tokenID: String) -> String? {
-        tokenNames[tokenID]
+        apiTokenAlarmSoundNames[tokenID]
     }
 
     /// アプリの既定の音を変える。nil なら標準の音に戻す
-    func setDefaultName(name: String?) {
-        lock.withLock { userDefaults.set(name, forKey: Self.defaultNameKey) }
+    func setDefaultAlarmSoundName(name: String?) {
+        lock.withLock { userDefaults.set(name, forKey: Self.defaultAlarmSoundNameKey) }
     }
 
     /// API トークンに音を割り当てる。nil なら割り当てを外す
     func setName(name: String?, tokenID: String) {
         lock.withLock {
-            var tokenNames = tokenNames
-            tokenNames[tokenID] = name
-            userDefaults.set(tokenNames, forKey: Self.tokenNamesKey)
+            var apiTokenAlarmSoundNames = apiTokenAlarmSoundNames
+            apiTokenAlarmSoundNames[tokenID] = name
+            userDefaults.set(apiTokenAlarmSoundNames, forKey: Self.apiTokenAlarmSoundNamesKey)
         }
     }
 
@@ -67,10 +67,10 @@ struct AlarmSoundStore {
     ///   - requestedName: API の要求が指定した音の名前。指定が無ければ nil
     ///   - tokenID: アラームを登録した API トークンの id。アプリ内からの登録では nil
     func fileName(requestedName: String?, tokenID: String?) -> String? {
-        let fileNames = fileNames
-        return [requestedName, tokenID.flatMap { name(tokenID: $0) }, defaultName].lazy
+        let alarmSoundFileNames = alarmSoundFileNames
+        return [requestedName, tokenID.flatMap { name(tokenID: $0) }, defaultAlarmSoundName].lazy
             .compactMap { $0 }
-            .compactMap { fileNames[$0] }
+            .compactMap { alarmSoundFileNames[$0] }
             .first
     }
 
@@ -80,26 +80,26 @@ struct AlarmSoundStore {
     func register(name: String, fileURL: URL) throws {
         guard Self.isValidName(name: name) else { throw AlarmSoundError.invalidName }
         try lock.withLock {
-            var fileNames = fileNames
-            guard fileNames[name] == nil else { throw AlarmSoundError.duplicateName }
+            var alarmSoundFileNames = alarmSoundFileNames
+            guard alarmSoundFileNames[name] == nil else { throw AlarmSoundError.duplicateName }
             // ファイル名を音の名前にすると、バンドルの SilentAlarm.caf と重なる名前や、大文字小文字だけが違う名前が衝突するため UUID にする
             let fileName = "\(UUID().uuidString).\(fileURL.pathExtension)"
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: fileURL, to: directory.appending(path: fileName))
-            fileNames[name] = fileName
-            userDefaults.set(fileNames, forKey: Self.fileNamesKey)
+            alarmSoundFileNames[name] = fileName
+            userDefaults.set(alarmSoundFileNames, forKey: Self.alarmSoundFileNamesKey)
         }
     }
 
     /// 登録した音と、その音を指す既定・トークンの割り当てを消す。登録が無ければ何もしない (冪等)
     func remove(name: String) {
         lock.withLock {
-            var fileNames = fileNames
-            guard let fileName = fileNames.removeValue(forKey: name) else { return }
-            userDefaults.set(fileNames, forKey: Self.fileNamesKey)
-            userDefaults.set(tokenNames.filter { $0.value != name }, forKey: Self.tokenNamesKey)
-            if defaultName == name {
-                userDefaults.removeObject(forKey: Self.defaultNameKey)
+            var alarmSoundFileNames = alarmSoundFileNames
+            guard let fileName = alarmSoundFileNames.removeValue(forKey: name) else { return }
+            userDefaults.set(alarmSoundFileNames, forKey: Self.alarmSoundFileNamesKey)
+            userDefaults.set(apiTokenAlarmSoundNames.filter { $0.value != name }, forKey: Self.apiTokenAlarmSoundNamesKey)
+            if defaultAlarmSoundName == name {
+                userDefaults.removeObject(forKey: Self.defaultAlarmSoundNameKey)
             }
             try? FileManager.default.removeItem(at: directory.appending(path: fileName))
         }
@@ -111,13 +111,13 @@ struct AlarmSoundStore {
     }
 
     /// 音の名前からファイル名への辞書
-    private var fileNames: [String: String] {
-        userDefaults.dictionary(forKey: Self.fileNamesKey) as? [String: String] ?? [:]
+    private var alarmSoundFileNames: [String: String] {
+        userDefaults.dictionary(forKey: Self.alarmSoundFileNamesKey) as? [String: String] ?? [:]
     }
 
     /// API トークンの id から音の名前への辞書
-    private var tokenNames: [String: String] {
-        userDefaults.dictionary(forKey: Self.tokenNamesKey) as? [String: String] ?? [:]
+    private var apiTokenAlarmSoundNames: [String: String] {
+        userDefaults.dictionary(forKey: Self.apiTokenAlarmSoundNamesKey) as? [String: String] ?? [:]
     }
 }
 

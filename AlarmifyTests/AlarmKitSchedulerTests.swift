@@ -115,7 +115,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         }
         // 既定を選ぶ前に控える。選んだ後は、名前の解決が壊れていても既定の音のファイル名が返り、違いに気づけない
         let files = try ["requested", "token", "default"].reduce(into: [String: String]()) { $0[$1] = try XCTUnwrap(sounds.fileName(requestedName: $1, tokenID: nil)) }
-        sounds.setDefaultName(name: "default")
+        sounds.setDefaultAlarmSoundName(name: "default")
         sounds.setName(name: "token", tokenID: "t1")
         let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(600))]
 

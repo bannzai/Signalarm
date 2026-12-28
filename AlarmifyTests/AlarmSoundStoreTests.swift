@@ -54,7 +54,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertEqual(Set(files).count, 3)
         XCTAssertNil(store.fileName(requestedName: nil, tokenID: "t1"), "何も選んでいなければ標準の音")
 
-        store.setDefaultName(name: "default")
+        store.setDefaultAlarmSoundName(name: "default")
         store.setName(name: "token", tokenID: "t1")
 
         XCTAssertEqual(store.fileName(requestedName: "requested", tokenID: "t1"), files[0])
@@ -68,7 +68,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         for name in ["token", "default"] { try register(name: name) }
         let tokenFile = try XCTUnwrap(fileName(name: "token"))
         let defaultFile = try XCTUnwrap(fileName(name: "default"))
-        store.setDefaultName(name: "default")
+        store.setDefaultAlarmSoundName(name: "default")
         store.setName(name: "token", tokenID: "t1")
 
         XCTAssertEqual(store.fileName(requestedName: "missing", tokenID: "t1"), tokenFile)
@@ -82,15 +82,15 @@ final class AlarmSoundStoreTests: XCTestCase {
     func testAssignmentsAreClearedWithNil() throws {
         for name in ["token", "default"] { try register(name: name) }
         let defaultFile = try XCTUnwrap(fileName(name: "default"))
-        store.setDefaultName(name: "default")
+        store.setDefaultAlarmSoundName(name: "default")
         store.setName(name: "token", tokenID: "t1")
 
         store.setName(name: nil, tokenID: "t1")
         XCTAssertNil(store.name(tokenID: "t1"))
         XCTAssertEqual(store.fileName(requestedName: nil, tokenID: "t1"), defaultFile)
 
-        store.setDefaultName(name: nil)
-        XCTAssertNil(store.defaultName)
+        store.setDefaultAlarmSoundName(name: nil)
+        XCTAssertNil(store.defaultAlarmSoundName)
         XCTAssertNil(store.fileName(requestedName: nil, tokenID: "t1"))
         XCTAssertEqual(store.names, ["default", "token"], "音そのものは消さない")
     }
@@ -101,7 +101,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         try register(name: "other")
         let file = directory.appending(path: "Sounds").appending(path: try XCTUnwrap(fileName(name: "voice")))
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
-        store.setDefaultName(name: "voice")
+        store.setDefaultAlarmSoundName(name: "voice")
         store.setName(name: "voice", tokenID: "t1")
         store.setName(name: "other", tokenID: "t2")
 
@@ -110,7 +110,7 @@ final class AlarmSoundStoreTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         XCTAssertEqual(store.names, ["other"])
-        XCTAssertNil(store.defaultName)
+        XCTAssertNil(store.defaultAlarmSoundName)
         XCTAssertNil(store.name(tokenID: "t1"))
         XCTAssertEqual(store.name(tokenID: "t2"), "other")
     }

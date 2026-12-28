@@ -214,7 +214,7 @@ struct AppScreenSnapshotTests {
             try Data(name.utf8).write(to: file)
             try store.register(name: name, fileURL: file)
         }
-        store.setDefaultName(name: "my_voice")
+        store.setDefaultAlarmSoundName(name: "my_voice")
         try await expectMatchesBaseline(content: NavigationStack { AlarmSoundsView(store: store) }, screenName: "alarm-sounds", height: 874)
     }
 

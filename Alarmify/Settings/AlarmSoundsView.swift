@@ -9,7 +9,7 @@ struct AlarmSoundsView: View {
     /// 登録した音の名前
     @State private var names: [String] = []
     /// アプリの既定の音の名前。標準の音なら nil
-    @State private var defaultName: String?
+    @State private var defaultAlarmSoundName: String?
     /// 音声ファイルを選ぶ画面を出しているか
     @State private var fileImporterPresented = false
     /// 変換を終え、名前の入力を待っているファイル。nil の間は名前の入力を出さない
@@ -144,7 +144,7 @@ struct AlarmSoundsView: View {
     ///   - name: 選んだ時に既定にする音の名前。標準の音なら nil
     private func choice(title: Text, name: String?) -> some View {
         Button {
-            store.setDefaultName(name: name)
+            store.setDefaultAlarmSoundName(name: name)
             reload()
         } label: {
             HStack {
@@ -153,7 +153,7 @@ struct AlarmSoundsView: View {
                     .foregroundStyle(Color.paper)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if defaultName == name {
+                if defaultAlarmSoundName == name {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.signalText)
@@ -163,13 +163,13 @@ struct AlarmSoundsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(defaultName == name ? .isSelected : [])
+        .accessibilityAddTraits(defaultAlarmSoundName == name ? .isSelected : [])
     }
 
     /// 保存先の値を画面に反映する
     private func reload() {
         names = store.names
-        defaultName = store.defaultName
+        defaultAlarmSoundName = store.defaultAlarmSoundName
     }
 
     /// 選んだファイルを変換し、名前の入力を出す。失敗したら理由を画面に出す。変換の途中で画面を離れたら何も出さない
