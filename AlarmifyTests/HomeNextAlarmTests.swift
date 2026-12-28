@@ -105,7 +105,7 @@ final class HomeAttentionActionTests: XCTestCase {
     func testAlarmPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
         XCTAssertEqual(
             homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .authorized),
-            .requestPermission
+            .requestAlarmPermission
         )
         XCTAssertEqual(
             homeAttentionAction(attention: .alarmPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .authorized),
@@ -117,7 +117,7 @@ final class HomeAttentionActionTests: XCTestCase {
     func testNotificationPermissionAsksWhenNotDeterminedAndOpensSettingsWhenDenied() {
         XCTAssertEqual(
             homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .denied, notificationAuthorization: .notDetermined),
-            .requestPermission
+            .requestNotificationPermission
         )
         XCTAssertEqual(
             homeAttentionAction(attention: .notificationPermissionMissing, alarmAuthorization: .notDetermined, notificationAuthorization: .denied),
@@ -131,6 +131,33 @@ final class HomeAttentionActionTests: XCTestCase {
             homeAttentionAction(attention: .deviceRegistrationFailed("offline"), alarmAuthorization: .notDetermined, notificationAuthorization: .notDetermined),
             .retryDeviceRegistration
         )
+    }
+
+    /// 権限をその場で求める操作は、アラームと通知の許可の 2 つだけ
+    func testRequestsPermissionOnlyForPermissionRequests() {
+        XCTAssertTrue(HomeAttentionAction.requestAlarmPermission.requestsPermission)
+        XCTAssertTrue(HomeAttentionAction.requestNotificationPermission.requestsPermission)
+        XCTAssertFalse(HomeAttentionAction.openSettings.requestsPermission)
+        XCTAssertFalse(HomeAttentionAction.retryDeviceRegistration.requestsPermission)
+    }
+
+    /// ボタンの文言は、権限を求める時は権限ごとに違い、設定を開く時と登録をやり直す時は理由によらず同じ
+    func testActionTitlesInJapaneseAndEnglish() throws {
+        for (action, japanese, english) in [
+            (HomeAttentionAction.requestAlarmPermission, "アラームを許可する", "Allow alarms"),
+            (.requestNotificationPermission, "通知を許可する", "Allow notifications"),
+            (.openSettings, "設定を開く", "Open Settings"),
+            (.retryDeviceRegistration, "もう一度試す", "Try again"),
+        ] {
+            XCTAssertEqual(try localizedText(resource: action.title, language: "ja"), japanese)
+            XCTAssertEqual(try localizedText(resource: action.title, language: "en"), english)
+        }
+    }
+
+    /// テストを動かす端末の言語によらず、アプリの language の訳を引く
+    private func localizedText(resource: LocalizedStringResource, language: String) throws -> String {
+        try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            .localizedString(forKey: resource.key, value: nil, table: nil)
     }
 }
 
@@ -149,6 +176,26 @@ final class AllHistoryLinkTests: XCTestCase {
     /// 続きの cursor が残っていても、Pro でなければ出さない (失効の直後など)
     func testHiddenForFreeEvenWithNextCursor() {
         XCTAssertFalse(showsAllHistoryLink(isPro: false, nextCursor: "cursor"))
+    }
+}
+
+/// Pro の案内の行 (`showsHistoryUpgradeLink`) の 2 条件を確かめる
+final class HistoryUpgradeLinkTests: XCTestCase {
+    /// Pro でなくても、履歴が 0 件なら出さない
+    func testHiddenForFreeWithoutHistory() {
+        XCTAssertFalse(showsHistoryUpgradeLink(isPro: false, historyCount: 0))
+    }
+
+    /// Pro でなく、履歴が 1 件以上あれば出す
+    func testShownForFreeWithHistory() {
+        XCTAssertTrue(showsHistoryUpgradeLink(isPro: false, historyCount: 1))
+        XCTAssertTrue(showsHistoryUpgradeLink(isPro: false, historyCount: 3))
+    }
+
+    /// Pro なら、履歴の件数によらず出さない
+    func testHiddenForPro() {
+        XCTAssertFalse(showsHistoryUpgradeLink(isPro: true, historyCount: 0))
+        XCTAssertFalse(showsHistoryUpgradeLink(isPro: true, historyCount: 1))
     }
 }
 

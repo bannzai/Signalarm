@@ -4,7 +4,8 @@ import SwiftUI
 // 色・寸法は Alarmify/Shared/DesignSystem/DesignTokens.swift のトークンだけを使う
 
 /// 主ボタン。`signal` の塗りに `onSignal` の文字。1 画面に 1 つだけ置く。
-/// `height` は主ボタン (52) と小ボタン (40。API トークン画面の「Copy token」) で使い分ける
+/// 例外はホームの警告のカードで、権限をその場で求めるボタンをカードごとに 1 つ置くため、2 枚出ると 2 つ並ぶ。
+/// `height` は `DesignMetrics` の `primaryButtonHeight`・`homeCardButtonHeight` (ホームのカード)・`smallButtonHeight` (API トークン画面の「Copy token」) で使い分ける
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = DesignMetrics.primaryButtonHeight
     @Environment(\.isEnabled) private var isEnabled

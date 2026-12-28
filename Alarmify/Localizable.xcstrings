@@ -1887,6 +1887,16 @@
         }
       }
     },
+    "Signing in…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインインしています…"
+          }
+        }
+      }
+    },
     "Step %lld of %lld" : {
       "localizations" : {
         "ja" : {
@@ -3228,12 +3238,44 @@
         }
       }
     },
-    "Allow" : {
+    "Alarm requests from your services reach this iPhone as notifications" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "許可する"
+            "value" : "サービスからのアラームの依頼は、通知としてこの iPhone に届きます"
+          }
+        }
+      }
+    },
+    "Allow alarms on Home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラームを許可する"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow alarms"
+          }
+        }
+      }
+    },
+    "Allow notifications on Home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知を許可する"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow notifications"
           }
         }
       }
