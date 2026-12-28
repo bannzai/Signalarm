@@ -12,6 +12,9 @@ struct AlarmSoundStore {
     /// API トークンの id から音の名前への辞書を保存するキー
     private static let tokenNamesKey = "apiTokenAlarmSoundNames"
 
+    /// 音の名前の長さの上限 (文字数)。API が受け付ける上限 (firebase/functions/src/schema/request.ts の alarmSoundNameSchema) と同じ値
+    static let maximumNameLength = 64
+
     /// 名前と割り当ての保存先
     let userDefaults: UserDefaults
     /// 保存先の書き換えを直列化するロック
@@ -104,7 +107,7 @@ struct AlarmSoundStore {
 
     /// 音の名前に使えるか。API が受け付ける条件 (firebase/functions/src/schema/request.ts の alarmSoundNameSchema) と同じ
     static func isValidName(name: String) -> Bool {
-        name.range(of: "\\A[A-Za-z0-9_-]{1,64}\\z", options: .regularExpression) != nil
+        name.range(of: "\\A[A-Za-z0-9_-]{1,\(maximumNameLength)}\\z", options: .regularExpression) != nil
     }
 
     /// 音の名前からファイル名への辞書

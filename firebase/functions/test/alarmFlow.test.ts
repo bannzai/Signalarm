@@ -4925,6 +4925,19 @@ describe("アプリに登録した音の指定 (sound)", () => {
     expect(lastAlarmPayload()).toMatchObject({ sound: "other" });
   });
 
+  it("送っている間に同じ id のトークンだけが変わったら、変わった後のトークンの id を載せて送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const originalSendPush = context.deps.sendPush;
+    context.deps.sendPush = async (messages) => {
+      context.deps.sendPush = originalSendPush;
+      await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).update({ tokenId: "other-token" });
+      return originalSendPush(messages);
+    };
+    await postFromService(issued.token, body).expect(201);
+    expect(lastAlarmPayload()).toMatchObject({ token_id: "other-token" });
+  });
+
   it("64 文字までの名前を受け付け、使えない名前と notification_only との同時の指定は 400 で断る", async () => {
     await registerDevice();
     const issued = await issueApiToken();

@@ -98,6 +98,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.soundFileName, .some(nil))
     }
 
+    /// ファイル名があればその音、無ければ AlarmKit の標準のアラーム音を渡す
+    func testSoundIsTheNamedFileOrTheDefault() {
+        XCTAssertEqual(AlarmKitScheduler.sound(fileName: AlarmKitScheduler.silentSoundFileName), .named(AlarmKitScheduler.silentSoundFileName))
+        XCTAssertEqual(AlarmKitScheduler.sound(fileName: nil), .default)
+    }
+
     /// push の指示から登録までを通して、無音 → 要求の指定 → トークンの割り当て → アプリの既定 → 標準の順で音を選ぶ
     func testSoundPriorityFromThePayloadToTheRegistration() async throws {
         addTeardownBlock { [directory = sounds.directory] in try? FileManager.default.removeItem(at: directory) }
@@ -107,6 +113,8 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try Data(name.utf8).write(to: file)
             try sounds.register(name: name, fileURL: file)
         }
+        // 既定を選ぶ前に控える。選んだ後は、名前の解決が壊れていても既定の音のファイル名が返り、違いに気づけない
+        let files = try ["requested", "token", "default"].reduce(into: [String: String]()) { $0[$1] = try XCTUnwrap(sounds.fileName(requestedName: $1, tokenID: nil)) }
         sounds.setDefaultName(name: "default")
         sounds.setName(name: "token", tokenID: "t1")
         let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(600))]
@@ -123,7 +131,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try await AlarmKitScheduler.apply(AlarmRequest(payload: payload.merging(extra) { $1 })!, dependencies: dependencies)
             XCTAssertEqual(
                 store.alarms[id]?.soundFileName,
-                expected.map { sounds.fileName(requestedName: $0, tokenID: nil) } ?? AlarmKitScheduler.silentSoundFileName,
+                expected.map { files[$0] } ?? AlarmKitScheduler.silentSoundFileName,
                 "\(extra)"
             )
         }

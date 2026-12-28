@@ -42,8 +42,7 @@ enum AlarmSoundFile {
         String(
             String(sourceURL.deletingPathExtension().lastPathComponent.map { AlarmSoundStore.isValidName(name: String($0)) ? $0 : "_" })
                 .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
-                // 名前の長さの上限 (AlarmSoundStore.isValidName)
-                .prefix(64)
+                .prefix(AlarmSoundStore.maximumNameLength)
         )
     }
 }

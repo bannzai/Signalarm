@@ -45,6 +45,8 @@ struct AlarmSoundsView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            // 削除の確認と、変換の後に出る名前の入力が重なるのを防ぐ
+                            .disabled(converting)
                             // ja: %@ を削除
                             .accessibilityLabel(Text("Delete \(name)"))
                             .accessibilityIdentifier("alarm_sound_delete_\(name)")
@@ -275,6 +277,8 @@ struct AlarmSoundNameView: View {
             }
         }
         .presentationDetents([.medium])
+        // 保存せずに閉じた時に、変換した利用者の音声を一時ディレクトリに残さない。保存した時は移した後のため何も消えない
+        .onDisappear { try? FileManager.default.removeItem(at: file.url) }
     }
 }
 

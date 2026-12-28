@@ -197,6 +197,43 @@ struct APITokenView: View {
         tokenSoundNames = model.tokens.reduce(into: [:]) { $0[$1.id] = AlarmSoundStore.shared.name(tokenID: $1.id) }
     }
 
+    /// トークンごとの音の行の見出し
+    private var soundLabel: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "speaker.wave.2")
+                .foregroundStyle(Color.paperTertiary)
+            // ja: アラーム音
+            Text("Alarm sound")
+                .font(.subheadline)
+                .foregroundStyle(Color.paper)
+        }
+    }
+
+    /// トークンに割り当てる音の選択。選ぶとすぐに保存する
+    private func soundPicker(token: APIToken) -> some View {
+        Picker(selection: Binding(
+            get: { tokenSoundNames[token.id] },
+            set: { name in
+                AlarmSoundStore.shared.setName(name: name, tokenID: token.id)
+                reloadSounds()
+            }
+        )) {
+            // ja: アプリの既定
+            Text("App default").tag(String?.none)
+            ForEach(soundNames, id: \.self) { name in
+                // 名前は利用者が付けた値のため翻訳しない
+                Text(verbatim: name).tag(String?.some(name))
+            }
+        } label: {
+            // ja: アラーム音
+            Text("Alarm sound")
+        }
+        .labelsHidden()
+        // 値が 2 行に折れて下の枠に重なるのを防ぐ。画面の幅より長い名前は末尾を省く
+        .lineLimit(1)
+        .accessibilityIdentifier("api_token_sound_\(token.id)")
+    }
+
     /// 発行直後だけ出す平文のカード
     private func issuedCard(_ issued: IssuedAPIToken) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -306,37 +343,17 @@ struct APITokenView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
             if !soundNames.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "speaker.wave.2")
-                        .foregroundStyle(Color.paperTertiary)
-                    // ja: アラーム音
-                    Text("Alarm sound")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.paper)
-                        .fixedSize()
-                    Spacer(minLength: 8)
-                    Picker(selection: Binding(
-                        get: { tokenSoundNames[token.id] },
-                        set: { name in
-                            AlarmSoundStore.shared.setName(name: name, tokenID: token.id)
-                            reloadSounds()
-                        }
-                    )) {
-                        // ja: アプリの既定
-                        Text("App default").tag(String?.none)
-                        ForEach(soundNames, id: \.self) { name in
-                            // 名前は利用者が付けた値のため翻訳しない
-                            Text(verbatim: name).tag(String?.some(name))
-                        }
-                    } label: {
-                        // ja: アラーム音
-                        Text("Alarm sound")
+                // 大きい文字や長い名前で横に並ばない時は、選んだ音の名前を見出しの下に出す
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        soundLabel
+                        Spacer(minLength: 8)
+                        soundPicker(token: token)
                     }
-                    .labelsHidden()
-                    // 狭い画面で値が 2 行に折れて下の枠に重なるのを防ぐ。長い名前は末尾を省く
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                    .accessibilityIdentifier("api_token_sound_\(token.id)")
+                    VStack(alignment: .leading, spacing: 4) {
+                        soundLabel
+                        soundPicker(token: token)
+                    }
                 }
             }
             if let copySecret = model.tokenCardCopySecret(token: token) {

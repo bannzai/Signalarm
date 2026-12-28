@@ -20,7 +20,7 @@ struct AlarmRequest: Equatable, Sendable {
     /// schedule の発火日時 (ISO 8601 の `fire_at`)。cancel では nil
     var fireDate: Date?
     var title: String?
-    /// 音を鳴らさず、画面とバイブだけで知らせるアラームか。payload の `silent` が無い時は false (標準のアラーム音で鳴らす)
+    /// 音を鳴らさず、画面とバイブだけで知らせるアラームか。payload の `silent` が無い時は false (`AlarmSoundStore.fileName` が選ぶ音で鳴らす)
     var silent: Bool
     /// API の要求が指定した、アプリに登録した音の名前。指定が無ければ nil
     var soundName: String?

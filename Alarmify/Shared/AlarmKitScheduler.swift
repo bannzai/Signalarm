@@ -56,7 +56,7 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
                 configuration: .alarm(
                     schedule: .fixed(fireDate),
                     attributes: attributes,
-                    sound: soundFileName.map { .named($0) } ?? .default
+                    sound: AlarmKitScheduler.sound(fileName: soundFileName)
                 )
             )
         },
@@ -128,6 +128,11 @@ enum AlarmKitScheduler {
     /// (https://developer.apple.com/documentation/activitykit/alertconfiguration/alertsound/named(_:) )。
     /// Notification Service Extension から登録した時にどちらのバンドルを探すかは文書に無いため、両方のターゲットに入れる
     static let silentSoundFileName = "SilentAlarm.caf"
+
+    /// ファイル名が指す音を AlarmKit に渡す形にする。nil なら AlarmKit の標準のアラーム音
+    static func sound(fileName: String?) -> AlertConfiguration.AlertSound {
+        fileName.map { .named($0) } ?? .default
+    }
 
     /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
     /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする

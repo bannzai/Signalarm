@@ -47,6 +47,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         AlarmSoundStore(userDefaults: userDefaults, lock: SharedStoreLock(fileURL: nil), directory: directory).fileName(requestedName: name, tokenID: nil)
     }
 
+    /// 要求の指定 → トークンの割り当て → アプリの既定 → 標準の順で音を選ぶ
     func testSoundIsChosenInTheOrderOfRequestTokenAndDefault() throws {
         for name in ["requested", "token", "default"] { try register(name: name) }
         let files = try ["requested", "token", "default"].map { try XCTUnwrap(fileName(name: $0)) }
@@ -62,6 +63,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertEqual(store.fileName(requestedName: nil, tokenID: nil), files[2])
     }
 
+    /// 端末に無い名前と削除した音は飛ばし、次の優先の音を選ぶ
     func testMissingSoundFallsBackToTheNextOne() throws {
         for name in ["token", "default"] { try register(name: name) }
         let tokenFile = try XCTUnwrap(fileName(name: "token"))
@@ -76,6 +78,24 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertNil(store.fileName(requestedName: "missing", tokenID: "t1"))
     }
 
+    /// 既定とトークンの割り当ては nil で外せて、外した後は次の優先の音に戻る
+    func testAssignmentsAreClearedWithNil() throws {
+        for name in ["token", "default"] { try register(name: name) }
+        let defaultFile = try XCTUnwrap(fileName(name: "default"))
+        store.setDefaultName(name: "default")
+        store.setName(name: "token", tokenID: "t1")
+
+        store.setName(name: nil, tokenID: "t1")
+        XCTAssertNil(store.name(tokenID: "t1"))
+        XCTAssertEqual(store.fileName(requestedName: nil, tokenID: "t1"), defaultFile)
+
+        store.setDefaultName(name: nil)
+        XCTAssertNil(store.defaultName)
+        XCTAssertNil(store.fileName(requestedName: nil, tokenID: "t1"))
+        XCTAssertEqual(store.names, ["default", "token"], "音そのものは消さない")
+    }
+
+    /// 削除はファイルと、その音を指す既定・割り当てだけを消し、2 回呼んでも結果が変わらない
     func testRemoveDeletesTheFileAndItsAssignmentsAndIsIdempotent() throws {
         try register(name: "voice")
         try register(name: "other")
@@ -95,6 +115,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertEqual(store.name(tokenID: "t2"), "other")
     }
 
+    /// 使えない名前と登録済みの名前は断り、登録済みの音を変えない
     func testRegisterRejectsInvalidAndDuplicateNames() throws {
         let file = try makeAudioFile(seconds: 0.1)
         for name in ["", String(repeating: "a", count: 65), "../secret", "a/b", "my voice", "voice.caf", "声", "voice\n"] {
@@ -109,6 +130,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertEqual(fileName(name: "voice"), registeredFile, "登録済みの音は変えない")
     }
 
+    /// 変換したファイルは PCM の CAF で、長さと音の大きさが元と同じ
     func testConvertWritesPlayablePCMWithTheSameLengthAndSound() throws {
         let converted = try AVAudioFile(forReading: AlarmSoundFile.convert(sourceURL: makeAudioFile(seconds: 20)))
         defer { try? FileManager.default.removeItem(at: converted.url) }
@@ -122,14 +144,19 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertEqual(UnsafeBufferPointer(start: try XCTUnwrap(buffer.floatChannelData)[0], count: Int(buffer.frameLength)).max() ?? 0, 0.5, accuracy: 0.01)
     }
 
+    /// 30 秒ちょうどは受け付け、30 秒を超えるファイル・音声でないファイル・長さ 0 のファイルは断る
     func testConvertRejectsLongAndUnreadableFiles() throws {
         try FileManager.default.removeItem(at: AlarmSoundFile.convert(sourceURL: makeAudioFile(seconds: 30)))
         XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: makeAudioFile(seconds: 30.1))) { XCTAssertEqual($0 as? AlarmSoundError, .tooLong) }
         let text = directory.appending(path: "text.mp3")
         try Data("not audio".utf8).write(to: text)
         XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: text)) { XCTAssertEqual($0 as? AlarmSoundError, .unreadableFile) }
+        let empty = directory.appending(path: "empty.wav")
+        _ = try AVAudioFile(forWriting: empty, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: empty)) { XCTAssertEqual($0 as? AlarmSoundError, .unreadableFile) }
     }
 
+    /// 元のファイル名から、登録に使える文字と長さだけの名前の案を作る
     func testSuggestedNameUsesOnlyAllowedCharacters() {
         for (fileName, expected) in [
             "my voice.m4a": "my_voice",
