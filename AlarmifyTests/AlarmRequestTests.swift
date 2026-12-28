@@ -19,13 +19,26 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertEqual(request?.title, "Deploy finished")
     }
 
-    /// silent は true の時だけ音なし。無い時は標準の音で鳴らし、真偽値でない時は形式不正として弾く
+    /// silent は true の時だけ音なし。無い時は音ありとして読み、真偽値でない時は形式不正として弾く
     func testSilentIsReadFromPayloadAndDefaultsToFalse() {
         let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": "2026-09-03T07:00:00Z"]
         XCTAssertEqual(AlarmRequest(payload: payload)?.silent, false)
         XCTAssertEqual(AlarmRequest(payload: payload.merging(["silent": true]) { $1 })?.silent, true)
         XCTAssertEqual(AlarmRequest(payload: payload.merging(["silent": false]) { $1 })?.silent, false)
         XCTAssertNil(AlarmRequest(payload: payload.merging(["silent": "yes"]) { $1 }))
+    }
+
+    /// 音の名前とトークンの id は、無い指示 (今までの形) では nil、文字列でない時も指示を弾かず nil にする
+    func testSoundNameAndTokenIDAreOptional() throws {
+        let payload: [String: Any] = ["id": UUID().uuidString, "action": "schedule", "fire_at": "2026-09-03T07:00:00Z"]
+        let withoutSound = try XCTUnwrap(AlarmRequest(payload: payload))
+        XCTAssertNil(withoutSound.soundName)
+        XCTAssertNil(withoutSound.tokenID)
+        let withSound = try XCTUnwrap(AlarmRequest(payload: payload.merging(["sound": "my_voice", "token_id": "t1"]) { $1 }))
+        XCTAssertEqual(withSound.soundName, "my_voice")
+        XCTAssertEqual(withSound.tokenID, "t1")
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload.merging(["sound": 1]) { $1 })).soundName)
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload.merging(["token_id": 1]) { $1 })).tokenID)
     }
 
     func testCancelRequestDoesNotRequireFireDate() {

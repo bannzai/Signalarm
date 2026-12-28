@@ -26,6 +26,7 @@ final class AlarmNotificationContentTests: XCTestCase {
             registeredAlarms: { [] },
             schedule: { _, _, _, _ in if let failure { throw failure } },
             cancel: { _ in if let failure { throw failure } },
+            sounds: .shared,
             userDefaults: userDefaults,
             storeLock: SharedStoreLock(fileURL: nil),
             now: { Date(timeIntervalSince1970: 1_788_418_800) }

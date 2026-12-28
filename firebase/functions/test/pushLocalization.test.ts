@@ -15,6 +15,8 @@ function visibleMessage(input: Pick<AlarmPushInput, "action" | "fireAt" | "title
     fcmToken: "fcm-token",
     id: "3B0E0C6E-9F1B-4C0A-9E7D-1F2A3B4C5D6E",
     silent: false,
+    sound: null,
+    tokenID: "token-1",
     mode: "notification-service",
     ...input,
   });
