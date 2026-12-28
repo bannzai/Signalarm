@@ -334,6 +334,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: "2026-09-03T07:00:00Z",
       title: "Deploy finished",
+      token_id: issued.id,
     });
 
     const stored = await userRef(context.deps.firestore, context.uid)
@@ -789,6 +790,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: toIso8601Seconds(rescheduled),
       title: "second",
+      token_id: issued.id,
     });
   });
 
