@@ -31,12 +31,12 @@
         }
       }
     },
-    "Alarms that use '%@' will ring with your other chosen sound or the standard sound." : {
+    "Alarms already set with '%@' will ring with the standard sound. New alarms will use your other chosen sound or the standard sound." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」を使うアラームは、ほかに選んだ音か標準の音で鳴ります。"
+            "value" : "「%@」で登録済みのアラームは、標準の音で鳴ります。これから登録するアラームは、ほかに選んだ音か標準の音で鳴ります。"
           }
         }
       }

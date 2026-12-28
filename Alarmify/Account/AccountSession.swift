@@ -113,6 +113,8 @@ final class AccountSession {
     private let secretStore: APITokenSecretStore
     /// トークンごとの音の割り当ての保存先。アカウントの切り替え・削除で割り当てを外す
     private let soundStore: AlarmSoundStore
+    /// Firebase Auth からのサインアウト。アカウントの削除の後に呼ぶ
+    private let signOut: () throws -> Void
     /// 実行中・実行待ちの端末登録。登録は同じ device_id を書き換えるため直列に行う
     private var registration: Task<Void, Never>?
     /// 表示中の Sign in with Apple のリクエストに設定した nonce の原文。Apple へはハッシュを渡し、Firebase Auth へは原文を渡して照合させる
@@ -125,12 +127,20 @@ final class AccountSession {
         set { PendingAnonymousMergeIDTokenStore.save(newValue) }
     }
 
-    /// 既定は保存済みの開発者設定と、アプリと Extension が使う実際の保存先から作る。テストは設定と保存先を直接渡し、UserDefaults と keychain に触れずに組み立てる
-    init(settings: DeveloperSettings = DeveloperMenu.settings, secretStore: APITokenSecretStore = .keychain, soundStore: AlarmSoundStore = .shared) {
+    /// 既定は保存済みの開発者設定と、アプリと Extension が使う実際の保存先から作る。テストは設定・保存先・通信・サインアウトを直接渡し、実際の保存先と Firebase に触れずに組み立てる
+    /// - Parameter apiClient: バックエンドの呼び出し口。nil なら `settings` に応じた実装を使う
+    init(
+        settings: DeveloperSettings = DeveloperMenu.settings,
+        apiClient: AlarmifyAPIClient? = nil,
+        secretStore: APITokenSecretStore = .keychain,
+        soundStore: AlarmSoundStore = .shared,
+        signOut: @escaping () throws -> Void = { try Auth.auth().signOut() }
+    ) {
         self.settings = settings
         self.secretStore = secretStore
         self.soundStore = soundStore
-        self.apiClient = Self.makeAPIClient(settings: settings)
+        self.signOut = signOut
+        self.apiClient = apiClient ?? Self.makeAPIClient(settings: settings)
     }
 
     /// 匿名認証でサインインする。既にサインイン済みなら既存のアカウントをそのまま使う (再インストールを跨いだ復元は Firebase Auth の keychain 永続化に任せる)。
@@ -523,7 +533,7 @@ final class AccountSession {
         guard !settings.stubAPIClient else { return }
         removeAllTokenRecords()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
-        try Auth.auth().signOut()
+        try signOut()
         DeveloperMenu.authenticatedBackend = nil
         uid = nil
         appleIDLinked = false

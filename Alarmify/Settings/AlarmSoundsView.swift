@@ -118,8 +118,8 @@ struct AlarmSoundsView: View {
                 Text("Cancel")
             }
         } message: { name in
-            // ja: 「%@」を使うアラームは、ほかに選んだ音か標準の音で鳴ります。
-            Text("Alarms that use '\(name)' will ring with your other chosen sound or the standard sound.")
+            // ja: 「%@」で登録済みのアラームは、標準の音で鳴ります。これから登録するアラームは、ほかに選んだ音か標準の音で鳴ります。
+            Text("Alarms already set with '\(name)' will ring with the standard sound. New alarms will use your other chosen sound or the standard sound.")
         }
     }
 
