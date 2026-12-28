@@ -101,8 +101,9 @@ extension View {
             .foregroundStyle(Color.destructive)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
-            .contentShape(Capsule())
+            // 標準の文字サイズの 1 行 (行の高さ 20 + 上下の余白 12) でカプセルになる角丸。Capsule は文字が大きく複数行になると角の丸みが広がり、文字に重なる
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.destructive.opacity(0.4), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 
     /// 画面の地。NavigationStack の中身に付ける

@@ -16,6 +16,7 @@ final class APITokenModel {
 
     private(set) var tokens: [APIToken] = []
     /// `tokens` が、サーバーから取得できた今の一覧か。取得が済むまでと、取得の失敗・発行で今の一覧と言えなくなった間は false。
+    /// 読み直しの間は、`tokens` と同じく前に取得できた結果のまま変えない (画面へ戻るたびに表示が切り替わるのを避けるため)
     /// `tokens` が空の時に、トークンが無いのか、まだ分からないのかを見分けるために持つ
     private var tokensFetched = false
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
