@@ -9,6 +9,8 @@ struct APITokenView: View {
     @State private var revoking: (token: APIToken, pendingAlarmCount: Int)?
     /// 発行するトークンに付ける名前の入力。空なら名前を送らない
     @State private var newTokenName = ""
+    /// 文字サイズの設定。失効のボタンを名前と日付の右に置くか、下の段に置くかの判断に使う
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// トークンカードのチップから開く連携レシピ (design_handoff/screens/api-tokens.md「Recipes」)
     private static let featuredRecipes: [IntegrationRecipe] = [.githubActions, .homeAssistant, .shortcuts]
@@ -22,23 +24,22 @@ struct APITokenView: View {
                         .padding(.top, 8)
                 }
 
-                // ja: トークン
-                SectionHeader(Text("Tokens"))
-                VStack(spacing: 12) {
-                    if model.tokens.isEmpty {
-                        // ja: トークンはまだありません
-                        Text("No tokens yet")
-                            .font(.body)
-                            .foregroundStyle(Color.paperTertiary)
-                            .rowPadding()
-                            .card()
-                            .accessibilityIdentifier("api_token_empty")
+                if model.showsFirstTokenPrompt {
+                    firstTokenPrompt
+                } else if !model.tokens.isEmpty {
+                    // ja: トークン
+                    SectionHeader(Text("Tokens"))
+                    VStack(spacing: 12) {
+                        ForEach(model.tokens) { token in
+                            tokenCard(token)
+                        }
                     }
-                    ForEach(model.tokens) { token in
-                        tokenCard(token)
-                    }
+                    .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                } else if model.showsListProgress {
+                    ProgressView()
+                        .rowPadding()
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
 
                 // ja: 名前 (任意。例: GitHub Actions)
                 TextField(text: $newTokenName) { Text("Name (optional, e.g. GitHub Actions)") }
@@ -54,24 +55,11 @@ struct APITokenView: View {
                     .accessibilityIdentifier("api_token_name")
                     .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                     .padding(.top, 20)
-                Button {
-                    Task {
-                        let submittedName = newTokenName
-                        await model.issue(name: submittedName)
-                        // 発行を待つ間に打ち直した名前は消さない
-                        if model.errorMessage == nil && newTokenName == submittedName {
-                            newTokenName = ""
-                        }
-                    }
-                } label: {
-                    // ja: トークンを発行
-                    Text("Issue a token")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(model.loading)
-                .accessibilityIdentifier("api_token_issue")
-                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
-                .padding(.top, 12)
+                issueButton
+                    .disabled(model.loading)
+                    .accessibilityIdentifier("api_token_issue")
+                    .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                    .padding(.top, 12)
                 if !ProEntitlement.isPro {
                     // ja: 無料プランはトークン 1 つと月 50 件のアラームまで
                     Text("The free plan includes one token and 50 alarms a month")
@@ -113,7 +101,7 @@ struct APITokenView: View {
         .navigationBarTitleDisplayMode(.inline)
         // サインイン完了前に開いた場合や前面復帰でサインインし直した場合に、一覧を読み直す
         .task(id: session.uid) {
-            model.forgetUnfinishedAlarmCancels(accountUID: session.uid)
+            model.forgetPreviousAccountState(accountUID: session.uid)
             await model.load()
         }
         .refreshable { await model.load() }
@@ -187,6 +175,48 @@ struct APITokenView: View {
         }
     }
 
+    /// トークンが 1 つも無い時の、最初のトークンを作るよう促す見出しと補足。すぐ下に名前の入力欄と発行のボタンが続く
+    private var firstTokenPrompt: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // ja: 最初のトークンを作りましょう
+            Text("Create your first token")
+                .font(.title2.bold())
+                .foregroundStyle(Color.paper)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("api_token_empty")
+            // ja: 名前は付けなくても発行できます
+            Text("You can issue it without a name")
+                .font(.subheadline)
+                .foregroundStyle(Color.paperSecondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+        .padding(.top, 20)
+    }
+
+    /// 入力中の名前でトークンを発行するボタン。最初のトークンを促している間だけ、次に押す所だと分かる主ボタンにする
+    @ViewBuilder
+    private var issueButton: some View {
+        let button = Button {
+            Task {
+                let submittedName = newTokenName
+                await model.issue(name: submittedName)
+                // 発行を待つ間に打ち直した名前は消さない
+                if model.errorMessage == nil && newTokenName == submittedName {
+                    newTokenName = ""
+                }
+            }
+        } label: {
+            // ja: トークンを発行
+            Text("Issue a token")
+        }
+        if model.showsFirstTokenPrompt {
+            button.buttonStyle(PrimaryButtonStyle())
+        } else {
+            button.buttonStyle(SecondaryButtonStyle())
+        }
+    }
+
     /// 発行直後だけ出す平文のカード
     private func issuedCard(_ issued: IssuedAPIToken) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -227,7 +257,9 @@ struct APITokenView: View {
     private func tokenCard(_ token: APIToken) -> some View {
         let secret = model.secret(token: token)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            (dynamicTypeSize.movesRowButtonBelow
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .top))) {
                 VStack(alignment: .leading, spacing: 4) {
                     // 名前は利用者が付けた値のため翻訳しない
                     Text(verbatim: token.name)
@@ -265,18 +297,14 @@ struct APITokenView: View {
                         }
                     }
                 } label: {
-                    // 灰色の文字だけだとトークンの状態の表示に見えるため、破壊的な操作の色と枠でボタンだと分かるようにする
                     // ja: 失効させる
                     Text("Revoke")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.destructive)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
-                        .contentShape(Capsule())
+                        .destructiveCapsule()
                 }
                 .buttonStyle(.plain)
                 .disabled(model.loading)
+                // 名前が長い時に、ボタンのラベルが縮むのを防ぐ
+                .layoutPriority(1)
                 .accessibilityIdentifier("api_token_revoke_\(token.id)")
             }
             NavigationLink {
@@ -322,7 +350,7 @@ struct APITokenView: View {
                     NavigationLink {
                         RecipeDetailView(recipe: recipe, apiToken: secret, backend: session.settings.backend)
                     } label: {
-                        Chip(text: Text(verbatim: recipe.displayName), filled: false)
+                        Chip(text: recipe.displayName, filled: false)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("api_token_recipe_\(recipe.rawValue)")

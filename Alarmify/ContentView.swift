@@ -784,6 +784,8 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
     let errorMessage: String?
     /// 行の「取り消す」ボタンで呼ぶ、アラーム 1 件の取り消し
     let cancel: @MainActor (ListedAlarm) async -> Void
+    /// 利用者が設定した文字の大きさ。取り消しのボタンを日時とタイトルの右に置くか、下の段に置くかの判断に使う
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
@@ -801,7 +803,9 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                         if index > 0 {
                             HairlineDivider()
                         }
-                        HStack(alignment: .top, spacing: 12) {
+                        (dynamicTypeSize.movesRowButtonBelow
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
                             VStack(alignment: .leading, spacing: 3) {
                                 if let fireDate = alarm.fixedFireDate {
                                     Text(fireDate, format: .dateTime.month(.abbreviated).day().hour().minute())
@@ -819,10 +823,11 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                             } label: {
                                 // ja: アラームを取り消す
                                 Text("Cancel alarm")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.paperTertiary)
+                                    .destructiveCapsule()
                             }
                             .buttonStyle(.plain)
+                            // 幅の狭い端末で、横に空きがあるのにラベルが縮むのを防ぐ
+                            .layoutPriority(1)
                             .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")
                         }
                         .rowPadding()

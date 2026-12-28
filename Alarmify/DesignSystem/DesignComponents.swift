@@ -87,11 +87,33 @@ struct AccentTextButtonStyle: ButtonStyle {
     }
 }
 
+extension DynamicTypeSize {
+    /// 行の右に置くボタンを、文字の下の段へ移すか。標準より文字が大きいと、幅の狭い端末では横に並べた文字が潰れる
+    var movesRowButtonBelow: Bool {
+        self > .large
+    }
+}
+
 extension View {
     /// カード。`panel` の地に `border` の枠。強調カードは枠を `signalLine` にする
     func card(border: Color = .hairline, cornerRadius: CGFloat = DesignMetrics.cardCornerRadius) -> some View {
         background(Color.panel, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(border, lineWidth: DesignMetrics.hairlineWidth))
+    }
+
+    /// 行の中に置く、破壊的な操作 (トークンの失効・アラームの取り消し) のボタンのラベル。`destructive` の文字とカプセルの枠。
+    /// 灰色の文字だけだと状態や補足の表示に見えるため、色と枠でボタンだと分かるようにする。
+    /// 複数行になるとカプセルの丸みが広がって文字に重なるため、文字は 1 行に収め、入りきらない時は縮める
+    func destructiveCapsule() -> some View {
+        font(.subheadline)
+            .lineLimit(1)
+            // iPhone SE (幅 375pt) の最大の文字サイズで「アラームを取り消す」を 1 行に収めると約 0.7 まで縮む (撮った画像で「失効させる」の文字と比べた実測)。それより長い訳の分の余裕を取る
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(Color.destructive)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
+            .contentShape(Capsule())
     }
 
     /// 画面の地。NavigationStack の中身に付ける

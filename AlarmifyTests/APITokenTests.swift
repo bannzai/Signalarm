@@ -62,6 +62,191 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
+    /// 最初のトークンを作るよう促す表示は、一覧が空だと取得できた時だけ出す。取得が済む前と、取得に失敗した時は、トークンが無いとは限らないため出さない
+    @MainActor
+    func testFirstTokenPromptAppearsOnlyAfterAnEmptyListIsFetched() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
+
+        let failedLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
+        client.failAPITokens()
+        await failedLoad.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
+
+        let emptyLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await emptyLoad.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let failedReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        // 読み直しの間は、前に取得できた結果の表示を保つ
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
+        client.failAPITokens()
+        await failedReload.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// 最初のトークンを発行したら、発行直後のカードが出ている間も、閉じて一覧にトークンがある間も促さず、失効して 0 件に戻ったらまた促す
+    @MainActor
+    func testFirstTokenPromptIsHiddenFromIssueUntilTheLastTokenIsRevoked() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+        await model.load()
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        await model.issue(name: "")
+        XCTAssertNotNil(model.issued)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        model.dismissIssued()
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        await model.revoke(id: try XCTUnwrap(model.tokens.first).id, cancelsAlarms: false)
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
+    /// 失効の後の一覧の取得に失敗したら、前に空だと取得できていても、今も空とは限らないため促さない
+    @MainActor
+    func testFirstTokenPromptIsHiddenWhenTheListFailsAfterRevoking() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await revoke.value
+
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// アカウントが変わったら、前のアカウントで空だと取得できていても、今のアカウントの一覧が届くまで促さない
+    @MainActor
+    func testFirstTokenPromptIsHiddenUntilTheNewAccountsListIsFetched() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        model.forgetPreviousAccountState(accountUID: "uid_a")
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+        model.forgetPreviousAccountState(accountUID: "uid_a")
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        model.forgetPreviousAccountState(accountUID: "uid_b")
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
+        client.respondAPITokens([])
+        await reload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
+    /// 取得が重なった時は、最後に始めた取得の結果だけで、促すかを決める
+    @MainActor
+    func testFirstTokenPromptFollowsTheLatestFetch() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let first = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let second = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.respondAPITokens([])
+        await first.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        client.respondAPITokens([])
+        await second.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let staleReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let latestReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.failAPITokens()
+        await staleReload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+        client.respondAPITokens([])
+        await latestReload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
+    /// 先に送った取得の空の一覧が後から届いても、後から送った取得で届いたトークンを隠して促さない
+    @MainActor
+    func testLateResponseOfAnEarlierFetchKeepsTheNewerList() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let earlier = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let later = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.respondLatestAPITokens([Self.token(quietHours: nil)])
+        await later.value
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+
+        client.respondAPITokens([])
+        await earlier.value
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// 発行の後に取得した一覧に、発行したトークンがまだ含まれていなくても、発行直後のカードが出ている間は促さない
+    @MainActor
+    func testFirstTokenPromptStaysHiddenWhileTheIssuedCardIsShown() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let issue = Task { await model.issue(name: "") }
+        try await client.waitForPendingIssues(count: 1)
+        client.respondIssue(IssuedAPIToken(token: Self.token(quietHours: nil), secret: "alm_secret"))
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertTrue(model.loading)
+        XCTAssertFalse(model.showsListProgress)
+        client.respondAPITokens([])
+        await issue.value
+
+        XCTAssertNotNil(model.issued)
+        XCTAssertTrue(model.tokens.isEmpty)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// 発行の後の一覧の取得を待つ間も、取得に失敗した後も、発行直後のカードを閉じた時に、発行済みのトークンが無いかのように促さない
+    @MainActor
+    func testFirstTokenPromptStaysHiddenWhenTheListFailsAfterIssuing() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+
+        let issue = Task { await model.issue(name: "") }
+        try await client.waitForPendingIssues(count: 1)
+        client.respondIssue(IssuedAPIToken(token: Self.token(quietHours: nil), secret: "alm_secret"))
+        try await client.waitForPendingAPITokens(count: 1)
+        model.dismissIssued()
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
+        client.failAPITokens()
+        await issue.value
+
+        XCTAssertTrue(model.tokens.isEmpty)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
     /// 登録した音 "my_voice" を既定にし、トークン "t1" にも割り当てた、テスト専用の保存先を作る
     private func makeAssignedSoundStore() throws -> AlarmSoundStore {
         let directory = FileManager.default.temporaryDirectory.appending(path: "APITokenTests-\(UUID().uuidString)")
@@ -713,6 +898,14 @@ final class APITokenTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
         XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
         XCTAssertFalse(model.loading)
+
+        // 残っている一覧を読み直す間は、一覧を進行中の表示に置き換えない
+        let retry = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertTrue(model.loading)
+        XCTAssertFalse(model.showsListProgress)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await retry.value
     }
 
     /// 切り替え後のアカウントのトークン (id が `tok_2`)
@@ -810,7 +1003,7 @@ final class APITokenTests: XCTestCase {
             .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
         ])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        model.forgetPreviousAccountState(accountUID: "uid_a")
 
         let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
         try await client.waitForPendingRevokes(count: 1)
@@ -820,10 +1013,10 @@ final class APITokenTests: XCTestCase {
         await revoke.value
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
 
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        model.forgetPreviousAccountState(accountUID: "uid_a")
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
 
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_b")
+        model.forgetPreviousAccountState(accountUID: "uid_b")
         XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
     }
 
@@ -1401,6 +1594,11 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 履歴の取得の要求が `count` 件届くまで待つ
     func waitForPendingHistories(count: Int) async throws {
         try await waitUntil(count: count) { pendingHistories.count }
+    }
+
+    /// いちばん新しい一覧の取得に `tokens` を返す (応答が要求と逆の順に届く場合を作る)
+    func respondLatestAPITokens(_ tokens: [APIToken]) {
+        lock.withLock { pendingAPITokens.removeLast() }.resume(returning: tokens)
     }
 
     /// いちばん古い履歴の取得を `error` で失敗させる
