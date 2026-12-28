@@ -15,10 +15,12 @@ final class APITokenModel {
     private let urlSession: URLSession
 
     private(set) var tokens: [APIToken] = []
-    /// `tokens` が、サーバーから取得できた今の一覧か。取得が済むまでと、取得の失敗・発行で今の一覧と言えなくなった間は false。
+    /// `tokens` が、サーバーから取得できた今の一覧か。取得が済むまでと、取得の失敗・発行・アカウントの切り替えで今の一覧と言えなくなった間は false。
     /// 読み直しの間は、`tokens` と同じく前に取得できた結果のまま変えない (画面へ戻るたびに表示が切り替わるのを避けるため)
     /// `tokens` が空の時に、トークンが無いのか、まだ分からないのかを見分けるために持つ
     private var tokensFetched = false
+    /// 一覧の取得 (`reloadTokens`) を始めた回数。取得が重なった時に、先に始めた取得の結果で `tokensFetched` を書き換えないために使う
+    private var tokensFetchCount = 0
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
     /// 操作ごとに数え、先に終わった操作が、まだ実行中の別の操作を終わったことにしないようにする
     private var runningOperationCount = 0
@@ -34,9 +36,9 @@ final class APITokenModel {
     /// `unfinishedAlarmCancelTokenIDs` のうち、アラームも取り消す失効の要求が失敗して、失効が済んだか分からないトークンの id。
     /// やり直しでは、残りのアラームを数える前に失効の要求から送り直す (失効が済んでいなければ、残りが 0 でもトークンが有効なまま残るため)
     private var unconfirmedRevokeTokenIDs: Set<String> = []
-    /// 画面が最後に知らせたサインイン中のアカウントの uid (`forgetUnfinishedAlarmCancels(accountUID:)`)。
-    /// `unfinishedAlarmCancelTokenIDs` がどのアカウントのトークンかを照らすために持つ
-    private var unfinishedAlarmCancelAccountUID: String?
+    /// 画面が最後に知らせたサインイン中のアカウントの uid (`forgetPreviousAccountState(accountUID:)`)。
+    /// `unfinishedAlarmCancelTokenIDs` と `tokensFetched` がどのアカウントのものかを照らすために持つ
+    private var lastAccountUID: String?
     /// 発行直後のトークン。新しいトークンのカードを、画面から明示的に閉じるまで出すために保持する
     private(set) var issued: IssuedAPIToken?
     /// 表示中のペイウォールの文脈。発行が無料プランの上限 (`plan_limit_exceeded`) で拒否された時に立て、画面が sheet で開く。
@@ -117,14 +119,15 @@ final class APITokenModel {
         return try APITokenUsageExample.fireDate(responseData: data, statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
-    /// サインイン中のアカウントが accountUID に変わっていたら、取り消しきれなかったトークン (`unfinishedAlarmCancelTokenIDs`) を忘れる。
+    /// サインイン中のアカウントが accountUID に変わっていたら、取り消しきれなかったトークン (`unfinishedAlarmCancelTokenIDs`) と、一覧を取得できていること (`tokensFetched`) を忘れる。
     /// 切り替え前のアカウントのトークンは統合で消え、取り消しをやり直しても見つからないため。同じアカウントのままなら何もしない
     /// (別の画面から戻って一覧を読み直す時に、やり直しの対象を消さないため)
-    func forgetUnfinishedAlarmCancels(accountUID: String?) {
-        guard accountUID != unfinishedAlarmCancelAccountUID else { return }
-        unfinishedAlarmCancelAccountUID = accountUID
+    func forgetPreviousAccountState(accountUID: String?) {
+        guard accountUID != lastAccountUID else { return }
+        lastAccountUID = accountUID
         unfinishedAlarmCancelTokenIDs = []
         unconfirmedRevokeTokenIDs = []
+        tokensFetched = false
     }
 
     /// トークンの一覧を読み直す。サインイン中のアカウントが変わった時 (Sign in with Apple で既存の Apple アカウントへ切り替えた等) にも画面から呼ぶ
@@ -148,18 +151,24 @@ final class APITokenModel {
     /// 捨てて終えると、取得の間にアカウントが切り替わった時に古いアカウントの一覧が残り、
     /// 呼び出し元が古い一覧で発行直後の平文の有無を判定するため、書き換えの後の一覧が届くまで続ける
     private func reloadTokens() async throws {
+        tokensFetchCount += 1
+        let fetchNumber = tokensFetchCount
         do {
             while true {
                 let mutationCountAtStart = tokensMutationCount
                 let fetchedTokens = try await client.apiTokens()
                 if tokensMutationCount == mutationCountAtStart {
                     tokens = fetchedTokens
-                    tokensFetched = true
+                    if fetchNumber == tokensFetchCount {
+                        tokensFetched = true
+                    }
                     return
                 }
             }
         } catch {
-            tokensFetched = false
+            if fetchNumber == tokensFetchCount {
+                tokensFetched = false
+            }
             throw error
         }
     }

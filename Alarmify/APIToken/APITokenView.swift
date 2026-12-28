@@ -9,6 +9,8 @@ struct APITokenView: View {
     @State private var revoking: (token: APIToken, pendingAlarmCount: Int)?
     /// 発行するトークンに付ける名前の入力。空なら名前を送らない
     @State private var newTokenName = ""
+    /// 文字サイズの設定。失効のボタンを名前と日付の右に置くか、下の段に置くかの判断に使う
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// トークンカードのチップから開く連携レシピ (design_handoff/screens/api-tokens.md「Recipes」)
     private static let featuredRecipes: [IntegrationRecipe] = [.githubActions, .homeAssistant, .shortcuts]
@@ -99,7 +101,7 @@ struct APITokenView: View {
         .navigationBarTitleDisplayMode(.inline)
         // サインイン完了前に開いた場合や前面復帰でサインインし直した場合に、一覧を読み直す
         .task(id: session.uid) {
-            model.forgetUnfinishedAlarmCancels(accountUID: session.uid)
+            model.forgetPreviousAccountState(accountUID: session.uid)
             await model.load()
         }
         .refreshable { await model.load() }
@@ -252,7 +254,9 @@ struct APITokenView: View {
     private func tokenCard(_ token: APIToken) -> some View {
         let secret = model.secret(token: token)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            (dynamicTypeSize.movesRowButtonBelow
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .top))) {
                 VStack(alignment: .leading, spacing: 4) {
                     // 名前は利用者が付けた値のため翻訳しない
                     Text(verbatim: token.name)
@@ -296,6 +300,8 @@ struct APITokenView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(model.loading)
+                // 名前が長い時に、ボタンのラベルが縮むのを防ぐ
+                .layoutPriority(1)
                 .accessibilityIdentifier("api_token_revoke_\(token.id)")
             }
             NavigationLink {

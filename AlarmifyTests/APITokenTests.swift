@@ -134,6 +134,57 @@ final class APITokenTests: XCTestCase {
         XCTAssertFalse(model.showsFirstTokenPrompt)
     }
 
+    /// アカウントが変わったら、前のアカウントで空だと取得できていても、今のアカウントの一覧が届くまで促さない
+    @MainActor
+    func testFirstTokenPromptIsHiddenUntilTheNewAccountsListIsFetched() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        model.forgetPreviousAccountState(accountUID: "uid_a")
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+        model.forgetPreviousAccountState(accountUID: "uid_a")
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        model.forgetPreviousAccountState(accountUID: "uid_b")
+        let reload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
+        client.respondAPITokens([])
+        await reload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
+    /// 取得が重なった時は、最後に始めた取得の結果だけで、促すかを決める
+    @MainActor
+    func testFirstTokenPromptFollowsTheLatestFetch() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let first = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let second = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.respondAPITokens([])
+        await first.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        client.respondAPITokens([])
+        await second.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let staleReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let latestReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.failAPITokens()
+        await staleReload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+        client.respondAPITokens([])
+        await latestReload.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
     /// 発行の後に取得した一覧に、発行したトークンがまだ含まれていなくても、発行直後のカードが出ている間は促さない
     @MainActor
     func testFirstTokenPromptStaysHiddenWhileTheIssuedCardIsShown() async throws {
@@ -702,6 +753,14 @@ final class APITokenTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
         XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
         XCTAssertFalse(model.loading)
+
+        // 残っている一覧を読み直す間は、一覧を進行中の表示に置き換えない
+        let retry = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertTrue(model.loading)
+        XCTAssertFalse(model.showsListProgress)
+        client.respondAPITokens([Self.token(quietHours: nil)])
+        await retry.value
     }
 
     /// 切り替え後のアカウントのトークン (id が `tok_2`)
@@ -799,7 +858,7 @@ final class APITokenTests: XCTestCase {
             .failure(AlarmifyAPIError.server(statusCode: 500, code: "internal", message: "boom")),
         ])
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        model.forgetPreviousAccountState(accountUID: "uid_a")
 
         let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: true) }
         try await client.waitForPendingRevokes(count: 1)
@@ -809,10 +868,10 @@ final class APITokenTests: XCTestCase {
         await revoke.value
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
 
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_a")
+        model.forgetPreviousAccountState(accountUID: "uid_a")
         XCTAssertEqual(model.unfinishedAlarmCancelTokenIDs, ["tok_1"])
 
-        model.forgetUnfinishedAlarmCancels(accountUID: "uid_b")
+        model.forgetPreviousAccountState(accountUID: "uid_b")
         XCTAssertTrue(model.unfinishedAlarmCancelTokenIDs.isEmpty)
     }
 
