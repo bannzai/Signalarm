@@ -202,11 +202,11 @@ struct ContentView: View {
         }
     }
 
-    /// 登録済みアラームの一覧 (`scheduledAlarmsList`) を開く行。件数を添える。
+    /// 登録済みアラームの一覧 (`ScheduledAlarmsList`) を開く行。件数を添える。
     /// アプリ内から登録済みアラームを取り消せる導線として App Store 版にも残す (アカウント削除後の案内文が指す「登録済みのアラーム」)
     private var scheduledAlarmsRow: some View {
         NavigationLink {
-            scheduledAlarmsList
+            ScheduledAlarmsList(alarms: alarms, titles: .shared, errorMessage: errorMessage, cancel: cancel)
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "alarm")
@@ -228,71 +228,6 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .card()
         .accessibilityIdentifier("home_scheduled_alarms")
-    }
-
-    /// 登録済みアラームの確認と取り消し。行ごとの発火日時・タイトルと「取り消す」ボタン (取り消し失敗のエラーは一覧の下に出す)
-    private var scheduledAlarmsList: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(spacing: 0) {
-                    if alarms.isEmpty {
-                        // ja: 登録済みのアラームはありません
-                        Text("No alarms scheduled")
-                            .font(.body)
-                            .foregroundStyle(Color.paperTertiary)
-                            .rowPadding()
-                            .accessibilityIdentifier("scheduled_alarms_empty")
-                    }
-                    ForEach(Array(alarms.enumerated()), id: \.element.id) { index, alarm in
-                        if index > 0 {
-                            HairlineDivider()
-                        }
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                if let fireDate = alarm.fixedFireDate {
-                                    Text(fireDate, format: .dateTime.month(.abbreviated).day().hour().minute())
-                                        .font(.headline)
-                                        .foregroundStyle(Color.paper)
-                                }
-                                AlarmTitleText(title: AlarmTitleStore.shared.title(id: alarm.id))
-                                    .font(.footnote)
-                                    .lineLimit(2)
-                            }
-                            .accessibilityIdentifier("scheduled_alarm_\(alarm.id.uuidString)")
-                            Spacer(minLength: 8)
-                            Button {
-                                Task { await cancel(alarm: alarm) }
-                            } label: {
-                                // ja: アラームを取り消す
-                                Text("Cancel alarm")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.paperTertiary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")
-                        }
-                        .rowPadding()
-                    }
-                }
-                .card()
-                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
-                .padding(.top, 8)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(Color.destructive)
-                        .padding(.horizontal, DesignMetrics.textHorizontalPadding)
-                        .padding(.top, 16)
-                        .accessibilityIdentifier("scheduled_alarms_error")
-                }
-            }
-            .padding(.bottom, 24)
-        }
-        .screenBackground()
-        // ja: 登録済みのアラーム
-        .navigationTitle(Text("Scheduled alarms"))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// 次に鳴るアラーム。この端末に登録済みの固定日時のアラームのうち、発火時刻が `now` より後の最も早いもの
@@ -482,7 +417,7 @@ struct ContentView: View {
 
     /// 登録済みアラームを取り消す。この端末の AlarmKit から消した後、サーバーの取り消しとして記録し、ほかの配送先の端末にも取り消しを届ける
     /// (履歴に取り消し済みと出し、ほかの iPhone でも鳴らないようにする)。
-    /// 取り消し失敗のエラーは `scheduledAlarmsList` と ホームの両方に出す
+    /// 取り消し失敗のエラーは `ScheduledAlarmsList` と ホームの両方に出す
     private func cancel(alarm: Alarm) async {
         do {
             try AlarmKitScheduler.cancel(id: alarm.id)
@@ -823,6 +758,83 @@ func recordAppCancel(alarmID: UUID, client: AlarmifyAPIClient) async -> String? 
     } catch {
         // ja: この iPhone からは取り消しましたが、サーバーに記録できませんでした: %@
         return String(localized: "Canceled on this iPhone, but couldn't record it on the server: \(error.localizedDescription)")
+    }
+}
+
+/// 登録済みアラームの確認と取り消しの画面。行ごとの発火日時・タイトルと「取り消す」ボタン (取り消し失敗のエラーは一覧の下に出す)。
+/// AlarmKit の `Alarm` は外部から生成できないため、一覧の要素は `RegisteredAlarm` で受け取る
+struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
+    /// 一覧に出すアラーム。渡した順に並べる
+    let alarms: [ListedAlarm]
+    /// 行に出すタイトルの読み取り元
+    let titles: AlarmTitleStore
+    /// 直前の取り消しの失敗。無ければ nil
+    let errorMessage: String?
+    /// 行の「取り消す」ボタンで呼ぶ、アラーム 1 件の取り消し
+    let cancel: @MainActor (ListedAlarm) async -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 0) {
+                    if alarms.isEmpty {
+                        // ja: 登録済みのアラームはありません
+                        Text("No alarms scheduled")
+                            .font(.body)
+                            .foregroundStyle(Color.paperTertiary)
+                            .rowPadding()
+                            .accessibilityIdentifier("scheduled_alarms_empty")
+                    }
+                    ForEach(Array(alarms.enumerated()), id: \.element.id) { index, alarm in
+                        if index > 0 {
+                            HairlineDivider()
+                        }
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                if let fireDate = alarm.fixedFireDate {
+                                    Text(fireDate, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                        .font(.headline)
+                                        .foregroundStyle(Color.paper)
+                                }
+                                AlarmTitleText(title: titles.title(id: alarm.id))
+                                    .font(.footnote)
+                                    .lineLimit(2)
+                            }
+                            .accessibilityIdentifier("scheduled_alarm_\(alarm.id.uuidString)")
+                            Spacer(minLength: 8)
+                            Button {
+                                Task { await cancel(alarm) }
+                            } label: {
+                                // ja: アラームを取り消す
+                                Text("Cancel alarm")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.paperTertiary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")
+                        }
+                        .rowPadding()
+                    }
+                }
+                .card()
+                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                .padding(.top, 8)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(Color.destructive)
+                        .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                        .padding(.top, 16)
+                        .accessibilityIdentifier("scheduled_alarms_error")
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .screenBackground()
+        // ja: 登録済みのアラーム
+        .navigationTitle(Text("Scheduled alarms"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
