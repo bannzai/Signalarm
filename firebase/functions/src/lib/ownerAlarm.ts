@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions";
+import { MAX_ALARM_TITLE_LENGTH } from "../schema/request.js";
 
 /**
  * 運営者 (bannzai) の iPhone のアラームを鳴らすための、Signalarm の API トークン (運営者自身のアカウントで発行したもの)。
@@ -11,35 +13,47 @@ export const signalarmOwnerApiToken = defineSecret("SIGNALARM_OWNER_API_TOKEN");
 /** 外部サービス向け API の公開ホスト (ADR 0006)。運営者も利用者と同じ入口から鳴らす */
 const ALARMS_ENDPOINT = "https://api.signalarm.app/v1/alarms";
 
-/** API が受け付ける title の長さの上限 (schema/request.ts の title の max と同じ値) */
-const MAX_TITLE_LENGTH = 200;
-
 /** API の応答は通常 1 秒以内のため、停滞の検知には 10 秒あれば足りる (Slack への投稿と同じ基準) */
 const REQUEST_TIMEOUT_MS = 10_000;
 
-/** 運営者の iPhone で、題 title のアラームを 1 回鳴らす。鳴らせなかった時は例外にする */
-export type RingOwnerAlarm = (title: string) => Promise<void>;
+/**
+ * 運営者の iPhone で、題 title のアラームを鳴らす。鳴らせなかった時は例外にする。
+ * eventKey は知らせる出来事を 1 つに決める文字列 (予算なら予算・集計期間・閾値、クラッシュなら issue)。
+ * 同じ eventKey で続けて呼んでも、アラームは 1 件のまま置き換わる
+ */
+export type RingOwnerAlarm = (eventKey: string, title: string) => Promise<void>;
+
+/**
+ * eventKey から、API に送るアラームの id (UUID の形) を決める。同じ eventKey からは必ず同じ id になる。
+ * API は同じ id の要求を、新しいアラームを足さずに置き換えとして扱う (docs/api.md の Retries)。
+ * イベントの重複配信・同時実行で同じ出来事を 2 回送っても、鳴るのは 1 回になる
+ */
+export function ownerAlarmID(eventKey: string): string {
+  const hex = createHash("sha256").update(eventKey).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
 
 /** title を API が受け付ける長さに切り詰める */
 export function ownerAlarmTitle(title: string): string {
-  return title.slice(0, MAX_TITLE_LENGTH);
+  return title.slice(0, MAX_ALARM_TITLE_LENGTH);
 }
 
 /**
  * Signalarm の API (POST /v1/alarms) で運営者のアラームを鳴らす関数を返す。
  * fire_in に 0 を送り、API が受け付ける最短の時刻 (受け付けの約 30 秒後。docs/api.md の Lead time) に鳴らす。
- * 冪等ではない: id を送らないため、呼ぶたびに別のアラームが鳴る。同じ出来事で 2 回呼ばないことは呼び出し元が保つ。
+ * id に ownerAlarmID(eventKey) を送るため、同じ出来事で短い間に 2 回呼んでも鳴るのは 1 回 (2 回目は時刻を約 30 秒後に置き換える)。
+ * 冪等ではない: 鳴り終わった後に同じ eventKey でもう一度呼ぶと、もう一度鳴る。鳴らした後に呼び直さないことは呼び出し元の記録で保つ。
  * token は Secret Manager から起動時に読むため関数で受け取る
  */
 export function createOwnerAlarmRinger(token: () => string, fetchImpl: typeof fetch = fetch): RingOwnerAlarm {
-  return async (title) => {
+  return async (eventKey, title) => {
     const response = await fetchImpl(ALARMS_ENDPOINT, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token()}`,
         "content-type": "application/json; charset=utf-8",
       },
-      body: JSON.stringify({ fire_in: 0, title: ownerAlarmTitle(title) }),
+      body: JSON.stringify({ id: ownerAlarmID(eventKey), fire_in: 0, title: ownerAlarmTitle(title) }),
       // 関数の実行時間の上限 (既定 60 秒) より十分に短くし、API が応答しない時も上限で強制終了されずに失敗として記録できるようにする
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -61,11 +75,12 @@ export function createOwnerAlarmRinger(token: () => string, fetchImpl: typeof fe
  */
 export async function ringOwnerAlarmSafely(
   ring: RingOwnerAlarm,
+  eventKey: string,
   title: string,
   context: Record<string, unknown>,
 ): Promise<boolean> {
   try {
-    await ring(title);
+    await ring(eventKey, title);
     return true;
   } catch (error) {
     logger.error("owner alarm failed", { ...context, error: String(error) });

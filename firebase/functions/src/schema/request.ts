@@ -51,6 +51,9 @@ export const canonicalUuidSchema = z
   .regex(uuidPattern, { message: "id must be a UUID" })
   .transform((value) => value.toLowerCase());
 
+/** アラームの題 (title) の長さの上限。docs/api.md の title の説明と同じ値 */
+export const MAX_ALARM_TITLE_LENGTH = 200;
+
 /**
  * 外部サービス向け: POST /v1/alarms
  * id は呼び出し側が付けるアラームの識別子。再送で同じ id が来た時に、二重登録せず同じアラームを返すために使う。
@@ -71,7 +74,7 @@ export const createAlarmRequestSchema = z
       .min(0)
       .max(365 * 24 * 60 * 60)
       .optional(),
-    title: z.string().min(1).max(200).optional(),
+    title: z.string().min(1).max(MAX_ALARM_TITLE_LENGTH).optional(),
     notification_only: z.boolean().optional(),
     silent: z.boolean().optional(),
   })

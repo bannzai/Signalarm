@@ -33,6 +33,7 @@ function budgetMessage(overrides: Partial<BudgetMessage> = {}): BudgetMessage {
 let posted: { channel: string; text: string }[];
 let failNextPost: boolean;
 let rungTitles: string[];
+let rungEventKeys: string[];
 let failNextRing: boolean;
 let deps: BudgetAlertDeps;
 
@@ -41,6 +42,7 @@ beforeEach(async () => {
   posted = [];
   failNextPost = false;
   rungTitles = [];
+  rungEventKeys = [];
   failNextRing = false;
   deps = {
     firestore: testFirestore(),
@@ -51,11 +53,12 @@ beforeEach(async () => {
       }
       posted.push({ channel, text });
     },
-    ringOwnerAlarm: async (title) => {
+    ringOwnerAlarm: async (eventKey, title) => {
       if (failNextRing) {
         failNextRing = false;
         throw new Error("signalarm unavailable");
       }
+      rungEventKeys.push(eventKey);
       rungTitles.push(title);
     },
     now: () => TEST_NOW,
@@ -232,6 +235,18 @@ describe("予算の超過のアラーム", () => {
     expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("already_notified");
 
     expect(rungTitles).toEqual(["Signalarm: budget-alarmify-prod の支出が予算の 100% を超えました"]);
+    // 出来事の鍵は予算・集計期間・閾値で決まる (同じ通知が重ねて届いても同じアラームになる)
+    expect(rungEventKeys).toEqual(["budget/de72f49d-779b-4945-a127-4d6ce8def0bb/2026-09-01T00:00:00Z/1"]);
+  });
+
+  it("100% を鳴らした後に、より高い閾値 (120%) を超えた時はもう一度鳴らす", async () => {
+    await notifyBudgetThreshold(deps, { data: budgetMessage({ alertThresholdExceeded: 1 }), attributes: ATTRIBUTES });
+    await notifyBudgetThreshold(deps, { data: budgetMessage({ alertThresholdExceeded: 1.2 }), attributes: ATTRIBUTES });
+
+    expect(rungTitles).toEqual([
+      "Signalarm: budget-alarmify-prod の支出が予算の 100% を超えました",
+      "Signalarm: budget-alarmify-prod の支出が予算の 120% を超えました",
+    ]);
   });
 
   it("アラームを鳴らせなくても Slack への投稿の記録は進め、次の通知で投稿を重ねない", async () => {

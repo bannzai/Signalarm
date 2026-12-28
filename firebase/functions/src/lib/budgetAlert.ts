@@ -122,6 +122,8 @@ export function formatBudgetSlackText(
  * 集計期間ごとに投稿済みの最大閾値を budgetNotifications/{budgetId} に覚え、閾値が上がった時だけ投稿する。
  * 投稿した閾値が BUDGET_ALARM_THRESHOLD 以上の時は、投稿の後に運営者のアラームも鳴らす。アラームを鳴らせなくても
  * 投稿の記録は進める (記録を止めると次の通知で Slack に同じ投稿を重ねるため。鳴らせなかったことはログに残る)。
+ * アラームの id は予算・集計期間・閾値から決めるため、同じ通知が重ねて届いて同時に処理されても鳴るのは 1 回。
+ * アラームを鳴らした後に記録の書き込みが失敗した時だけ、次の通知 (数時間後) でもう一度鳴る (Slack の投稿が重なるのと同じ場面)。
  * 記録は Slack への投稿が成功した後に、前へ進める方向にだけ書く (投稿に失敗した通知は記録が残らず、次の通知で投稿し直せる)。
  * 同じ予算の通知が同時に 2 件届くと二重投稿になり得るが、通知の間隔は数時間あり、投稿前に記録を確保する設計は
  * Slack が失敗した通知を取りこぼすため、投稿の競合の制御は持たない (記録の巻き戻りだけをトランザクションで防ぐ)。
@@ -166,7 +168,12 @@ export async function notifyBudgetThreshold(
     );
 
     if (thresholdPercent >= BUDGET_ALARM_THRESHOLD) {
-      await ringOwnerAlarmSafely(deps.ringOwnerAlarm, budgetAlarmTitle(message.data, thresholdPercent), context);
+      await ringOwnerAlarmSafely(
+        deps.ringOwnerAlarm,
+        `budget/${attributes.data.budgetId}/${message.data.costIntervalStart}/${thresholdPercent}`,
+        budgetAlarmTitle(message.data, thresholdPercent),
+        context,
+      );
     }
 
     // 記録は前へ進める方向にだけ書く。投稿と記録の間に別の通知が先に記録していても、高い閾値・新しい期間を低い方で上書きしない
