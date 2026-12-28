@@ -122,7 +122,7 @@ struct RecipeDetailView: View {
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
 
                 ForEach(Array(recipe.snippets(apiToken: apiToken, backend: backend).enumerated()), id: \.element.id) { index, snippet in
-                    // 見出しは `Snippet.label` が表示言語の文を持つためそのまま出す。ファイル名・パスの大文字小文字を保つため大文字化もしない
+                    // `Snippet.label` は翻訳が済んだ文字列のためそのまま出す。ファイル名・パスの大文字小文字を保つため大文字化もしない
                     SectionHeader(Text(verbatim: snippet.label), uppercase: false)
                     // YAML や JSON はインデントが意味を持つため折り返さず、横スクロールで見せる
                     CodeBlock(code: snippet.body, wraps: false, copyIdentifier: "recipe_copy_\(recipe.rawValue)_\(index)")

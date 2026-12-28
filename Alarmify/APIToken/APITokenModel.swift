@@ -134,7 +134,6 @@ final class APITokenModel {
             }
             errorMessage = nil
         } catch {
-            tokensFetched = false
             errorMessage = error.localizedDescription
         }
     }
@@ -144,14 +143,19 @@ final class APITokenModel {
     /// 捨てて終えると、取得の間にアカウントが切り替わった時に古いアカウントの一覧が残り、
     /// 呼び出し元が古い一覧で発行直後の平文の有無を判定するため、書き換えの後の一覧が届くまで続ける
     private func reloadTokens() async throws {
-        while true {
-            let mutationCountAtStart = tokensMutationCount
-            let fetchedTokens = try await client.apiTokens()
-            if tokensMutationCount == mutationCountAtStart {
-                tokens = fetchedTokens
-                tokensFetched = true
-                return
+        do {
+            while true {
+                let mutationCountAtStart = tokensMutationCount
+                let fetchedTokens = try await client.apiTokens()
+                if tokensMutationCount == mutationCountAtStart {
+                    tokens = fetchedTokens
+                    tokensFetched = true
+                    return
+                }
             }
+        } catch {
+            tokensFetched = false
+            throw error
         }
     }
 

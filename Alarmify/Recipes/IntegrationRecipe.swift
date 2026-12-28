@@ -12,7 +12,7 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
 
     /// コピー対象のスニペット 1 つ
     struct Snippet: Identifiable, Equatable {
-        /// 見出し。コマンド名・ファイル名・設定項目名はどの言語でも同じで、説明の文は表示言語に翻訳済みの文を持つ
+        /// 画面にそのまま出す見出し。表示言語で変わるものは、翻訳済みの文を入れる
         var label: String
         var body: String
 

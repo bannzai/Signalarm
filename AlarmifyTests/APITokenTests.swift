@@ -107,7 +107,28 @@ final class APITokenTests: XCTestCase {
         XCTAssertTrue(model.showsFirstTokenPrompt)
     }
 
-    /// 発行の後の一覧の取得に失敗したら、発行直後のカードを閉じても、発行済みのトークンが無いかのように促さない
+    /// 失効の後の一覧の取得に失敗したら、前に空だと取得できていても、今も空とは限らないため促さない
+    @MainActor
+    func testFirstTokenPromptIsHiddenWhenTheListFailsAfterRevoking() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let revoke = Task { await model.revoke(id: "tok_1", cancelsAlarms: false) }
+        try await client.waitForPendingRevokes(count: 1)
+        client.respondRevoke()
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await revoke.value
+
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// 発行の後の一覧の取得を待つ間も、取得に失敗した後も、発行直後のカードを閉じた時に、発行済みのトークンが無いかのように促さない
     @MainActor
     func testFirstTokenPromptStaysHiddenWhenTheListFailsAfterIssuing() async throws {
         let client = OrderedResponseAPIClient()
@@ -124,9 +145,10 @@ final class APITokenTests: XCTestCase {
             secret: "alm_1_secret"
         ))
         try await client.waitForPendingAPITokens(count: 1)
+        model.dismissIssued()
+        XCTAssertFalse(model.showsFirstTokenPrompt)
         client.failAPITokens()
         await issue.value
-        model.dismissIssued()
 
         XCTAssertTrue(model.tokens.isEmpty)
         XCTAssertFalse(model.showsFirstTokenPrompt)

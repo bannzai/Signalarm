@@ -824,8 +824,8 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                                     .destructiveCapsule()
                             }
                             .buttonStyle(.plain)
-                            // 幅の狭い端末で、空きがあるのにラベルが折り返して枠が崩れるのを防ぐ。文字が特に大きい設定では、ボタンが幅を取り切って日時とタイトルが潰れるため優先しない
-                            .layoutPriority(dynamicTypeSize.isAccessibilitySize ? 0 : 1)
+                            // 幅の狭い端末で、空きがあるのにラベルが折り返して枠が崩れるのを防ぐ。標準より文字が大きい設定では、ボタンが幅を取りすぎて日時とタイトルが潰れるため優先しない
+                            .layoutPriority(dynamicTypeSize <= .large ? 1 : 0)
                             .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")
                         }
                         .rowPadding()
