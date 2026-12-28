@@ -185,6 +185,25 @@ final class APITokenTests: XCTestCase {
         XCTAssertTrue(model.showsFirstTokenPrompt)
     }
 
+    /// 先に送った取得の空の一覧が後から届いても、後から送った取得で届いたトークンを隠して促さない
+    @MainActor
+    func testLateResponseOfAnEarlierFetchKeepsTheNewerList() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let earlier = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        let later = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 2)
+        client.respondLatestAPITokens([Self.token(quietHours: nil)])
+        await later.value
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+
+        client.respondAPITokens([])
+        await earlier.value
+        XCTAssertEqual(model.tokens.map(\.id), ["tok_1"])
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
     /// 発行の後に取得した一覧に、発行したトークンがまだ含まれていなくても、発行直後のカードが出ている間は促さない
     @MainActor
     func testFirstTokenPromptStaysHiddenWhileTheIssuedCardIsShown() async throws {
@@ -1449,6 +1468,11 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     /// 履歴の取得の要求が `count` 件届くまで待つ
     func waitForPendingHistories(count: Int) async throws {
         try await waitUntil(count: count) { pendingHistories.count }
+    }
+
+    /// いちばん新しい一覧の取得に `tokens` を返す (応答が要求と逆の順に届く場合を作る)
+    func respondLatestAPITokens(_ tokens: [APIToken]) {
+        lock.withLock { pendingAPITokens.removeLast() }.resume(returning: tokens)
     }
 
     /// いちばん古い履歴の取得を `error` で失敗させる

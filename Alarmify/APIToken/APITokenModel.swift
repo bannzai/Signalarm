@@ -19,8 +19,10 @@ final class APITokenModel {
     /// 読み直しの間は、`tokens` と同じく前に取得できた結果のまま変えない (画面へ戻るたびに表示が切り替わるのを避けるため)
     /// `tokens` が空の時に、トークンが無いのか、まだ分からないのかを見分けるために持つ
     private var tokensFetched = false
-    /// 一覧の取得 (`reloadTokens`) を始めた回数。取得が重なった時に、先に始めた取得の結果で `tokensFetched` を書き換えないために使う
+    /// 一覧の取得の要求を送った回数。送った順の番号として、取得が重なった時に最後に送った要求の結果だけで `tokensFetched` を書き換えるために使う
     private var tokensFetchCount = 0
+    /// `tokens` に反映した応答の要求の番号 (`tokensFetchCount`)。先に送った要求の応答が後から届いた時に、新しい一覧を古い一覧で上書きしないために持つ
+    private var appliedTokensFetchNumber = 0
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
     /// 操作ごとに数え、先に終わった操作が、まだ実行中の別の操作を終わったことにしないようにする
     private var runningOperationCount = 0
@@ -146,19 +148,24 @@ final class APITokenModel {
         }
     }
 
-    /// 一覧を取得し直して `tokens` を置き換える。取得の間に発行・失効・時間帯の保存が終わっていたら、
+    /// 一覧を取得し直して `tokens` を置き換える。後から送った取得の応答を既に反映していたら、その一覧を残して終える。
+    /// 取得の間に発行・失効・時間帯の保存が終わっていたら、
     /// 応答はその書き換えより前の一覧の場合があるため使わず、取得し直す。
     /// 捨てて終えると、取得の間にアカウントが切り替わった時に古いアカウントの一覧が残り、
     /// 呼び出し元が古い一覧で発行直後の平文の有無を判定するため、書き換えの後の一覧が届くまで続ける
     private func reloadTokens() async throws {
-        tokensFetchCount += 1
-        let fetchNumber = tokensFetchCount
+        var fetchNumber = 0
         do {
             while true {
+                tokensFetchCount += 1
+                fetchNumber = tokensFetchCount
                 let mutationCountAtStart = tokensMutationCount
                 let fetchedTokens = try await client.apiTokens()
                 if tokensMutationCount == mutationCountAtStart {
-                    tokens = fetchedTokens
+                    if fetchNumber > appliedTokensFetchNumber {
+                        appliedTokensFetchNumber = fetchNumber
+                        tokens = fetchedTokens
+                    }
                     if fetchNumber == tokensFetchCount {
                         tokensFetched = true
                     }
