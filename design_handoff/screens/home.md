@@ -1,6 +1,6 @@
 # ホーム
 
-アートボード: `HomeDark` / `HomeLight`。現在の `ContentView` を置き換える。技術検証用のセクション (APNs / FCM トークン・登録済みアラームの一覧・配送先の登録) は開発者メニューへ移す。
+アートボード: `HomeDark` / `HomeLight`。現在の `ContentView` を置き換える。技術検証用のセクション (APNs / FCM トークン・配送先の登録) は開発者メニューへ移す。
 
 ## 構成
 
