@@ -93,7 +93,7 @@ The response is `201 Created` with `"status": "notified"` and `"fire_at": null`;
 - It does not appear in the app's history and cannot be cancelled with `DELETE`. Sending the same `id` again replaces the notification on the iPhone instead of adding a second one. An alarm with the same `id` is not changed.
 - Focus and the notification settings on the iPhone apply to it, unlike an alarm. It is sent at the default interruption level, which [does not break through system notification controls](https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel/active).
 
-### Alarm sound
+### <a id="alarm-sound"></a>Alarm sound
 
 Alarms ring with the standard alarm sound unless you choose another one. Add your own audio files in the app (Settings → Alarm sound), up to 30 seconds each, and give each one a name. Then choose a sound in any of these places. The first one that names a sound on the iPhone is used:
 
