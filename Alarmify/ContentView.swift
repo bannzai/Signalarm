@@ -548,10 +548,9 @@ struct ContentView: View {
         } label: {
             Text(action.title)
         }
-        switch action {
-        case .requestAlarmPermission, .requestNotificationPermission:
+        if action.requestsPermission {
             button.buttonStyle(PrimaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
-        case .openSettings, .retryDeviceRegistration:
+        } else {
             button.buttonStyle(SecondaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
         }
     }
@@ -887,6 +886,14 @@ enum HomeAttentionAction: Equatable {
     case openSettings
     /// 配送先の登録をやり直す
     case retryDeviceRegistration
+
+    /// 権限をその場で求める操作か
+    var requestsPermission: Bool {
+        switch self {
+        case .requestAlarmPermission, .requestNotificationPermission: true
+        case .openSettings, .retryDeviceRegistration: false
+        }
+    }
 
     /// 直すボタンの文言
     var title: LocalizedStringResource {

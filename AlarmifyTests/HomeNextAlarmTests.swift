@@ -133,6 +133,14 @@ final class HomeAttentionActionTests: XCTestCase {
         )
     }
 
+    /// 権限をその場で求める操作は、アラームと通知の許可の 2 つだけ
+    func testRequestsPermissionOnlyForPermissionRequests() {
+        XCTAssertTrue(HomeAttentionAction.requestAlarmPermission.requestsPermission)
+        XCTAssertTrue(HomeAttentionAction.requestNotificationPermission.requestsPermission)
+        XCTAssertFalse(HomeAttentionAction.openSettings.requestsPermission)
+        XCTAssertFalse(HomeAttentionAction.retryDeviceRegistration.requestsPermission)
+    }
+
     /// ボタンの文言は、権限を求める時は権限ごとに違い、設定を開く時と登録をやり直す時は理由によらず同じ
     func testActionTitlesInJapaneseAndEnglish() throws {
         for (action, japanese, english) in [
@@ -141,13 +149,13 @@ final class HomeAttentionActionTests: XCTestCase {
             (.openSettings, "設定を開く", "Open Settings"),
             (.retryDeviceRegistration, "もう一度試す", "Try again"),
         ] {
-            XCTAssertEqual(try localizedText(action.title, language: "ja"), japanese)
-            XCTAssertEqual(try localizedText(action.title, language: "en"), english)
+            XCTAssertEqual(try localizedText(resource: action.title, language: "ja"), japanese)
+            XCTAssertEqual(try localizedText(resource: action.title, language: "en"), english)
         }
     }
 
     /// テストを動かす端末の言語によらず、アプリの language の訳を引く
-    private func localizedText(_ resource: LocalizedStringResource, language: String) throws -> String {
+    private func localizedText(resource: LocalizedStringResource, language: String) throws -> String {
         try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
             .localizedString(forKey: resource.key, value: nil, table: nil)
     }
