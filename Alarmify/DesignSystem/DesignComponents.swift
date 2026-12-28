@@ -107,7 +107,7 @@ extension View {
     func destructiveCapsule() -> some View {
         font(.subheadline)
             .lineLimit(1)
-            // iPhone SE (幅 375pt) の最大の文字サイズで「アラームを取り消す」を 1 行に収めるには約 0.65 まで縮める必要があり、それより長い訳の分の余裕を取る
+            // iPhone SE (幅 375pt) の最大の文字サイズで「アラームを取り消す」を 1 行に収めると約 0.7 まで縮む (撮った画像で「失効させる」の文字と比べた実測)。それより長い訳の分の余裕を取る
             .minimumScaleFactor(0.5)
             .foregroundStyle(Color.destructive)
             .padding(.horizontal, 12)
