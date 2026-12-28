@@ -11,12 +11,12 @@
         }
       }
     },
-    "Add audio files up to 30 seconds long. They stay on this iPhone." : {
+    "Add audio files up to 30 seconds long. They are not sent to Signalarm's servers." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "30 秒までの音声ファイルを追加できます。ファイルはこの iPhone の中だけに保存されます。"
+            "value" : "30 秒までの音声ファイルを追加できます。ファイルは Signalarm のサーバーには送信されません。"
           }
         }
       }
@@ -118,12 +118,12 @@
         }
       }
     },
-    "In any recipe, add the name of a sound from 'Alarm sound' in Settings to the request, like %@, to ring that alarm with it." : {
+    "In any recipe, add the name of a sound from '%@' in Settings to the request, like %@, to ring that alarm with it." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "どのレシピでも、設定の「アラーム音」で追加した音の名前を %@ のようにリクエストに足すと、そのアラームをその音で鳴らせます。"
+            "value" : "どのレシピでも、設定の「%1$@」で追加した音の名前を %2$@ のようにリクエストに足すと、そのアラームをその音で鳴らせます。"
           }
         }
       }
@@ -178,12 +178,12 @@
         }
       }
     },
-    "To change the sound of a single alarm, send its name in the request, like %@. You can also pick a sound for each token in 'API tokens'." : {
+    "To change the sound of a single alarm, send its name in the request, like %@. You can also pick a sound for each token in '%@'." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リクエストに %@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「API トークン」で選べます。"
+            "value" : "リクエストに %1$@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「%2$@」で選べます。"
           }
         }
       }

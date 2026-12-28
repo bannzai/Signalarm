@@ -14,8 +14,8 @@ struct AlarmSoundsView: View {
     @State private var fileImporterPresented = false
     /// 変換を終え、名前の入力を待っているファイル。nil の間は名前の入力を出さない
     @State private var pendingFile: PendingAlarmSoundFile?
-    /// 選んだファイルを変換しているか
-    @State private var converting = false
+    /// 変換している、選んだ音声ファイル。nil の間は変換していない
+    @State private var sourceURL: URL?
     /// ファイルを読み込めなかった理由
     @State private var importError: AlarmSoundError?
     /// 削除の確認を出している音の名前。nil の間は確認を出さない
@@ -46,7 +46,7 @@ struct AlarmSoundsView: View {
                             }
                             .buttonStyle(.plain)
                             // 削除の確認と、変換の後に出る名前の入力が重なるのを防ぐ
-                            .disabled(converting)
+                            .disabled(sourceURL != nil)
                             // ja: %@ を削除
                             .accessibilityLabel(Text("Delete \(name)"))
                             .accessibilityIdentifier("alarm_sound_delete_\(name)")
@@ -65,7 +65,7 @@ struct AlarmSoundsView: View {
                     Text("Add an audio file")
                 }
                 .buttonStyle(SecondaryButtonStyle())
-                .disabled(converting)
+                .disabled(sourceURL != nil)
                 .accessibilityIdentifier("alarm_sound_add")
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                 .padding(.top, 12)
@@ -77,10 +77,10 @@ struct AlarmSoundsView: View {
                 }
 
                 Group {
-                    // ja: 30 秒までの音声ファイルを追加できます。ファイルはこの iPhone の中だけに保存されます。
-                    Text("Add audio files up to 30 seconds long. They stay on this iPhone.")
-                    // ja: リクエストに %@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「API トークン」で選べます。
-                    Text("To change the sound of a single alarm, send its name in the request, like \(Text(verbatim: "\"sound\": \"\(names.first ?? "my_voice")\"").font(.footnote.monospaced())). You can also pick a sound for each token in 'API tokens'.")
+                    // ja: 30 秒までの音声ファイルを追加できます。ファイルは Signalarm のサーバーには送信されません。
+                    Text("Add audio files up to 30 seconds long. They are not sent to Signalarm's servers.")
+                    // ja: リクエストに %1$@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「%2$@」で選べます。
+                    Text("To change the sound of a single alarm, send its name in the request, like \(Text(verbatim: "\"sound\": \"\(names.first ?? "my_voice")\"").font(.footnote.monospaced())). You can also pick a sound for each token in '\(Text("API tokens"))'.")
                 }
                 .font(.footnote)
                 .foregroundStyle(Color.paperTertiary)
@@ -97,11 +97,14 @@ struct AlarmSoundsView: View {
         .onAppear { reload() }
         .fileImporter(isPresented: $fileImporterPresented, allowedContentTypes: [.audio]) { result in
             switch result {
-            case .success(let sourceURL):
-                Task { await convert(sourceURL: sourceURL) }
+            case .success(let selectedURL):
+                sourceURL = selectedURL
             case .failure:
                 importError = .unreadableFile
             }
+        }
+        .task(id: sourceURL) {
+            if let sourceURL { await convert(sourceURL: sourceURL) }
         }
         .sheet(item: $pendingFile, onDismiss: reload) { file in
             AlarmSoundNameView(store: store, file: file)
@@ -168,21 +171,22 @@ struct AlarmSoundsView: View {
         defaultName = store.defaultName
     }
 
-    /// 選んだファイルを変換し、名前の入力を出す。失敗したら理由を画面に出す
+    /// 選んだファイルを変換し、名前の入力を出す。失敗したら理由を画面に出す。変換の途中で画面を離れたら、変換したファイルを消して何も出さない
     private func convert(sourceURL: URL) async {
-        converting = true
-        defer { converting = false }
+        defer { self.sourceURL = nil }
         do {
-            pendingFile = PendingAlarmSoundFile(
-                // 30 秒分の読み書きで画面を止めないよう、メインスレッドの外で変換する
-                url: try await Task.detached {
-                    // ファイルアプリのファイルは、この宣言の間だけ読める。アプリの中のファイルでは false が返るが、そのまま読める
-                    let accessing = sourceURL.startAccessingSecurityScopedResource()
-                    defer { if accessing { sourceURL.stopAccessingSecurityScopedResource() } }
-                    return try AlarmSoundFile.convert(sourceURL: sourceURL)
-                }.value,
-                suggestedName: AlarmSoundFile.suggestedName(sourceURL: sourceURL)
-            )
+            // 30 秒分の読み書きで画面を止めないよう、メインスレッドの外で変換する。画面を離れてもこの変換は最後まで走る
+            let url = try await Task.detached {
+                // ファイルアプリのファイルは、この宣言の間だけ読める。アプリの中のファイルでは false が返るが、そのまま読める
+                let accessing = sourceURL.startAccessingSecurityScopedResource()
+                defer { if accessing { sourceURL.stopAccessingSecurityScopedResource() } }
+                return try AlarmSoundFile.convert(sourceURL: sourceURL)
+            }.value
+            if Task.isCancelled {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                pendingFile = PendingAlarmSoundFile(url: url, suggestedName: AlarmSoundFile.suggestedName(sourceURL: sourceURL))
+            }
         } catch {
             importError = error as? AlarmSoundError ?? .unreadableFile
         }

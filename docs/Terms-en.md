@@ -51,7 +51,7 @@ The following terms used in these Terms have the meanings set forth below.
 ## Article 7 (Content and Transmitted Data)
 1. The Provider grants users a non-exclusive right to use the Service Content provided by the Provider, which is non-transferable and non-sublicensable, for the purpose of using the Service.
 2. Users must not use the Service Content beyond the manner of use contemplated by the Service (including acts of reproduction, transmission, reprinting, and modification).
-3. Transmitted Data is temporarily stored on the Provider's servers in order to deliver it to the user's device, and is deleted within 30 days of transmission. The Provider is not obligated to back up Transmitted Data.
+3. Transmitted Data is temporarily stored on the Provider's servers in order to deliver it to the user's device, and is deleted 30 days after the alarm fires or is cancelled. The Provider is not obligated to back up Transmitted Data.
 4. Users represent and warrant that their Transmitted Data does not infringe the rights of any third party and that they have the authority to transmit the Transmitted Data to the API.
 
 ## Article 8 (Use of the API)
