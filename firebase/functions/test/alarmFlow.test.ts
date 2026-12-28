@@ -334,6 +334,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: "2026-09-03T07:00:00Z",
       title: "Deploy finished",
+      generation: TEST_NOW.toISOString(),
       token_id: issued.id,
     });
 
@@ -615,6 +616,64 @@ describe("外部サービス向け API", () => {
         id: created.body.id,
         action: "cancel",
         title: "Deploy finished",
+        // 登録と同じ時刻に受けた取り消しも、登録より新しい世代にする。繰り返した取り消しは送り直しなので同じ世代のまま
+        generation: new Date(TEST_NOW.getTime() + 1).toISOString(),
+      });
+    }
+  });
+
+  it("先に受けた要求が後に確定しても、後に確定した指示の generation が前の指示より新しくなる", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const send = (body: object) =>
+      request(externalApi).post("/v1/alarms").set("authorization", `Bearer ${issued.token}`).send(body);
+    const alarmID = (await send({ fire_at: toIso8601Seconds(FIRE_AT) }).expect(201)).body.id as string;
+    const sentBefore = context.sentBatches.length;
+    // 2 秒後に受けた要求が確定した後に、1 秒後・1.5 秒後に受けた要求が確定した形
+    for (const { receivedAt, run } of [
+      { receivedAt: 2000, run: () => send({ id: alarmID, fire_at: toIso8601Seconds(new Date(FIRE_AT.getTime() + 60_000)) }).expect(200) },
+      { receivedAt: 1000, run: () => send({ id: alarmID, fire_at: toIso8601Seconds(FIRE_AT) }).expect(200) },
+      { receivedAt: 1500, run: () => cancelFromService(issued.token, alarmID).expect(200) },
+    ]) {
+      context.setNow(new Date(TEST_NOW.getTime() + receivedAt));
+      await run();
+    }
+
+    expect(
+      context.sentBatches.slice(sentBefore).map(([message]) => (message.apns?.payload?.alarm as { generation: string }).generation),
+    ).toEqual([2000, 2001, 2002].map((elapsed) => new Date(TEST_NOW.getTime() + elapsed).toISOString()));
+  });
+
+  it("世代を持たない既存のアラームを同じ時刻に登録し直す・取り消すと、更新日時より新しい世代を付け、更新日時は書き換えた時刻にする", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    for (const run of [
+      (alarmID: string) =>
+        request(externalApi)
+          .post("/v1/alarms")
+          .set("authorization", `Bearer ${issued.token}`)
+          .send({ id: alarmID, fire_at: toIso8601Seconds(FIRE_AT) })
+          .expect(200),
+      (alarmID: string) => cancelFromService(issued.token, alarmID).expect(200),
+    ]) {
+      const alarmID = (
+        await request(externalApi)
+          .post("/v1/alarms")
+          .set("authorization", `Bearer ${issued.token}`)
+          .send({ fire_at: toIso8601Seconds(FIRE_AT) })
+          .expect(201)
+      ).body.id as string;
+      const alarmRef = userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID);
+      await alarmRef.update({ generation: FieldValue.delete(), "delivery.generation": FieldValue.delete() });
+
+      await run(alarmID);
+
+      const snapshot = await alarmRef.get();
+      expect((snapshot.get("generation") as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 1);
+      expect((snapshot.get("updatedAt") as Timestamp).toMillis()).toBe(TEST_NOW.getTime());
+      expect((snapshot.get("delivery").generation as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 1);
+      expect(context.sentBatches.at(-1)?.[0].apns?.payload?.alarm).toMatchObject({
+        generation: new Date(TEST_NOW.getTime() + 1).toISOString(),
       });
     }
   });
@@ -790,6 +849,7 @@ describe("外部サービス向け API", () => {
       action: "schedule",
       fire_at: toIso8601Seconds(rescheduled),
       title: "second",
+      generation: expect.any(String),
       token_id: issued.id,
     });
   });
@@ -2336,7 +2396,7 @@ describe("鳴らさない時間帯", () => {
         .suppressed_by_quiet_hours,
     ).toBe(true);
     expect(context.sentBatches).toHaveLength(2);
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
     // 時間帯の中への変更は鳴らさないため消費しない (最初の 1 件だけ)
     expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
   });
@@ -2375,7 +2435,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(3);
-    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
   });
 
   it("取り消しを送る前に止まった登録 (端末へ送ったことのある抑止) の再送でも、取り消しを送る", async () => {
@@ -2396,7 +2456,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(2);
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
   });
 
   it("端末へ送ったことの無い抑止を別の時刻で時間帯の中へ移しても、push しない", async () => {
@@ -2426,7 +2486,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(200);
 
     expect(context.sentBatches).toHaveLength(3);
-    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[2][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
   });
 
   it("端末へ送ったことの無い抑止を取り消した後、同じ id で時間帯の中へ登録し直しても push しない", async () => {
@@ -2468,7 +2528,7 @@ describe("鳴らさない時間帯", () => {
 
     expect(context.sentBatches).toHaveLength(2);
     expect(context.sentBatches[0][0].apns?.payload?.alarm).toMatchObject({ action: "schedule" });
-    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[1][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
   });
 
   it("登録の書き込みの後に別の要求が端末へ送った記録を書いた時は、読み直した記録で取り消しを送る", async () => {
@@ -2492,7 +2552,7 @@ describe("鳴らさない時間帯", () => {
     await postFromService(issued.token, { id: ALARM_ID, fire_at: toIso8601Seconds(QUIET_FIRE_AT) }).expect(201);
 
     expect(context.sentBatches).toHaveLength(1);
-    expect(context.sentBatches[0][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel" });
+    expect(context.sentBatches[0][0].apns?.payload?.alarm).toEqual({ id: ALARM_ID, action: "cancel", generation: expect.any(String) });
   });
 
   it("時間帯を外すと、同じ内容の再送が配送される", async () => {
@@ -2964,19 +3024,28 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect(sentSince(sentBefore)).toEqual([]);
   });
 
-  /** 次に始まるトランザクションの直前に operation を割り込ませて、run を実行する */
-  async function withInterruptionBeforeTransaction<T>(operation: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+  /** 次に始まるトランザクションの直前に operation を割り込ませる。割り込みをやめて元へ戻す関数を返す */
+  function interruptNextTransaction(operation: () => Promise<unknown>): () => void {
     const firestore = context.deps.firestore;
     const originalRunTransaction = firestore.runTransaction.bind(firestore);
-    firestore.runTransaction = async (...args) => {
+    const restore = () => {
       firestore.runTransaction = originalRunTransaction;
+    };
+    firestore.runTransaction = async (...args) => {
+      restore();
       await operation();
       return originalRunTransaction(...args);
     };
+    return restore;
+  }
+
+  /** 次に始まるトランザクションの直前に operation を割り込ませて、run を実行する */
+  async function withInterruptionBeforeTransaction<T>(operation: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+    const restore = interruptNextTransaction(operation);
     try {
       return await run();
     } finally {
-      firestore.runTransaction = originalRunTransaction;
+      restore();
     }
   }
 
@@ -3493,7 +3562,7 @@ describe("トークンの失効とアラームの取り消し", () => {
             interleaved = true;
             await alarmRef.update({
               status: "canceled",
-              updatedAt: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 60 * 1000)),
+              generation: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 60 * 1000)),
               cancelPushPendingDeviceIDs: ["device-1"],
             });
           } else {
@@ -3604,8 +3673,8 @@ describe("トークンの失効とアラームの取り消し", () => {
     await registerDevice("device-a", "fcm-token-a");
 
     expect(sentSince(sentBefore)).toEqual([
-      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished" }],
-      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished" }],
+      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished", generation: expect.any(String) }],
+      ["fcm-token-a", { id: alarmID, action: "cancel", title: "Deploy finished", generation: expect.any(String) }],
     ]);
     expect(await alarmStatus(alarmID)).toBe("scheduled");
   });
@@ -3749,6 +3818,104 @@ describe("トークンの失効とアラームの取り消し", () => {
       return sendPush(messages);
     };
   }
+
+  /** テストのユーザーのアラーム alarmID の文書 */
+  function alarmSnapshot(alarmID: string) {
+    return userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(alarmID).get();
+  }
+
+  it.each([
+    { name: "新しい時刻への登録", fireAt: new Date(LATER_FIRE_AT.getTime() + 60 * 1000) },
+    { name: "同じ内容の再送", fireAt: LATER_FIRE_AT },
+  ])("配送結果を書く直前に、端末の登録し直しの送り直しが世代を進めても、配送結果を記録する: $name", async ({ fireAt }) => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 2000));
+    // 送った後の読み直しより後に割り込ませるため、push を送る時に、次のトランザクション (配送結果の記録) への割り込みを仕掛ける
+    interruptNextPush(async () => {
+      interruptNextTransaction(() => resendPendingCancels(context.deps, context.uid));
+    });
+
+    await reschedule(issued.token, alarmID, fireAt);
+
+    const snapshot = await alarmSnapshot(alarmID);
+    expect((snapshot.get("generation") as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2001);
+    // 世代は時計より先へ進んでも、更新日時は書き換えた時刻のままにする
+    expect((snapshot.get("updatedAt") as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2000);
+    expect(snapshot.get("delivery")).toMatchObject({ successCount: 2, failureCount: 0 });
+    expect((snapshot.get("delivery").sentAt as Timestamp).toMillis()).toBe(TEST_NOW.getTime() + 2000);
+  });
+
+  it.each([
+    { name: "内容が変わった", changes: { title: "別の要求のタイトル" } },
+    {
+      name: "同じ内容で同じ時刻の配送結果が書かれた",
+      changes: { "delivery.sentAt": Timestamp.fromMillis(TEST_NOW.getTime() + 2000), "delivery.successCount": 1 },
+    },
+    {
+      name: "同じ内容で、時計より先の世代の配送結果が書かれた",
+      changes: {
+        "delivery.sentAt": Timestamp.fromMillis(TEST_NOW.getTime() + 1999),
+        "delivery.generation": Timestamp.fromMillis(TEST_NOW.getTime() + 2001),
+        "delivery.successCount": 1,
+      },
+    },
+  ])("配送結果を書く直前に、別の要求が世代を進めていたら、配送結果を上書きしない: $name", async ({ changes }) => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 2000));
+    let deliveryOfOtherRequest: unknown;
+    // 送った後の読み直しより後に割り込ませるため、push を送る時に、次のトランザクション (配送結果の記録) への割り込みを仕掛ける
+    interruptNextPush(async () => {
+      interruptNextTransaction(async () => {
+        await (await alarmSnapshot(alarmID)).ref.update({ generation: Timestamp.fromMillis(TEST_NOW.getTime() + 2001), ...changes });
+        deliveryOfOtherRequest = (await alarmSnapshot(alarmID)).get("delivery");
+      });
+    });
+
+    await reschedule(issued.token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000));
+
+    expect(deliveryOfOtherRequest).toBeDefined();
+    expect((await alarmSnapshot(alarmID)).get("delivery")).toEqual(deliveryOfOtherRequest);
+  });
+
+  it.each([
+    {
+      name: "登録し直された",
+      interrupt: (token: string, alarmID: string) => reschedule(token, alarmID, new Date(LATER_FIRE_AT.getTime() + 60 * 1000)),
+    },
+    {
+      name: "取り消された",
+      interrupt: (token: string, alarmID: string) => cancelFromService(token, alarmID).expect(200),
+    },
+  ])("取り消しの送り直しのためにアラームを読んだ後に別の要求が割り込んだ時は、世代を進めず、最後にその要求の世代の取り消しを送る: $name", async ({ interrupt }) => {
+    const issued = await issueApiToken();
+    const alarmID = await rescheduleWithUndeliveredCancel(issued.token, LATER_FIRE_AT);
+    const interruptedAt = new Date(TEST_NOW.getTime() + 2000);
+    context.setNow(interruptedAt);
+
+    await withInterruptionBeforeTransaction(
+      () => interrupt(issued.token, alarmID),
+      () => resendPendingCancels(context.deps, context.uid),
+    );
+
+    expect(((await alarmSnapshot(alarmID)).get("generation") as Timestamp).toMillis()).toBe(interruptedAt.getTime());
+    expect(sentSince(0).at(-1)).toMatchObject([
+      "fcm-token-a",
+      { id: alarmID, action: "cancel", generation: interruptedAt.toISOString() },
+    ]);
+  });
+
+  it("取り消しの送り直しのためにアラームを読んだ後に文書が消えた時は、文書を作り直さない", async () => {
+    const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
+
+    await withInterruptionBeforeTransaction(
+      async () => (await alarmSnapshot(alarmID)).ref.delete(),
+      () => resendPendingCancels(context.deps, context.uid),
+    );
+
+    expect((await alarmSnapshot(alarmID)).exists).toBe(false);
+  });
 
   it("取り消しを送り直している間に、その端末へ届く登録へ変わったら、最後に新しい登録を送る", async () => {
     const issued = await issueApiToken();
@@ -4076,11 +4243,22 @@ describe("トークンの失効とアラームの取り消し", () => {
     const alarmID = await rescheduleWithUndeliveredCancel((await issueApiToken()).token, LATER_FIRE_AT);
     await userRef(context.deps.firestore, context.uid).update({ plan: "pro", proExpiresAt: null });
     const sentBefore = context.sentBatches.length;
+    // 登録し直した時に、この端末へ送った取り消しの世代
+    const canceledGeneration = (await alarmSnapshot(alarmID)).get("generation") as Timestamp;
 
     await registerDevice("device-a", "fcm-token-a");
 
     expect(sentSince(sentBefore)).toMatchObject([
-      ["fcm-token-a", { id: alarmID, action: "schedule", fire_at: toIso8601Seconds(LATER_FIRE_AT) }],
+      [
+        "fcm-token-a",
+        {
+          id: alarmID,
+          action: "schedule",
+          fire_at: toIso8601Seconds(LATER_FIRE_AT),
+          // 前の取り消しが遅れて届いても端末が捨てられるよう、取り消しより新しい世代で送る
+          generation: new Date(canceledGeneration.toMillis() + 1).toISOString(),
+        },
+      ],
     ]);
     expect(await pendingDeviceIDs(alarmID)).toEqual([]);
   });
@@ -4159,7 +4337,7 @@ describe("トークンの失効とアラームの取り消し", () => {
       userRef(context.deps.firestore, context.uid)
         .collection(collections.alarms)
         .doc(alarmID)
-        .update({ updatedAt: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 1000)) }),
+        .update({ generation: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 1000)) }),
     );
     await reschedule(issued.token, alarmID, QUIET_FIRE_AT);
     expect(await pendingDeviceIDs(alarmID)).toEqual([]);
@@ -4182,13 +4360,13 @@ describe("トークンの失効とアラームの取り消し", () => {
             tokenID: issued.id,
             suppressedByQuietHours: true,
             deliveredToDevices: true,
-            updatedAt: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 1000)),
+            generation: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 1000)),
           },
           delivery: { successCount: 1, failureCount: 0, errors: [], deliveredFCMTokens: ["fcm-token-a"], unregisteredFCMTokens: [] },
           pushes: [
             {
               device: { deviceId: "device-a", fcmToken: "fcm-token-a", createdAt: Timestamp.fromDate(TEST_NOW) },
-              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false, sound: null, tokenID: issued.id },
+              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false, sound: null, tokenID: issued.id, generation: new Date(TEST_NOW.getTime() + 1000) },
             },
           ],
           superseded: [],
@@ -4562,6 +4740,8 @@ describe("アプリからのアラームの取り消し", () => {
       const response = await cancelFromApp(created.body.id, { device_id: "device-1" }).expect(200);
       expect(response.body.status).toBe("canceled");
       expect(response.body.delivery).toEqual({ success_count: 1, failure_count: 0 });
+      // push を送らない取り消した端末にも、push と同じ世代を応答で返す
+      expect(response.body.generation).toBe(new Date(TEST_NOW.getTime() + 1001).toISOString());
     }
     for (const messages of context.sentBatches.slice(1)) {
       expect(messages.map((message) => (message as TokenMessage).token)).toEqual(["fcm-token-2"]);
@@ -4569,6 +4749,7 @@ describe("アプリからのアラームの取り消し", () => {
         id: created.body.id,
         action: "cancel",
         title: "Deploy finished",
+        generation: new Date(TEST_NOW.getTime() + 1001).toISOString(),
       });
     }
 

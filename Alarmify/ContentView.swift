@@ -760,10 +760,14 @@ final class AlarmHistoryPagesModel {
 }
 
 /// アプリで取り消したアラームを、サーバーの取り消しとして記録する (サーバーはこの端末以外の登録済みの全端末へ取り消しを届ける)。
+/// 記録できたら、遅れて届いた古い登録をこの端末が捨てられるよう、取り消しの世代を覚える。
+/// - Parameter dependencies: 既定は AlarmKit と App Group の実体。差し替えるのはテストだけ
 /// - Returns: 画面に出すエラーの文。記録できた時と、サーバーが知らないアラーム (テストアラームなど、サーバーを通さずに登録したアラーム) では nil
-func recordAppCancel(alarmID: UUID, client: AlarmifyAPIClient) async -> String? {
+func recordAppCancel(alarmID: UUID, client: AlarmifyAPIClient, dependencies: AlarmSchedulerDependencies = .live) async -> String? {
     do {
-        try await client.cancelAlarm(id: alarmID)
+        if let generation = try await client.cancelAlarm(id: alarmID) {
+            await AlarmKitScheduler.confirmAppCancel(id: alarmID, generation: generation, dependencies: dependencies)
+        }
         return nil
     } catch let error as AlarmifyAPIError where error.isAlarmNotFound {
         return nil

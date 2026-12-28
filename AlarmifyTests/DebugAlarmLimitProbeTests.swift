@@ -33,6 +33,8 @@ final class DebugAlarmLimitProbeTests: XCTestCase {
             sounds: .shared,
             userDefaults: userDefaults,
             storeLock: noLock,
+            applyLock: noLock,
+            generations: AlarmGenerationStore(fileURL: nil, lock: noLock),
             now: { now }
         )
     }

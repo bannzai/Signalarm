@@ -11,4 +11,9 @@ enum AppGroup {
         }
         return userDefaults
     }
+
+    /// App Group コンテナの直下にある、名前が fileName のファイルの場所。コンテナが解決できない構成 (entitlements 不足) では nil
+    static func containerFileURL(fileName: String) -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)?.appending(path: fileName)
+    }
 }
