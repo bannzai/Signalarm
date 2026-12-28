@@ -32,12 +32,16 @@ function budgetMessage(overrides: Partial<BudgetMessage> = {}): BudgetMessage {
 
 let posted: { channel: string; text: string }[];
 let failNextPost: boolean;
+let rungTitles: string[];
+let failNextRing: boolean;
 let deps: BudgetAlertDeps;
 
 beforeEach(async () => {
   await clearFirestore();
   posted = [];
   failNextPost = false;
+  rungTitles = [];
+  failNextRing = false;
   deps = {
     firestore: testFirestore(),
     postSlackMessage: async (channel, text) => {
@@ -46,6 +50,13 @@ beforeEach(async () => {
         throw new Error("slack unavailable");
       }
       posted.push({ channel, text });
+    },
+    ringOwnerAlarm: async (title) => {
+      if (failNextRing) {
+        failNextRing = false;
+        throw new Error("signalarm unavailable");
+      }
+      rungTitles.push(title);
     },
     now: () => TEST_NOW,
   };
@@ -204,5 +215,44 @@ describe("予算通知の転送", () => {
     expect(await storedRecord()).toMatchObject({ [budgetNotificationFields.notifiedThresholdPercent]: 0.9 });
     expect(await notifyBudgetThreshold(deps, exceeded90)).toBe("already_notified");
     expect(posted).toHaveLength(1);
+  });
+});
+
+describe("予算の超過のアラーム", () => {
+  it("100% 未満の閾値は Slack への投稿だけで、アラームを鳴らさない", async () => {
+    await notifyBudgetThreshold(deps, { data: budgetMessage({ alertThresholdExceeded: 0.9 }), attributes: ATTRIBUTES });
+    expect(posted).toHaveLength(1);
+    expect(rungTitles).toEqual([]);
+  });
+
+  it("100% の閾値を新しく超えた時に 1 回だけ鳴らし、同じ閾値の通知が続いても鳴らし直さない", async () => {
+    const exceeded100 = { data: budgetMessage({ alertThresholdExceeded: 1 }), attributes: ATTRIBUTES };
+
+    expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("posted");
+    expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("already_notified");
+
+    expect(rungTitles).toEqual(["Signalarm: budget-alarmify-prod の支出が予算の 100% を超えました"]);
+  });
+
+  it("アラームを鳴らせなくても Slack への投稿の記録は進め、次の通知で投稿を重ねない", async () => {
+    const exceeded100 = { data: budgetMessage({ alertThresholdExceeded: 1 }), attributes: ATTRIBUTES };
+    failNextRing = true;
+
+    expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("posted");
+    expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("already_notified");
+
+    expect(posted).toHaveLength(1);
+    expect(rungTitles).toEqual([]);
+    expect(await storedRecord()).toMatchObject({ [budgetNotificationFields.notifiedThresholdPercent]: 1 });
+  });
+
+  it("Slack への投稿に失敗した通知ではアラームを鳴らさない (次の通知で投稿と一緒に鳴らす)", async () => {
+    const exceeded100 = { data: budgetMessage({ alertThresholdExceeded: 1 }), attributes: ATTRIBUTES };
+    failNextPost = true;
+
+    await expect(notifyBudgetThreshold(deps, exceeded100)).rejects.toThrow("slack unavailable");
+    expect(rungTitles).toEqual([]);
+    expect(await notifyBudgetThreshold(deps, exceeded100)).toBe("posted");
+    expect(rungTitles).toHaveLength(1);
   });
 });

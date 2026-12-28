@@ -94,7 +94,7 @@ gcloud iam service-accounts create functions-runtime --project=alarmify-prod --d
 for role in roles/datastore.user roles/firebasecloudmessaging.admin roles/firebaseauth.admin roles/logging.logWriter roles/cloudtrace.agent roles/eventarc.eventReceiver; do
   gcloud projects add-iam-policy-binding alarmify-prod --member=serviceAccount:functions-runtime@alarmify-prod.iam.gserviceaccount.com --role="$role" --condition=None
 done
-for secret in REVENUECAT_WEBHOOK_AUTHORIZATION SLACK_BOT_TOKEN; do
+for secret in REVENUECAT_WEBHOOK_AUTHORIZATION SLACK_BOT_TOKEN SIGNALARM_OWNER_API_TOKEN; do
   gcloud secrets add-iam-policy-binding "$secret" --project=alarmify-prod --member=serviceAccount:functions-runtime@alarmify-prod.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
 done
 gcloud iam service-accounts add-iam-policy-binding functions-runtime@alarmify-prod.iam.gserviceaccount.com --project=alarmify-prod --member=serviceAccount:github-firebase-deployer@alarmify-prod.iam.gserviceaccount.com --role=roles/iam.serviceAccountUser --condition=None
