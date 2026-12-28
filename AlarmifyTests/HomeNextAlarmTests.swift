@@ -1,4 +1,5 @@
 import AlarmKit
+import SwiftUI
 import UserNotifications
 import XCTest
 
@@ -335,5 +336,16 @@ final class HomeHistoryModelTests: XCTestCase {
         client.respondHistory(page: AlarmHistoryPage(alarms: [], nextCursor: "older-cursor"))
         await older.value
         XCTAssertEqual(model.nextCursor, "older-cursor")
+    }
+}
+
+/// 登録済みのアラームの行で、取り消しのボタンを日時とタイトルの右に置くか、下の段に置くか
+final class RowButtonPlacementTests: XCTestCase {
+    /// 標準の文字サイズまでは右に置き、1 段でも大きいと下の段に置く
+    func testButtonMovesBelowWhenTheTextIsLargerThanTheDefault() {
+        XCTAssertFalse(DynamicTypeSize.xSmall.movesRowButtonBelow)
+        XCTAssertFalse(DynamicTypeSize.large.movesRowButtonBelow)
+        XCTAssertTrue(DynamicTypeSize.xLarge.movesRowButtonBelow)
+        XCTAssertTrue(DynamicTypeSize.accessibility5.movesRowButtonBelow)
     }
 }

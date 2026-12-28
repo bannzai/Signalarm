@@ -87,6 +87,13 @@ struct AccentTextButtonStyle: ButtonStyle {
     }
 }
 
+extension DynamicTypeSize {
+    /// 行の右に置くボタンを、文字の下の段へ移すか。標準より文字が大きいと、幅の狭い端末では横に並べた文字が潰れる
+    var movesRowButtonBelow: Bool {
+        self > .large
+    }
+}
+
 extension View {
     /// カード。`panel` の地に `border` の枠。強調カードは枠を `signalLine` にする
     func card(border: Color = .hairline, cornerRadius: CGFloat = DesignMetrics.cardCornerRadius) -> some View {
@@ -95,15 +102,17 @@ extension View {
     }
 
     /// 行の中に置く、破壊的な操作 (トークンの失効・アラームの取り消し) のボタンのラベル。`destructive` の文字とカプセルの枠。
-    /// 灰色の文字だけだと状態や補足の表示に見えるため、色と枠でボタンだと分かるようにする
+    /// 灰色の文字だけだと状態や補足の表示に見えるため、色と枠でボタンだと分かるようにする。
+    /// 複数行になるとカプセルの丸みが広がって文字に重なるため、文字は 1 行に収め、入りきらない時は縮める
     func destructiveCapsule() -> some View {
         font(.subheadline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .foregroundStyle(Color.destructive)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            // 標準の文字サイズの 1 行 (行の高さ 20 + 上下の余白 12) でカプセルになる角丸。Capsule は文字が大きく複数行になると角の丸みが広がり、文字に重なる
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.destructive.opacity(0.4), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(Capsule().stroke(Color.destructive.opacity(0.4), lineWidth: 1))
+            .contentShape(Capsule())
     }
 
     /// 画面の地。NavigationStack の中身に付ける

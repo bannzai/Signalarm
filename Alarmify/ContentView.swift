@@ -784,7 +784,7 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
     let errorMessage: String?
     /// 行の「取り消す」ボタンで呼ぶ、アラーム 1 件の取り消し
     let cancel: @MainActor (ListedAlarm) async -> Void
-    /// 利用者が設定した文字の大きさ。取り消しのボタンに幅を優先して渡すかの判断に使う
+    /// 利用者が設定した文字の大きさ。取り消しのボタンを日時とタイトルの右に置くか、下の段に置くかの判断に使う
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -803,7 +803,9 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                         if index > 0 {
                             HairlineDivider()
                         }
-                        HStack(alignment: .top, spacing: 12) {
+                        (dynamicTypeSize.movesRowButtonBelow
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
                             VStack(alignment: .leading, spacing: 3) {
                                 if let fireDate = alarm.fixedFireDate {
                                     Text(fireDate, format: .dateTime.month(.abbreviated).day().hour().minute())
@@ -824,8 +826,8 @@ struct ScheduledAlarmsList<ListedAlarm: RegisteredAlarm>: View {
                                     .destructiveCapsule()
                             }
                             .buttonStyle(.plain)
-                            // 幅の狭い端末で、空きがあるのにラベルが折り返して枠が崩れるのを防ぐ。標準より文字が大きい設定では、ボタンが幅を取りすぎて日時とタイトルが潰れるため優先しない
-                            .layoutPriority(dynamicTypeSize <= .large ? 1 : 0)
+                            // 幅の狭い端末で、横に空きがあるのにラベルが縮むのを防ぐ
+                            .layoutPriority(1)
                             .accessibilityIdentifier("scheduled_alarm_cancel_\(alarm.id.uuidString)")
                         }
                         .rowPadding()

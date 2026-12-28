@@ -68,13 +68,16 @@ final class APITokenTests: XCTestCase {
         let client = OrderedResponseAPIClient()
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
         XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
 
         let failedLoad = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
         XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
         client.failAPITokens()
         await failedLoad.value
         XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
 
         let emptyLoad = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
@@ -84,6 +87,9 @@ final class APITokenTests: XCTestCase {
 
         let failedReload = Task { await model.load() }
         try await client.waitForPendingAPITokens(count: 1)
+        // 読み直しの間は、前に取得できた結果の表示を保つ
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+        XCTAssertFalse(model.showsListProgress)
         client.failAPITokens()
         await failedReload.value
         XCTAssertFalse(model.showsFirstTokenPrompt)
@@ -135,11 +141,10 @@ final class APITokenTests: XCTestCase {
         let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
         let issue = Task { await model.issue(name: "") }
         try await client.waitForPendingIssues(count: 1)
-        client.respondIssue(IssuedAPIToken(
-            token: APIToken(id: "tok_1", name: "Signalarm", prefix: "alm_1", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
-            secret: "alm_1_secret"
-        ))
+        client.respondIssue(IssuedAPIToken(token: Self.token(quietHours: nil), secret: "alm_secret"))
         try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertTrue(model.loading)
+        XCTAssertFalse(model.showsListProgress)
         client.respondAPITokens([])
         await issue.value
 
@@ -160,13 +165,11 @@ final class APITokenTests: XCTestCase {
 
         let issue = Task { await model.issue(name: "") }
         try await client.waitForPendingIssues(count: 1)
-        client.respondIssue(IssuedAPIToken(
-            token: APIToken(id: "tok_1", name: "Signalarm", prefix: "alm_1", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
-            secret: "alm_1_secret"
-        ))
+        client.respondIssue(IssuedAPIToken(token: Self.token(quietHours: nil), secret: "alm_secret"))
         try await client.waitForPendingAPITokens(count: 1)
         model.dismissIssued()
         XCTAssertFalse(model.showsFirstTokenPrompt)
+        XCTAssertTrue(model.showsListProgress)
         client.failAPITokens()
         await issue.value
 

@@ -85,6 +85,11 @@ final class APITokenModel {
         tokensFetched && tokens.isEmpty && issued == nil
     }
 
+    /// 一覧の代わりに進行中の表示を出すか。トークンがあるかまだ分からない取得の間だけ true。発行直後のカードが出ている間は、そのカードを見せる
+    var showsListProgress: Bool {
+        loading && !tokensFetched && tokens.isEmpty && issued == nil
+    }
+
     /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
     private var client: AlarmifyAPIClient {
         clientOverride ?? session.client

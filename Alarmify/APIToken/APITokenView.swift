@@ -33,8 +33,7 @@ struct APITokenView: View {
                         }
                     }
                     .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
-                } else if model.loading && model.issued == nil {
-                    // 一覧が届くまでは、トークンがあるか分からない
+                } else if model.showsListProgress {
                     ProgressView()
                         .rowPadding()
                         .frame(maxWidth: .infinity)
