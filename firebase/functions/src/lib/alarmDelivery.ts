@@ -83,6 +83,8 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
         title: alarm.title,
         silent: alarm.silent,
         generation: alarm.generation,
+        sound: alarm.sound,
+        tokenID: alarm.tokenID,
         mode,
       }),
     ),
@@ -128,6 +130,10 @@ export interface AlarmState {
   title: string | null;
   /** 音を鳴らさないアラームか (alarms の silent) */
   silent: boolean;
+  /** 要求が指定した音の名前。指定が無ければ null (alarms の sound) */
+  sound: string | null;
+  /** 登録に使った API トークンの id (alarms の tokenId) */
+  tokenID: string;
   /** 鳴らさない時間帯のため端末へ届けない登録か (alarms の suppressedByQuietHours) */
   suppressedByQuietHours: boolean;
   /** この id の登録を端末へ送ったことがあるか (alarms の deliveredToDevices)。抑止した登録に取り消しを送るかを決める */
@@ -165,6 +171,8 @@ function alarmStateOf(snapshot: DocumentSnapshot): AlarmState {
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
     silent: snapshot.get("silent") === true,
+    sound: (snapshot.get("sound") as string | null | undefined) ?? null,
+    tokenID: snapshot.get("tokenId") as string,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
     generation: generationOf(snapshot),
@@ -178,6 +186,8 @@ function hasSameContent(a: AlarmState, b: AlarmState): boolean {
     a.fireAt.getTime() === b.fireAt.getTime() &&
     a.title === b.title &&
     a.silent === b.silent &&
+    a.sound === b.sound &&
+    a.tokenID === b.tokenID &&
     a.suppressedByQuietHours === b.suppressedByQuietHours
   );
 }
@@ -196,6 +206,10 @@ export interface AlarmPush {
   silent: boolean;
   /** この指示を決めた、アラームの状態の世代 (AlarmState の generation) */
   generation: Date;
+  /** 要求が指定した音の名前。指定が無ければ null */
+  sound: string | null;
+  /** 登録に使った API トークンの id */
+  tokenID: string;
 }
 
 /** 状態に対応する push の内容。取り消しの指示には発火時刻を載せない */
@@ -208,6 +222,8 @@ export function alarmPushOf(alarmID: string, state: AlarmState): AlarmPush {
     title: state.title,
     silent: state.silent,
     generation: state.generation.toDate(),
+    sound: state.sound,
+    tokenID: state.tokenID,
   };
 }
 
@@ -330,6 +346,7 @@ export function alarmResponse(id: string, state: AlarmState, delivery: PushResul
     fire_at: state.fireAt.toISOString(),
     title: state.title,
     silent: state.silent,
+    sound: state.sound,
     suppressed_by_quiet_hours: state.suppressedByQuietHours,
     delivery: deliveryResponse(delivery),
   };
@@ -617,6 +634,8 @@ export async function cancelAlarm(
     fireAt: (snapshot.get("fireAt") as Timestamp).toDate(),
     title: (snapshot.get("title") as string | null) ?? null,
     silent: snapshot.get("silent") === true,
+    sound: (snapshot.get("sound") as string | null | undefined) ?? null,
+    tokenID: snapshot.get("tokenId") as string,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
     generation,

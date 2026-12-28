@@ -60,8 +60,10 @@ export const alarmSchema = z.object({
    * 既存ドキュメントには無いフィールドのため optional。無い時は false と同じ
    */
   suppressedByQuietHours: z.boolean().optional(),
-  /** 音を鳴らさないアラームか。既存ドキュメントには無いフィールドのため optional。無い時は false と同じ (標準のアラーム音で鳴る) */
+  /** 音を鳴らさないアラームか。既存ドキュメントには無いフィールドのため optional。無い時は false と同じ (sound・トークンの割り当て・アプリの既定から端末が選ぶ音で鳴る) */
   silent: z.boolean().optional(),
+  /** 要求が指定した、アプリに登録した音の名前。指定が無ければ null。既存ドキュメントには無いフィールドのため optional。無い時は null と同じ */
+  sound: z.string().nullable().optional(),
   /**
    * この id の登録を端末へ送ったことがあり、取り消しが届くまで端末に残り得るか。
    * 抑止した登録 (suppressedByQuietHours) で true の時は、同じ内容の再送でも取り消しを送り直す。

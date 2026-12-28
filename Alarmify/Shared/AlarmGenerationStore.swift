@@ -24,6 +24,10 @@ struct AlarmGenerationStore: Sendable {
         let title: String?
         /// 音を鳴らさない登録か
         let silent: Bool
+        /// 登録の要求が指定した音の名前。指定の無い登録と取り消しでは nil
+        let soundName: String?
+        /// 登録した API トークンの id。指示に無い時と、アプリでの取り消しでは nil
+        let tokenID: String?
     }
 
     /// 記録のファイル。中身は `Record` の配列の JSON で、同じ id の記録は 1 件だけ持つ。

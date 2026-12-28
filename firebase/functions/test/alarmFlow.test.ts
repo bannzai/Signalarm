@@ -335,6 +335,7 @@ describe("外部サービス向け API", () => {
       fire_at: "2026-09-03T07:00:00Z",
       title: "Deploy finished",
       generation: TEST_NOW.toISOString(),
+      token_id: issued.id,
     });
 
     const stored = await userRef(context.deps.firestore, context.uid)
@@ -849,6 +850,7 @@ describe("外部サービス向け API", () => {
       fire_at: toIso8601Seconds(rescheduled),
       title: "second",
       generation: expect.any(String),
+      token_id: issued.id,
     });
   });
 
@@ -4354,6 +4356,8 @@ describe("トークンの失効とアラームの取り消し", () => {
             fireAt: QUIET_FIRE_AT,
             title: "Deploy finished",
             silent: false,
+            sound: null,
+            tokenID: issued.id,
             suppressedByQuietHours: true,
             deliveredToDevices: true,
             generation: Timestamp.fromDate(new Date(TEST_NOW.getTime() + 1000)),
@@ -4362,7 +4366,7 @@ describe("トークンの失効とアラームの取り消し", () => {
           pushes: [
             {
               device: { deviceId: "device-a", fcmToken: "fcm-token-a", createdAt: Timestamp.fromDate(TEST_NOW) },
-              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false, generation: new Date(TEST_NOW.getTime() + 1000) },
+              alarm: { id: alarmID, action: "cancel", fireAt: null, title: "Deploy finished", silent: false, sound: null, tokenID: issued.id, generation: new Date(TEST_NOW.getTime() + 1000) },
             },
           ],
           superseded: [],
@@ -5041,6 +5045,89 @@ describe("音を鳴らさないアラーム (silent)", () => {
       await postFromService(issued.token, { title: "Notice", notification_only: true, silent }).expect(400);
     }
     expect(context.sentBatches).toHaveLength(0);
+  });
+});
+
+describe("アプリに登録した音の指定 (sound)", () => {
+  const ALARM_ID = "3b0e0c6e-9f1b-4c0a-9e7d-1f2a3b4c5d6e";
+  const body = { id: ALARM_ID, fire_at: toIso8601Seconds(FIRE_AT), title: "Voice" };
+
+  /** 最後に送った push の、端末への指示 (alarm キー) */
+  function lastAlarmPayload() {
+    return context.sentBatches.at(-1)?.[0].apns?.payload?.alarm;
+  }
+
+  it("指定した名前とトークンの id を端末への指示に載せ、応答と記録に残す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    expect((await postFromService(issued.token, { ...body, sound: "my_voice" }).expect(201)).body.sound).toBe("my_voice");
+    expect(lastAlarmPayload()).toMatchObject({ action: "schedule", sound: "my_voice", token_id: issued.id });
+    expect(
+      (await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).get()).get("sound"),
+    ).toBe("my_voice");
+  });
+
+  it("省略した要求では、指示に sound を載せない", async () => {
+    await registerDevice();
+    expect((await postFromService((await issueApiToken()).token, body).expect(201)).body.sound).toBeNull();
+    expect(lastAlarmPayload()).not.toHaveProperty("sound");
+  });
+
+  it("同じ内容の再送は数えず、音の名前だけを変えた再送は新しい登録として 1 回数えて送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, { ...body, sound: "my_voice" }).expect(201);
+    await postFromService(issued.token, { ...body, sound: "my_voice" }).expect(200);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+    await postFromService(issued.token, { ...body, sound: "other" }).expect(200);
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 2 });
+    expect(lastAlarmPayload()).toMatchObject({ sound: "other" });
+  });
+
+  it("sound の無い既存の文書への同じ内容の再送は、指定なしの再送として扱う", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    await postFromService(issued.token, body).expect(201);
+    await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).update({ sound: FieldValue.delete() });
+    expect((await postFromService(issued.token, body).expect(200)).body.sound).toBeNull();
+    expect(await monthlyUsage()).toEqual({ month: "2026-09", scheduledAlarmCount: 1 });
+  });
+
+  it("送っている間に同じ id の音の名前だけが変わったら、変わった後の指示を送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const originalSendPush = context.deps.sendPush;
+    context.deps.sendPush = async (messages) => {
+      context.deps.sendPush = originalSendPush;
+      await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).update({ sound: "other" });
+      return originalSendPush(messages);
+    };
+    expect((await postFromService(issued.token, { ...body, sound: "my_voice" }).expect(201)).body.sound).toBe("other");
+    expect(lastAlarmPayload()).toMatchObject({ sound: "other" });
+  });
+
+  it("送っている間に同じ id のトークンだけが変わったら、変わった後のトークンの id を載せて送り直す", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    const originalSendPush = context.deps.sendPush;
+    context.deps.sendPush = async (messages) => {
+      context.deps.sendPush = originalSendPush;
+      await userRef(context.deps.firestore, context.uid).collection(collections.alarms).doc(ALARM_ID).update({ tokenId: "other-token" });
+      return originalSendPush(messages);
+    };
+    await postFromService(issued.token, body).expect(201);
+    expect(lastAlarmPayload()).toMatchObject({ token_id: "other-token" });
+  });
+
+  it("64 文字までの名前を受け付け、使えない名前と notification_only との同時の指定は 400 で断る", async () => {
+    await registerDevice();
+    const issued = await issueApiToken();
+    for (const sound of ["", "a".repeat(65), "../secret", "a/b", "my voice", "voice.caf", "声", "voice\n", 1, null]) {
+      await postFromService(issued.token, { ...body, sound }).expect(400);
+    }
+    await postFromService(issued.token, { title: "Notice", notification_only: true, sound: "my_voice" }).expect(400);
+    expect(context.sentBatches).toHaveLength(0);
+    await postFromService(issued.token, { ...body, sound: "a".repeat(64) }).expect(201);
   });
 });
 

@@ -51,6 +51,17 @@ export const canonicalUuidSchema = z
   .regex(uuidPattern, { message: "id must be a UUID" })
   .transform((value) => value.toLowerCase());
 
+/** アラームの題 (title) の長さの上限。docs/api.md の title の説明と同じ値 */
+export const MAX_ALARM_TITLE_LENGTH = 200;
+
+/**
+ * アプリに登録した音の名前。JSON や shell のコマンドにそのまま書け、push の容量 (4 KB) を圧迫しない文字と長さに限る。
+ * アプリが登録を受け付ける名前 (Alarmify/Shared/AlarmSoundStore.swift の isValidName) と同じ条件
+ */
+export const alarmSoundNameSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, {
+  message: "sound must be 1-64 characters of letters, digits, hyphens, and underscores",
+});
+
 /**
  * 外部サービス向け: POST /v1/alarms
  * id は呼び出し側が付けるアラームの識別子。再送で同じ id が来た時に、二重登録せず同じアラームを返すために使う。
@@ -58,7 +69,8 @@ export const canonicalUuidSchema = z
  * fire_in は、テンプレートで日時を計算できない連携先 (Grafana / Uptime Kuma / ショートカット等) のためにある (docs/api.md)。
  * notification_only が true の要求はアラームを登録せず、受け付けてすぐに通知を送る。時刻を指定しても待てないため発火時刻は受け付けず、
  * 通知の本文になる title を必須にする。
- * silent が true のアラームは、画面とバイブだけで音を鳴らさない。通知だけの要求はもともと音を鳴らさないため、silent を受け付けない
+ * silent が true のアラームは、画面とバイブだけで音を鳴らさない。sound はアプリに登録した音の名前で、silent が true なら使われない。
+ * 通知だけの要求はもともと音を鳴らさないため、silent と sound を受け付けない
  */
 export const createAlarmRequestSchema = z
   .object({
@@ -71,9 +83,10 @@ export const createAlarmRequestSchema = z
       .min(0)
       .max(365 * 24 * 60 * 60)
       .optional(),
-    title: z.string().min(1).max(200).optional(),
+    title: z.string().min(1).max(MAX_ALARM_TITLE_LENGTH).optional(),
     notification_only: z.boolean().optional(),
     silent: z.boolean().optional(),
+    sound: alarmSoundNameSchema.optional(),
   })
   .refine(
     (value) => value.notification_only === true || (value.fire_at !== undefined) !== (value.fire_in !== undefined),
@@ -90,6 +103,10 @@ export const createAlarmRequestSchema = z
   .refine((value) => value.notification_only !== true || value.silent === undefined, {
     message: "silent cannot be used with notification_only",
     path: ["silent"],
+  })
+  .refine((value) => value.notification_only !== true || value.sound === undefined, {
+    message: "sound cannot be used with notification_only",
+    path: ["sound"],
   });
 export type CreateAlarmRequest = z.infer<typeof createAlarmRequestSchema>;
 

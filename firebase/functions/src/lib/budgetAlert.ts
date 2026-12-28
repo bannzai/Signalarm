@@ -3,6 +3,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { z } from "zod";
 import { budgetNotificationSchema, collections, type BudgetNotification } from "../schema/index.js";
+import { ringOwnerAlarmSafely, type RingOwnerAlarm } from "./ownerAlarm.js";
 import { NOTIFICATION_SLACK_CHANNEL } from "./slackChannel.js";
 
 /**
@@ -44,6 +45,8 @@ export interface BudgetAlertDeps {
   firestore: Firestore;
   /** Slack のチャンネルへ本文を 1 件投稿する。投稿できなかった時は例外にする */
   postSlackMessage: (channel: string, text: string) => Promise<void>;
+  /** 運営者の iPhone のアラームを鳴らす。予算を使い切った時 (BUDGET_ALARM_THRESHOLD 以上) だけ呼ぶ */
+  ringOwnerAlarm: RingOwnerAlarm;
   now: () => Date;
 }
 
@@ -86,6 +89,17 @@ function isEarlierInterval(storedIntervalStart: string, messageIntervalStart: st
   return !Number.isNaN(stored) && !Number.isNaN(incoming) && incoming < stored;
 }
 
+/**
+ * アラームも鳴らす閾値 (1 = 予算の 100%)。運営者の指定 (予算 100% の超過で鳴らす)。
+ * それより低い閾値は Slack への投稿だけにする (急いで動く必要が無く、月のアラームの件数を使うため)
+ */
+export const BUDGET_ALARM_THRESHOLD = 1;
+
+/** 予算の超過を知らせるアラームの題 */
+export function budgetAlarmTitle(message: BudgetMessage, thresholdPercent: number): string {
+  return `Signalarm: ${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% を超えました`;
+}
+
 /** Slack へ投稿する本文。閾値・支出・予算・集計期間と、予算画面へのリンクを 1 通にまとめる */
 export function formatBudgetSlackText(
   message: BudgetMessage,
@@ -106,6 +120,10 @@ export function formatBudgetSlackText(
  * Pub/Sub の予算通知を 1 件処理する。
  * 予算通知は閾値の超過に関係なく 1 日に複数回届き、超過後はどのメッセージにも同じ閾値が載るため、
  * 集計期間ごとに投稿済みの最大閾値を budgetNotifications/{budgetId} に覚え、閾値が上がった時だけ投稿する。
+ * 投稿した閾値が BUDGET_ALARM_THRESHOLD 以上の時は、投稿の後に運営者のアラームも鳴らす。アラームを鳴らせなくても
+ * 投稿の記録は進める (記録を止めると次の通知で Slack に同じ投稿を重ねるため。鳴らせなかったことはログに残る)。
+ * アラームの id は予算・集計期間・閾値から決めるため、同じ通知が重ねて届いて同時に処理されても鳴るのは 1 回。
+ * アラームを鳴らした後に記録の書き込みが失敗した時だけ、次の通知 (数時間後) でもう一度鳴る (Slack の投稿が重なるのと同じ場面)。
  * 記録は Slack への投稿が成功した後に、前へ進める方向にだけ書く (投稿に失敗した通知は記録が残らず、次の通知で投稿し直せる)。
  * 同じ予算の通知が同時に 2 件届くと二重投稿になり得るが、通知の間隔は数時間あり、投稿前に記録を確保する設計は
  * Slack が失敗した通知を取りこぼすため、投稿の競合の制御は持たない (記録の巻き戻りだけをトランザクションで防ぐ)。
@@ -148,6 +166,15 @@ export async function notifyBudgetThreshold(
       NOTIFICATION_SLACK_CHANNEL,
       formatBudgetSlackText(message.data, thresholdPercent, attributes.data),
     );
+
+    if (thresholdPercent >= BUDGET_ALARM_THRESHOLD) {
+      await ringOwnerAlarmSafely(
+        deps.ringOwnerAlarm,
+        `budget/${attributes.data.budgetId}/${message.data.costIntervalStart}/${thresholdPercent}`,
+        budgetAlarmTitle(message.data, thresholdPercent),
+        context,
+      );
+    }
 
     // 記録は前へ進める方向にだけ書く。投稿と記録の間に別の通知が先に記録していても、高い閾値・新しい期間を低い方で上書きしない
     await deps.firestore.runTransaction(async (transaction) => {

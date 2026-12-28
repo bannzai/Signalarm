@@ -80,6 +80,25 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1200)
     }
 
+    /// タイトルのあるアラームと無いアラームが並んだ、登録済みのアラームの一覧が基準画像と一致する
+    @Test func scheduledAlarmsMatchesBaseline() async throws {
+        // App Group の実体に書かず、テストごとに空の suite を使う
+        let titles = AlarmTitleStore(userDefaults: try #require(UserDefaults(suiteName: "AppScreenSnapshotTests.\(UUID().uuidString)")), lock: SharedStoreLock(fileURL: nil))
+        let alarms = [
+            // 翌日・翌々日: 行ごとに日付が変わる見本にするため
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate, title: "", isAlerting: false)),
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate.addingTimeInterval(24 * 60 * 60), title: "", isAlerting: false)),
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate.addingTimeInterval(2 * 24 * 60 * 60), title: "", isAlerting: false)),
+        ]
+        titles.save(title: "Deploy finished", id: alarms[0].id)
+        titles.save(title: "Nightly backup", id: alarms[1].id)
+        try await expectMatchesBaseline(
+            content: NavigationStack { ScheduledAlarmsList(alarms: alarms, titles: titles, errorMessage: nil, cancel: { _ in }) },
+            screenName: "scheduled-alarms",
+            height: 874
+        )
+    }
+
     /// 履歴の行が、鳴った・鳴らさない時間帯で飛ばした・取り消したの 3 つの状態で基準画像と一致する
     @Test func historyRowsMatchBaseline() async throws {
         let token = APIToken(id: "sample", name: "GitHub Actions", prefix: "alm_9f2c", createdAt: sampleDate, lastUsedAt: nil, quietHours: nil)
@@ -178,6 +197,61 @@ struct AppScreenSnapshotTests {
     @Test func settingsMatchesBaseline() async throws {
         AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: NavigationStack { SettingsView() }, screenName: "settings", height: 1300)
+    }
+
+    /// 音を 2 つ登録し、片方を既定にしたアラーム音の画面が基準画像と一致する
+    @Test func alarmSoundsMatchesBaseline() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "AppScreenSnapshotTests.\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AlarmSoundStore(
+            userDefaults: try #require(UserDefaults(suiteName: "AppScreenSnapshotTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: directory
+        )
+        for name in ["my_voice", "server-down"] {
+            // 画面は名前だけを出すため、中身は音声でなくてよい
+            let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+            try Data(name.utf8).write(to: file)
+            try store.register(name: name, fileURL: file)
+        }
+        store.setDefaultAlarmSoundName(name: "my_voice")
+        try await expectMatchesBaseline(content: NavigationStack { AlarmSoundsView(store: store) }, screenName: "alarm-sounds", height: 874)
+    }
+
+    /// 音に名前を付けるシートと、登録に失敗した 4 つの理由の文が基準画像と一致する
+    @Test func alarmSoundNameAndErrorsMatchBaseline() async throws {
+        try await expectMatchesBaseline(
+            content: AlarmSoundNameView(model: AlarmSoundsModel(store: .shared), file: PendingAlarmSoundFile(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf"), suggestedName: "my_voice")),
+            screenName: "alarm-sound-name",
+            height: 437
+        )
+        try await expectMatchesBaseline(
+            content: VStack(alignment: .leading, spacing: 12) {
+                AlarmSoundErrorText(error: .invalidName)
+                AlarmSoundErrorText(error: .duplicateName)
+                AlarmSoundErrorText(error: .unreadableFile)
+                AlarmSoundErrorText(error: .tooLong)
+            }
+            .padding(),
+            screenName: "alarm-sound-errors",
+            height: 300
+        )
+    }
+
+    /// トークンごとの音の行が、割り当て無し・割り当て済み・幅に収まらない名前・選べる音が無い時 (何も出さない) のそれぞれで基準画像と一致する
+    @Test func apiTokenSoundRowMatchesBaseline() async throws {
+        let longName = String(repeating: "long-name-", count: 6)
+        try await expectMatchesBaseline(
+            content: VStack(alignment: .leading, spacing: 12) {
+                APITokenSoundRow(soundNames: ["my_voice"], tokenID: "default", selectedName: .constant(nil))
+                APITokenSoundRow(soundNames: ["my_voice"], tokenID: "assigned", selectedName: .constant("my_voice"))
+                APITokenSoundRow(soundNames: [longName], tokenID: "long", selectedName: .constant(longName))
+                APITokenSoundRow(soundNames: [], tokenID: "empty", selectedName: .constant(nil))
+            }
+            .padding(),
+            screenName: "api-token-sound-row",
+            height: 300
+        )
     }
 
     /// お問い合わせの画面が基準画像と一致する

@@ -35,6 +35,10 @@ export interface AlarmPushInput {
   silent: boolean;
   /** この指示を決めた、アラームの状態の世代 (alarms の generation)。端末が、届いた順と逆の古い指示を捨てるのに使う */
   generation: Date;
+  /** 要求が指定した、アプリに登録した音の名前。指定が無ければ null */
+  sound: string | null;
+  /** 登録に使った API トークンの id。端末が、トークンに割り当てた音を選ぶのに使う */
+  tokenID: string;
   mode: PushDeliveryMode;
 }
 
@@ -108,6 +112,12 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
   }
   if (input.silent && input.action === "schedule") {
     alarm.silent = true;
+  }
+  if (input.action === "schedule") {
+    alarm.token_id = input.tokenID;
+    if (input.sound !== null) {
+      alarm.sound = input.sound;
+    }
   }
 
   const visible = input.mode === "notification-service";

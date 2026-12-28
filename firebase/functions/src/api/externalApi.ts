@@ -318,6 +318,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const title = parsed.data.title ?? null;
     // 既定は音を鳴らす。silent を知らない既存の呼び出しの挙動を変えないため
     const silent = parsed.data.silent ?? false;
+    const sound = parsed.data.sound ?? null;
     if (parsed.data.notification_only === true && title !== null) {
       res.status(201).json(await sendNotificationOnly(deps, currentCaller(res), devices, alarmId, title));
       return;
@@ -358,6 +359,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         (alarmSnapshot.get("fireAt") as Timestamp).toMillis() === fireAt.getTime() &&
         (((alarmSnapshot.get("title") as string | null) ?? null) === title) &&
         (alarmSnapshot.get("silent") === true) === silent &&
+        ((alarmSnapshot.get("sound") as string | null | undefined) ?? null) === sound &&
         (alarmSnapshot.get("suppressedByQuietHours") === true) === suppressedByQuietHours;
       if (isSameRequest) {
         // 同じ内容でも push は送り直すため、送り先の変化 (端末の追加・プランの変更) を未達の記録に反映する。
@@ -396,6 +398,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         transaction.update(alarmRef, {
           title,
           silent,
+          sound,
           fireAt: Timestamp.fromDate(fireAt),
           status: "scheduled",
           // 履歴の出どころを、その登録を行ったトークンに合わせる
@@ -423,6 +426,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       const alarm: Alarm = {
         title,
         silent,
+        sound,
         fireAt: Timestamp.fromDate(fireAt),
         status: "scheduled",
         tokenId,
@@ -447,6 +451,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       fireAt,
       title,
       silent,
+      sound,
+      tokenID: tokenId,
       suppressedByQuietHours,
       deliveredToDevices,
       generation,

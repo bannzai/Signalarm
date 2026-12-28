@@ -24,6 +24,7 @@ import { createRevenueCatWebhook } from "./api/revenueCatWebhook.js";
 import { BUDGET_PUBSUB_TOPIC, createSlackPoster, notifyBudgetThreshold } from "./lib/budgetAlert.js";
 import { deleteExpiredAlarms, EXPIRED_ALARMS_OUTLIVED_TTL_EVENT } from "./lib/cleanup.js";
 import { currentProjectId } from "./lib/crashlyticsAlert.js";
+import { createOwnerAlarmRinger, signalarmOwnerAPIToken } from "./lib/ownerAlarm.js";
 import { parseAppCheckEnforcementMode } from "./lib/appCheck.js";
 import type { Deps } from "./lib/deps.js";
 import { createFcmPushSender, parsePushDeliveryMode } from "./lib/push.js";
@@ -131,10 +132,11 @@ export const sweepDeletedAccountsHourly = onSchedule("every 60 minutes", async (
 
 /**
  * Cloud Billing の予算通知 (Pub/Sub) を Slack の通知チャンネル (NOTIFICATION_SLACK_CHANNEL) へ転送する。
+ * 予算を使い切った時は、運営者の iPhone のアラームも鳴らす (documents/owner-alarm.md)。
  * 予算が受け付ける Monitoring の通知チャンネルは email 型だけのため、Pub/Sub 経由で流す (ADR 0007)
  */
 export const budgetAlertToSlack = onMessagePublished(
-  { topic: BUDGET_PUBSUB_TOPIC, secrets: [slackBotToken] },
+  { topic: BUDGET_PUBSUB_TOPIC, secrets: [slackBotToken, signalarmOwnerAPIToken] },
   async (event) => {
     // data が JSON でない時は json の getter が例外を投げる。形式の判定は notifyBudgetThreshold に寄せる
     let data: unknown;
@@ -147,6 +149,7 @@ export const budgetAlertToSlack = onMessagePublished(
       {
         firestore: getFirestore(),
         postSlackMessage: createSlackPoster(() => slackBotToken.value()),
+        ringOwnerAlarm: createOwnerAlarmRinger(() => signalarmOwnerAPIToken.value()),
         now: () => new Date(),
       },
       { data, attributes: event.data.message.attributes },
@@ -158,3 +161,5 @@ export const budgetAlertToSlack = onMessagePublished(
 // firebase-crashlytics-alert-setup begin (bannzai/castle の skill が管理する区間。手で編集しない)
 export { crashlyticsNewFatalIssueToSlack, crashlyticsRegressionToSlack, crashlyticsVelocityToSlack } from "./lib/crashlyticsAlert";
 // firebase-crashlytics-alert-setup end
+
+export { crashlyticsNewFatalIssueToSignalarm } from "./lib/crashAlarm.js";

@@ -19,7 +19,7 @@ extension AlarmGenerationStore {
 extension AlarmGenerationStore.Record {
     /// 世代 generation の取り消しの記録
     static func cancel(generation: Date, id: UUID) -> Self {
-        Self(id: id.uuidString, date: generation, action: .cancel, fireDate: nil, title: nil, silent: false)
+        Self(id: id.uuidString, date: generation, action: .cancel, fireDate: nil, title: nil, silent: false, soundName: nil, tokenID: nil)
     }
 }
 
@@ -48,13 +48,21 @@ final class AlarmKitSchedulerTests: XCTestCase {
         )
     }
 
+    /// 登録した音の保存先。ファイルの置き場はテストごとに空の一時ディレクトリ
+    private lazy var sounds = AlarmSoundStore(
+        userDefaults: userDefaults,
+        lock: noLock,
+        directory: FileManager.default.temporaryDirectory.appending(path: "AlarmKitSchedulerTests.\(UUID().uuidString)", directoryHint: .isDirectory)
+    )
+
     private var dependencies: AlarmSchedulerDependencies {
         let store = store!
         let now = now
         return AlarmSchedulerDependencies(
             registeredAlarms: { try store.registeredAlarms() },
-            schedule: { id, fireDate, title, silent in try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent) },
+            schedule: { id, fireDate, title, soundFileName in try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName) },
             cancel: { id in store.cancel(id: id) },
+            sounds: sounds,
             userDefaults: userDefaults,
             storeLock: noLock,
             applyLock: noLock,
@@ -166,13 +174,13 @@ final class AlarmKitSchedulerTests: XCTestCase {
         dependencies.applyLock = SharedStoreLock(
             fileURL: FileManager.default.temporaryDirectory.appending(path: "AlarmKitSchedulerTests.\(UUID().uuidString).lock")
         )
-        dependencies.schedule = { id, fireDate, title, silent in
+        dependencies.schedule = { id, fireDate, title, soundFileName in
             if fireDate == olderFireDate {
                 olderEntered.fulfill()
                 // 新しい登録が、この登録の途中に届いてロックを待ち始めるまでの、テストの待ち時間
                 try await Task.sleep(for: .milliseconds(300))
             }
-            try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
+            try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName)
         }
 
         let olderTask = Task { [dependencies, older = scheduleRequest(fireDate: olderFireDate, generation: "2026-09-03T06:00:00.123Z")] in
@@ -198,14 +206,14 @@ final class AlarmKitSchedulerTests: XCTestCase {
             // 新しい登録がロックを待ちきれなくなるまでの、テストの待ち時間
             suspensionTimeout: .milliseconds(500)
         )
-        dependencies.schedule = { id, fireDate, title, silent in
+        dependencies.schedule = { id, fireDate, title, soundFileName in
             if fireDate == olderFireDate {
                 olderEntered.fulfill()
                 while !isNewerScheduled.withLock({ $0 }) {
                     try await Task.sleep(for: .milliseconds(10))
                 }
             }
-            try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
+            try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName)
             if fireDate == newerFireDate {
                 isNewerScheduled.withLock { $0 = true }
             }
@@ -235,14 +243,14 @@ final class AlarmKitSchedulerTests: XCTestCase {
             // 古い登録がロックを待ちきれなくなるまでの、テストの待ち時間
             suspensionTimeout: .milliseconds(200)
         )
-        dependencies.schedule = { id, fireDate, title, silent in
+        dependencies.schedule = { id, fireDate, title, soundFileName in
             if fireDate == newerFireDate {
                 newerEntered.fulfill()
                 while !isOlderFinished.withLock({ $0 }) {
                     try await Task.sleep(for: .milliseconds(10))
                 }
             }
-            try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent)
+            try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName)
         }
 
         let newerTask = Task { [dependencies, newer = scheduleRequest(fireDate: newerFireDate, generation: "2026-09-03T06:00:00.124Z")] in
@@ -267,11 +275,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let base = dependencies
         let olderFireDate = now.addingTimeInterval(600)
         var dependencies = base
-        dependencies.schedule = { id, fireDate, title, silent in
+        dependencies.schedule = { id, fireDate, title, soundFileName in
             if fireDate == olderFireDate {
                 try await operation(base)
             }
-            try await base.schedule(id, fireDate, title, silent)
+            try await base.schedule(id, fireDate, title, soundFileName)
         }
         return dependencies
     }
@@ -292,8 +300,39 @@ final class AlarmKitSchedulerTests: XCTestCase {
         )
 
         XCTAssertFalse(isApplied)
-        XCTAssertEqual(store.alarms, [id: .init(fireDate: now.addingTimeInterval(1200), title: "Newer", isAlerting: false, silent: true)])
+        XCTAssertEqual(store.alarms, [id: .init(fireDate: now.addingTimeInterval(1200), title: "Newer", isAlerting: false, soundFileName: AlarmKitScheduler.silentSoundFileName)])
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.fireAt), [now.addingTimeInterval(1200)])
+    }
+
+    /// 古い登録の途中で新しい登録が終わっていたら、要求が指定した音と、トークンに割り当てた音も新しい登録のものへ戻す
+    func testOlderScheduleFinishingLastIsReplacedWithTheNewerSound() async throws {
+        addTeardownBlock { [directory = sounds.directory] in try? FileManager.default.removeItem(at: directory) }
+        for name in ["requested", "token"] {
+            // 音の選び方だけを見るため、中身は音声でなくてよい
+            let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+            try Data(name.utf8).write(to: file)
+            try sounds.register(name: name, fileURL: file)
+        }
+        sounds.setName(name: "token", tokenID: "t1")
+
+        for (second, sound, expected) in [(0, "requested", "requested"), (1, "missing", "token")] {
+            let newer = AlarmRequest(payload: [
+                "id": id.uuidString,
+                "action": "schedule",
+                "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(1200)),
+                "sound": sound,
+                "token_id": "t1",
+                "generation": "2026-09-03T06:00:0\(second).124Z",
+            ])!
+            let isApplied = try await AlarmKitScheduler.apply(
+                scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:0\(second).123Z"),
+                dependencies: dependenciesInterruptingOlderSchedule { try await AlarmKitScheduler.apply(newer, dependencies: $0) }
+            )
+
+            XCTAssertFalse(isApplied)
+            XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
+            XCTAssertEqual(store.alarms[id]?.soundFileName, try XCTUnwrap(sounds.fileName(requestedName: expected, tokenID: nil)))
+        }
     }
 
     /// 古い登録の途中で取り消しが終わっていたら、登録したアラームを消す
@@ -367,7 +406,9 @@ final class AlarmKitSchedulerTests: XCTestCase {
             action: .schedule,
             fireDate: now.addingTimeInterval(1200),
             title: "Newer",
-            silent: false
+            silent: false,
+            soundName: nil,
+            tokenID: nil
         )
         let generations = generations!
         let store = store!
@@ -407,8 +448,8 @@ final class AlarmKitSchedulerTests: XCTestCase {
     func testScheduleFailureIsIgnoredWhenTheSameAlarmIsAlreadyRegistered() async throws {
         let base = dependencies
         var dependencies = base
-        dependencies.schedule = { id, fireDate, title, silent in
-            try await base.schedule(id, fireDate, title, silent)
+        dependencies.schedule = { id, fireDate, title, soundFileName in
+            try await base.schedule(id, fireDate, title, soundFileName)
             throw FakeAlarmStore.Failure.unavailable
         }
 
@@ -441,12 +482,12 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let previous = AlarmGenerationStore.Record.cancel(generation: Date(timeIntervalSince1970: 0), id: id)
         let isRestoring = OSAllocatedUnfairLock(initialState: false)
         var dependencies = dependenciesInterruptingOlderSchedule {
-            _ = generations.save(record: .init(id: newer.id.uuidString, date: newer.generation!, action: .schedule, fireDate: newer.fireDate, title: newer.title, silent: newer.silent), now: $0.now())
+            _ = generations.save(record: .init(id: newer.id.uuidString, date: newer.generation!, action: .schedule, fireDate: newer.fireDate, title: newer.title, silent: newer.silent, soundName: newer.soundName, tokenID: newer.tokenID), now: $0.now())
             isRestoring.withLock { $0 = true }
         }
         let schedule = dependencies.schedule
-        dependencies.schedule = { id, fireDate, title, silent in
-            try await schedule(id, fireDate, title, silent)
+        dependencies.schedule = { id, fireDate, title, soundFileName in
+            try await schedule(id, fireDate, title, soundFileName)
             if isRestoring.withLock({ $0 }), fireDate == newer.fireDate {
                 // 新しい登録を受けた側の失敗の処理が、ここで記録を戻す
                 generations.revert(record: generations.latest(id: id.uuidString)!, previous: previous)
@@ -473,11 +514,11 @@ final class AlarmKitSchedulerTests: XCTestCase {
             isRestoring.withLock { $0 = true }
         }
         let schedule = dependencies.schedule
-        dependencies.schedule = { id, fireDate, title, silent in
+        dependencies.schedule = { id, fireDate, title, soundFileName in
             if fireDate == newer.fireDate, isRestoring.withLock({ $0 }) {
                 try await AlarmKitScheduler.apply(newest, dependencies: base)
             }
-            try await schedule(id, fireDate, title, silent)
+            try await schedule(id, fireDate, title, soundFileName)
         }
 
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
@@ -671,16 +712,53 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// 音の有無は指示のとおりに渡し、同じ id の登録し直しで切り替わる
     func testSilentIsPassedToTheRegistrationAndReplacedByReschedule() async throws {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), silent: true), dependencies: dependencies)
-        XCTAssertEqual(store.alarms[id]?.silent, true)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, AlarmKitScheduler.silentSoundFileName)
 
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
-        XCTAssertEqual(store.alarms[id]?.silent, false)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, .some(nil))
     }
 
-    /// 音を鳴らさない登録だけが無音の音源を使い、それ以外は標準のアラーム音のまま
-    func testSoundIsTheSilentFileOnlyForSilentAlarms() {
-        XCTAssertEqual(AlarmKitScheduler.sound(silent: true), .named(AlarmKitScheduler.silentSoundFileName))
-        XCTAssertEqual(AlarmKitScheduler.sound(silent: false), .default)
+    /// ファイル名があればその音、無ければ AlarmKit の標準のアラーム音を渡す
+    func testSoundIsTheNamedFileOrTheDefault() {
+        XCTAssertEqual(AlarmKitScheduler.sound(fileName: AlarmKitScheduler.silentSoundFileName), .named(AlarmKitScheduler.silentSoundFileName))
+        XCTAssertEqual(AlarmKitScheduler.sound(fileName: nil), .default)
+    }
+
+    /// push の指示から登録までを通して、無音 → 要求の指定 → トークンの割り当て → アプリの既定 → 標準の順で音を選ぶ
+    func testSoundPriorityFromThePayloadToTheRegistration() async throws {
+        addTeardownBlock { [directory = sounds.directory] in try? FileManager.default.removeItem(at: directory) }
+        for name in ["requested", "token", "default"] {
+            // 音の選び方だけを見るため、中身は音声でなくてよい
+            let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+            try Data(name.utf8).write(to: file)
+            try sounds.register(name: name, fileURL: file)
+        }
+        // 既定を選ぶ前に控える。選んだ後は、名前の解決が壊れていても既定の音のファイル名が返り、違いに気づけない
+        let files = try ["requested", "token", "default"].reduce(into: [String: String]()) { $0[$1] = try XCTUnwrap(sounds.fileName(requestedName: $1, tokenID: nil)) }
+        sounds.setDefaultAlarmSoundName(name: "default")
+        sounds.setName(name: "token", tokenID: "t1")
+        let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(600))]
+
+        for (extra, expected) in [
+            (["silent": true, "sound": "requested", "token_id": "t1"], nil),
+            (["sound": "requested", "token_id": "t1"], "requested"),
+            (["sound": "missing", "token_id": "t1"], "token"),
+            (["token_id": "t1"], "token"),
+            (["sound": "missing", "token_id": "t2"], "default"),
+            // token_id と sound を送らない版のサーバーからの指示
+            ([:], "default"),
+        ] as [([String: Any], String?)] {
+            try await AlarmKitScheduler.apply(AlarmRequest(payload: payload.merging(extra) { $1 })!, dependencies: dependencies)
+            XCTAssertEqual(
+                store.alarms[id]?.soundFileName,
+                expected.map { files[$0] } ?? AlarmKitScheduler.silentSoundFileName,
+                "\(extra)"
+            )
+        }
+
+        sounds.remove(name: "default")
+        try await AlarmKitScheduler.apply(AlarmRequest(payload: payload)!, dependencies: dependencies)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, .some(nil))
     }
 
     /// 無音の音源は、アプリと、push を受けて登録する Notification Service Extension の両方のバンドルにあり、音を 1 つも含まない。
@@ -783,8 +861,8 @@ final class FakeAlarmStore: @unchecked Sendable {
         var fireDate: Date?
         var title: String
         var isAlerting: Bool
-        /// 音を鳴らさない登録か。既定の false は、音の有無を見ないテストが省けるようにするためのもの
-        var silent = false
+        /// 鳴らす音のファイル名。標準の音なら nil
+        var soundFileName: String?
     }
 
     /// `RegisteredAlarm` として整理ロジックへ渡す形
@@ -824,11 +902,11 @@ final class FakeAlarmStore: @unchecked Sendable {
         return alarms.map { Registered(id: $0.key, entry: $0.value) }
     }
 
-    func schedule(id: UUID, fireDate: Date, title: String, silent: Bool) async throws {
+    func schedule(id: UUID, fireDate: Date, title: String, soundFileName: String?) async throws {
         scheduleCount += 1
         if let scheduleError { throw scheduleError }
         if let maximumCount, alarms.count >= maximumCount { throw AlarmManager.AlarmError.maximumLimitReached }
-        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false, silent: silent)
+        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false, soundFileName: soundFileName)
     }
 
     func cancel(id: UUID) {

@@ -4,6 +4,8 @@ Copy-and-paste setups for the systems people most often want to be woken up by. 
 
 Replace `<API_TOKEN>` with the token issued in the Signalarm app. The in-app "Integration recipes" screen shows these snippets with your token already filled in.
 
+To ring with your own sound, add the audio file in the app (Settings → Alarm sound) and add its name to the JSON body of any recipe, for example `"sound": "my_voice"`. See [Alarm sound](../api#alarm-sound).
+
 - [cron / shell](./cron): a one-line `curl` for scripts, crontab and CI jobs
 - [GitHub Actions](./github-actions): a workflow step that rings when a job finishes or fails
 - [Home Assistant](./home-assistant): a `rest_command` you can call from any automation

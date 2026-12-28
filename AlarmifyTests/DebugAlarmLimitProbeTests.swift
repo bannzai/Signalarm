@@ -28,8 +28,9 @@ final class DebugAlarmLimitProbeTests: XCTestCase {
         let now = now
         return AlarmSchedulerDependencies(
             registeredAlarms: { try store.registeredAlarms() },
-            schedule: { id, fireDate, title, silent in try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent) },
+            schedule: { id, fireDate, title, soundFileName in try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName) },
             cancel: { id in store.cancel(id: id) },
+            sounds: .shared,
             userDefaults: userDefaults,
             storeLock: noLock,
             applyLock: noLock,
