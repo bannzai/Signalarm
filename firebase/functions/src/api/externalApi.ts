@@ -414,7 +414,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           deviceReports: {},
           // 前の登録の配送結果を新しい登録のものとして GET /v1/alarms に見せないため。
           // 直後の recordDelivery が失敗した時に、前の push の成否で新しい登録が説明されるのを防ぐ
-          delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+          delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [], generation },
           suppressedByQuietHours,
           deliveredToDevices,
           ...pendingCancel,
@@ -434,7 +434,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         updatedAt: Timestamp.fromDate(now),
         generation,
         expiresAt: expiresAtOf(now, fireAt),
-        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [], generation },
         deviceReports: {},
         suppressedByQuietHours,
         deliveredToDevices,

@@ -371,7 +371,8 @@ function deliveryRecordOf(deps: Deps, { delivery, state }: CurrentDelivery): Ala
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
  * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
- * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (sentAt が null か、配送結果の世代が送った状態の世代より前) の時は書く。
+ * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (配送結果の世代が送った状態の世代より前か、未配送で、その登録の世代が送った状態の世代以前) の時は書く。
+ * 未配送の世代も比べるのは、別の内容への登録し直しを挟んで同じ内容に戻った時に、先の登録の結果を後の登録のものとして書かないため。
  * 端末の登録し直しでの送り直し (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、
  * この登録の結果がどの要求からも記録されず、同じ内容の再送では前の配送結果が残る。
  * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
@@ -385,10 +386,14 @@ export async function recordDelivery(deps: Deps, uid: string, alarmID: string, d
     }
     const recorded = current.get("delivery") as AlarmDelivery;
     const recordedGeneration = recorded.generation ?? recorded.sentAt;
+    const deliveredMillis = delivered.state.generation.toMillis();
+    const isRecordedEarlier =
+      recordedGeneration === null ||
+      recordedGeneration.toMillis() < deliveredMillis ||
+      (recorded.sentAt === null && recordedGeneration.toMillis() === deliveredMillis);
     const update = {
       ...(generationOf(current).isEqual(delivered.state.generation) ||
-      ((recordedGeneration === null || recordedGeneration.toMillis() < delivered.state.generation.toMillis()) &&
-        hasSameContent(alarmStateOf(current), delivered.state))
+      (isRecordedEarlier && hasSameContent(alarmStateOf(current), delivered.state))
         ? { delivery: deliveryRecordOf(deps, delivered) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),

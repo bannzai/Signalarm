@@ -423,7 +423,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertFalse(isApplied)
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
 
-        generations.revert(record: newer, previous: nil)
+        generations.revert(record: newer, previous: nil, isRegistered: { false })
         store.alarms = [:]
         await AlarmKitScheduler.confirmAppCancel(id: id, generation: generation, dependencies: dependencies)
         XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(1200))
@@ -453,10 +453,57 @@ final class AlarmKitSchedulerTests: XCTestCase {
             throw FakeAlarmStore.Failure.unavailable
         }
 
-        let isApplied = try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
+        let isApplied = try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
 
         XCTAssertTrue(isApplied)
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.applied])
+    }
+
+    /// 世代の無い登録は、重なった別の登録の内容から戻せないため、同じ日時で登録済みでも、登録のエラーを失敗として投げて報告する
+    func testScheduleFailureWithoutGenerationIsReportedWhenAnotherAlarmIsRegistered() async throws {
+        let base = dependencies
+        var dependencies = base
+        dependencies.schedule = { id, fireDate, title, _ in
+            // 重なった、音を鳴らす別の登録が先に終わった形
+            try await base.schedule(id, fireDate, title, nil)
+            throw FakeAlarmStore.Failure.unavailable
+        }
+
+        do {
+            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), silent: true), dependencies: dependencies)
+            XCTFail("Expected the schedule error to be rethrown")
+        } catch {}
+
+        XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.failed])
+    }
+
+    /// 登録に失敗した後、記録を戻す前に、重なった同じ指示の送り直しが登録を終えたら、記録を戻さず、遅れて届いた古い取り消しを捨てる
+    func testFailedScheduleDoesNotRevertTheRecordOfAnOverlappingResendThatSucceeded() async throws {
+        let store = store!
+        let id = id
+        let fireDate = now.addingTimeInterval(600)
+        let isResendPending = OSAllocatedUnfairLock(initialState: false)
+        var overlapped = dependencies
+        overlapped.schedule = { _, _, _, _ in
+            isResendPending.withLock { $0 = true }
+            throw FakeAlarmStore.Failure.unavailable
+        }
+        overlapped.registeredAlarms = {
+            let alarms = try store.registeredAlarms()
+            // 登録のエラーの後に一覧を読んだ直後に、送り直しの登録が終わった形
+            if isResendPending.withLock({ isPending in defer { isPending = false }; return isPending }) {
+                store.alarms[id] = .init(fireDate: fireDate, title: "Deploy finished", isAlerting: false)
+            }
+            return alarms
+        }
+        do {
+            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: fireDate, generation: "2026-09-03T06:00:00.124Z"), dependencies: overlapped)
+            XCTFail("Expected the schedule error to be rethrown")
+        } catch {}
+
+        try await AlarmKitScheduler.apply(cancelRequest(generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, fireDate)
     }
 
     /// 前の登録を取り消せずに残っている時は、同じ日時でも、登録のエラーを失敗として投げる (音の有無などの変更は反映されていないため)
@@ -490,7 +537,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
             try await schedule(id, fireDate, title, soundFileName)
             if isRestoring.withLock({ $0 }), fireDate == newer.fireDate {
                 // 新しい登録を受けた側の失敗の処理が、ここで記録を戻す
-                generations.revert(record: generations.latest(id: id.uuidString)!, previous: previous)
+                generations.revert(record: generations.latest(id: id.uuidString)!, previous: previous, isRegistered: { false })
             }
         }
 
@@ -531,7 +578,7 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let generations = generations!
         let request = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
         try await AlarmKitScheduler.apply(request, dependencies: dependenciesInterruptingOlderSchedule { _ in
-            generations.revert(record: generations.latest(id: request.id.uuidString)!, previous: nil)
+            generations.revert(record: generations.latest(id: request.id.uuidString)!, previous: nil, isRegistered: { false })
         })
 
         XCTAssertEqual(generations.latest(id: id.uuidString)?.date, request.generation)
@@ -547,13 +594,13 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertNil(generations.save(record: other, now: now))
         XCTAssertEqual(generations.save(record: failed, now: now), previous)
 
-        generations.revert(record: failed, previous: previous)
+        generations.revert(record: failed, previous: previous, isRegistered: { false })
         XCTAssertEqual(generations.latest(id: previous.id), previous)
         XCTAssertEqual(generations.latest(id: other.id), other)
 
         let replaced = AlarmGenerationStore.Record.cancel(generation: now.addingTimeInterval(3), id: id)
         _ = generations.save(record: replaced, now: now)
-        generations.revert(record: failed, previous: previous)
+        generations.revert(record: failed, previous: previous, isRegistered: { false })
         XCTAssertEqual(generations.latest(id: previous.id), replaced)
     }
 

@@ -4380,6 +4380,41 @@ describe("トークンの失効とアラームの取り消し", () => {
     ).toMatchObject({ successCount: 0, failureCount: 1 });
   });
 
+  it("別の時刻への登録し直しを挟んで同じ内容に戻した後に、先の登録の配送結果が遅れて届いても、後の登録の結果として記録しない", async () => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 1000));
+    await reschedule(issued.token, alarmID, LATER_FIRE_AT);
+    context.setNow(new Date(TEST_NOW.getTime() + 2000));
+    let deliveryBeforeOwnResult: unknown;
+    interruptNextPush(async () => {
+      await recordDelivery(context.deps, context.uid, alarmID, {
+        state: {
+          status: "scheduled",
+          fireAt: FIRE_AT,
+          title: "Deploy finished",
+          silent: false,
+          sound: null,
+          tokenID: issued.id,
+          suppressedByQuietHours: false,
+          deliveredToDevices: true,
+          generation: Timestamp.fromDate(TEST_NOW),
+        },
+        delivery: { successCount: 1, failureCount: 0, errors: [], deliveredFCMTokens: ["fcm-token-a"], unregisteredFCMTokens: [] },
+        pushes: [],
+        superseded: [],
+        reachedAttemptLimit: false,
+      });
+      deliveryBeforeOwnResult = (await alarmSnapshot(alarmID)).get("delivery");
+    });
+
+    await reschedule(issued.token, alarmID, FIRE_AT);
+
+    expect(deliveryBeforeOwnResult).toMatchObject({ sentAt: null, successCount: 0 });
+    expect((await alarmSnapshot(alarmID)).get("delivery")).toMatchObject({ successCount: 1, failureCount: 0 });
+  });
+
   it("送り直した取り消しが届かず、結果を書く直前にさらに別の要求が書き換えても、端末に残り得る登録の時刻を未達に残す", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueQuietToken();

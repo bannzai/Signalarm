@@ -10,8 +10,8 @@ export const alarmDeliverySchema = z.object({
   failureCount: z.number().int().nonnegative(),
   errors: z.array(z.string()),
   /**
-   * この配送結果を得た指示の世代 (送った時のアラームの generation)。
-   * 既存ドキュメントと、まだ配送していないアラームには無いフィールドのため optional。無い時は sentAt を世代の代わりに使う
+   * この配送結果を得た指示の世代 (送った時のアラームの generation)。未配送 (sentAt が null) では、これから配送する登録の世代。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は sentAt を世代の代わりに使う
    */
   generation: timestampSchema.optional(),
 });

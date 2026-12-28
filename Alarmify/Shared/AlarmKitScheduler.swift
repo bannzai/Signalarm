@@ -114,12 +114,14 @@ enum AlarmKitScheduler {
             let previous = record.flatMap { dependencies.generations.save(record: $0, now: dependencies.now()) }
             if let record, let previous, record.date < previous.date { return false }
             do {
-                try await reflect(id: request.id, action: request.action, fireDate: request.fireDate, title: request.title, silent: request.silent, soundName: request.soundName, tokenID: request.tokenID, dependencies: dependencies)
+                try await reflect(id: request.id, action: request.action, fireDate: request.fireDate, title: request.title, silent: request.silent, soundName: request.soundName, tokenID: request.tokenID, hasGeneration: record != nil, dependencies: dependencies)
             } catch {
                 if let record, await reflectNewerInstruction(record: record, id: request.id, dependencies: dependencies) { return false }
                 report(id: request.id, action: request.action, fireDate: request.fireDate, error: error, dependencies: dependencies)
                 if let record, record.action == .schedule {
-                    dependencies.generations.revert(record: record, previous: previous)
+                    dependencies.generations.revert(record: record, previous: previous) {
+                        (try? dependencies.registeredAlarms())?.contains { $0.id == request.id && $0.fixedFireDate == request.fireDate } == true
+                    }
                 }
                 throw error
             }
@@ -134,11 +136,12 @@ enum AlarmKitScheduler {
     }
 
     /// 新旧を比べずに 1 件の指示を AlarmKit に反映する。fireDate の無い登録は何もしない
-    private static func reflect(id: UUID, action: AlarmRequest.Action, fireDate: Date?, title: String?, silent: Bool, soundName: String?, tokenID: String?, dependencies: AlarmSchedulerDependencies) async throws {
+    /// - Parameter hasGeneration: 世代のある指示か
+    private static func reflect(id: UUID, action: AlarmRequest.Action, fireDate: Date?, title: String?, silent: Bool, soundName: String?, tokenID: String?, hasGeneration: Bool, dependencies: AlarmSchedulerDependencies) async throws {
         switch action {
         case .schedule:
             guard let fireDate else { return }
-            try await schedule(id: id, fireDate: fireDate, title: title, silent: silent, soundName: soundName, tokenID: tokenID, dependencies: dependencies)
+            try await schedule(id: id, fireDate: fireDate, title: title, silent: silent, soundName: soundName, tokenID: tokenID, acceptsOverlappingRegistration: hasGeneration, dependencies: dependencies)
         case .cancel:
             try cancel(id: id, dependencies: dependencies)
         }
@@ -152,7 +155,7 @@ enum AlarmKitScheduler {
         var reflected = record
         while let latest = dependencies.generations.latest(id: record.id), latest.date > reflected.date {
             do {
-                try await reflect(id: id, action: latest.action, fireDate: latest.fireDate, title: latest.title, silent: latest.silent, soundName: latest.soundName, tokenID: latest.tokenID, dependencies: dependencies)
+                try await reflect(id: id, action: latest.action, fireDate: latest.fireDate, title: latest.title, silent: latest.silent, soundName: latest.soundName, tokenID: latest.tokenID, hasGeneration: true, dependencies: dependencies)
                 _ = dependencies.generations.save(record: latest, now: dependencies.now())
                 report(id: id, action: latest.action, fireDate: latest.fireDate, error: nil, dependencies: dependencies)
             } catch {
@@ -197,12 +200,14 @@ enum AlarmKitScheduler {
     /// 登録の前に発火済み・過去日時のアラームを整理し、外部サービスからの登録で AlarmKit の件数上限に達しにくくする
     /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
     /// 未来のアラームを勝手に消して枠を作ることはしない。
-    /// 登録がエラーでも、取り消して無くなった id が同じ日時で登録されていれば、重なった別の反映が登録し終えたものとして投げない
     /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
     /// - Parameter silent: 音を鳴らさないか。既定の false は、アプリ内のテストアラームがアプリの既定の音を試すためのもの。true なら `soundName` より優先する
     /// - Parameter soundName: API の要求が指定した音の名前。既定の nil は、アプリ内からの登録に指定が無いため
     /// - Parameter tokenID: アラームを登録した API トークンの id。既定の nil は、アプリ内からの登録がトークンを使わないため
-    static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, soundName: String? = nil, tokenID: String? = nil, dependencies: AlarmSchedulerDependencies = .live) async throws {
+    /// - Parameter acceptsOverlappingRegistration: 登録がエラーでも、取り消して無くなった id が同じ日時で登録されていれば、重なった別の反映が登録し終えたものとして投げないか。
+    ///   AlarmKit の一覧からはタイトルと音が分からないため、違う内容の登録だった時に世代の比較で最後の指示の内容へ戻せる、世代のある指示だけ true にする。
+    ///   既定の false は、アプリ内からの登録が毎回新しい id を使い、ほかの登録と重ならないため
+    static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, soundName: String? = nil, tokenID: String? = nil, acceptsOverlappingRegistration: Bool = false, dependencies: AlarmSchedulerDependencies = .live) async throws {
         let titles = AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         // 一覧の取得に失敗しても登録は進める (整理は次の登録で再試行できる)
         if let alarms = try? dependencies.registeredAlarms() {
@@ -217,7 +222,7 @@ enum AlarmKitScheduler {
         do {
             try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle, silent ? silentSoundFileName : dependencies.sounds.fileName(requestedName: soundName, tokenID: tokenID))
         } catch {
-            guard isRemoved, (try? dependencies.registeredAlarms())?.contains(where: { $0.id == id && $0.fixedFireDate == fireDate }) == true else { throw error }
+            guard acceptsOverlappingRegistration, isRemoved, (try? dependencies.registeredAlarms())?.contains(where: { $0.id == id && $0.fixedFireDate == fireDate }) == true else { throw error }
         }
         // タイトル無しで登録し直した時に、前の登録のタイトルを残さない
         if let title {

@@ -68,10 +68,13 @@ struct AlarmGenerationStore: Sendable {
 
     /// 反映できなかった指示 record の記録を、記録する前の previous (nil なら記録なし) に戻す。
     /// 記録の世代が record と違う時は、別の指示が書き換えた後なので何もしない
-    func revert(record: Record, previous: Record?) {
+    /// - Parameter isRegistered: record の id と日時のアラームが登録済みか。true なら、重なった同じ指示の送り直しなどが登録し終えているため戻さない。
+    ///   登録を終えた側は後から `save` で記録し直すので、記録のロックの中で確かめれば、登録がこの確認の前でも後でも記録が残る
+    func revert(record: Record, previous: Record?, isRegistered: () -> Bool) {
         lock.withLock {
             guard var records = try? readRecords(),
-                  let index = records.firstIndex(where: { $0.id == record.id && $0.date == record.date }) else { return }
+                  let index = records.firstIndex(where: { $0.id == record.id && $0.date == record.date }),
+                  !isRegistered() else { return }
             records.remove(at: index)
             if let previous {
                 records.append(previous)
