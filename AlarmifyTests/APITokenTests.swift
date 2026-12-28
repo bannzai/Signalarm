@@ -62,6 +62,76 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
+    /// 最初のトークンを作るよう促す表示は、一覧が空だと取得できた時だけ出す。取得が済む前と、取得に失敗した時は、トークンが無いとは限らないため出さない
+    @MainActor
+    func testFirstTokenPromptAppearsOnlyAfterAnEmptyListIsFetched() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        let failedLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+        client.failAPITokens()
+        await failedLoad.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        let emptyLoad = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await emptyLoad.value
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        let failedReload = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await failedReload.value
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
+    /// 最初のトークンを発行したら、発行直後のカードが出ている間も、閉じて一覧にトークンがある間も促さず、失効して 0 件に戻ったらまた促す
+    @MainActor
+    func testFirstTokenPromptIsHiddenFromIssueUntilTheLastTokenIsRevoked() async throws {
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), secretStoreOverride: inMemorySecretStore())
+        await model.load()
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+
+        await model.issue(name: "")
+        XCTAssertNotNil(model.issued)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        model.dismissIssued()
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+
+        await model.revoke(id: try XCTUnwrap(model.tokens.first).id, cancelsAlarms: false)
+        XCTAssertTrue(model.showsFirstTokenPrompt)
+    }
+
+    /// 発行の後の一覧の取得に失敗したら、発行直後のカードを閉じても、発行済みのトークンが無いかのように促さない
+    @MainActor
+    func testFirstTokenPromptStaysHiddenWhenTheListFailsAfterIssuing() async throws {
+        let client = OrderedResponseAPIClient()
+        let model = APITokenModel(session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)), clientOverride: client, secretStoreOverride: inMemorySecretStore())
+        let load = Task { await model.load() }
+        try await client.waitForPendingAPITokens(count: 1)
+        client.respondAPITokens([])
+        await load.value
+
+        let issue = Task { await model.issue(name: "") }
+        try await client.waitForPendingIssues(count: 1)
+        client.respondIssue(IssuedAPIToken(
+            token: APIToken(id: "tok_1", name: "Signalarm", prefix: "alm_1", createdAt: Date(timeIntervalSince1970: 0), lastUsedAt: nil, quietHours: nil),
+            secret: "alm_1_secret"
+        ))
+        try await client.waitForPendingAPITokens(count: 1)
+        client.failAPITokens()
+        await issue.value
+        model.dismissIssued()
+
+        XCTAssertTrue(model.tokens.isEmpty)
+        XCTAssertFalse(model.showsFirstTokenPrompt)
+    }
+
     /// 発行直後の平文は、そのトークンにだけ返す (別のトークンのカードに出さない)
     @MainActor
     func testIssuedSecretIsNotReturnedForAnotherToken() async throws {

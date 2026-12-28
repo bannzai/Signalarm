@@ -1070,16 +1070,6 @@
         }
       }
     },
-    "No tokens yet" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "トークンはまだありません"
-          }
-        }
-      }
-    },
     "No upcoming alarm" : {
       "localizations" : {
         "ja" : {
@@ -1932,7 +1922,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」は値の入力を求めるので、トークンがシェルの履歴に残りません"
+            "value" : "API トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」は値の入力を求めるので、API トークンがシェルの履歴に残りません"
           }
         }
       }
@@ -3598,6 +3588,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以前のレシピを設定済みなら、`secrets.yaml` に `signalarm_authorization` を足し、`rest_command:` のキーをもう 1 つ足さずに既存のキーの下へ `signalarm_alarm` を足します。呼び出すオートメーションをすべて直すまで `alarmify_` の項目は残します。"
+          }
+        }
+      }
+    },
+    "Shortcuts" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカット"
+          }
+        }
+      }
+    },
+    "API token (paste at the prompt)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API トークン (入力を求められたら貼り付け)"
+          }
+        }
+      }
+    },
+    "Create your first token" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初のトークンを作りましょう"
+          }
+        }
+      }
+    },
+    "You can issue it without a name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前は付けなくても発行できます"
           }
         }
       }

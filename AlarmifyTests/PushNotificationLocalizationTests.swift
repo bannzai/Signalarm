@@ -74,6 +74,22 @@ final class EnglishDisplayLocalizationTests: XCTestCase {
     }
 }
 
+/// 連携レシピの見出しのうち、表示言語ごとに変わる 2 つを、ビルドしたアプリのバンドルが引けることのテスト
+final class IntegrationRecipeLocalizationTests: XCTestCase {
+    /// 日本語では訳した見出し、英語では原文のままの見出しに引けること
+    func testRecipeHeadingsFollowTheDisplayLanguage() throws {
+        let japanese = try XCTUnwrap(localizationBundle(language: "ja"))
+        let english = try XCTUnwrap(localizationBundle(language: "en"))
+        for (key, japaneseHeading) in [
+            "Shortcuts": "ショートカット",
+            "API token (paste at the prompt)": "API トークン (入力を求められたら貼り付け)",
+        ] {
+            XCTAssertEqual(japanese.localizedString(forKey: key, value: nil, table: "Localizable"), japaneseHeading)
+            XCTAssertEqual(english.localizedString(forKey: key, value: nil, table: "Localizable"), key)
+        }
+    }
+}
+
 /// アプリのバンドルのうち、language の lproj だけを読むバンドル。lproj が無ければ nil
 private func localizationBundle(language: String) -> Bundle? {
     Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))

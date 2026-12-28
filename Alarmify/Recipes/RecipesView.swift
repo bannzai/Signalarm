@@ -28,7 +28,7 @@ struct RecipesView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(verbatim: recipe.displayName)
+                                    recipe.displayName
                                         .font(.headline)
                                         .foregroundStyle(Color.paper)
                                     recipe.summary
@@ -122,7 +122,7 @@ struct RecipeDetailView: View {
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
 
                 ForEach(Array(recipe.snippets(apiToken: apiToken, backend: backend).enumerated()), id: \.element.id) { index, snippet in
-                    // スニペットの見出しはファイル名・設定項目名 (翻訳しない。パスの大文字小文字を保つため大文字化もしない)
+                    // 見出しは `Snippet.label` が表示言語の文を持つためそのまま出す。ファイル名・パスの大文字小文字を保つため大文字化もしない
                     SectionHeader(Text(verbatim: snippet.label), uppercase: false)
                     // YAML や JSON はインデントが意味を持つため折り返さず、横スクロールで見せる
                     CodeBlock(code: snippet.body, wraps: false, copyIdentifier: "recipe_copy_\(recipe.rawValue)_\(index)")
@@ -132,7 +132,7 @@ struct RecipeDetailView: View {
             .padding(.bottom, 24)
         }
         .screenBackground()
-        .navigationTitle(Text(verbatim: recipe.displayName))
+        .navigationTitle(recipe.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -147,15 +147,16 @@ struct RecipeDetailView: View {
 }
 
 extension IntegrationRecipe {
-    /// 連携先の名称 (固有名詞のため翻訳しない)
-    var displayName: String {
+    /// 連携先の名称。製品名は翻訳せず、iOS が表示言語ごとに名前を変えるショートカットだけを翻訳する
+    var displayName: Text {
         switch self {
-        case .shell: "cron / shell"
-        case .githubActions: "GitHub Actions"
-        case .homeAssistant: "Home Assistant"
-        case .shortcuts: "Shortcuts"
-        case .grafana: "Grafana"
-        case .uptimeKuma: "Uptime Kuma"
+        case .shell: Text(verbatim: "cron / shell")
+        case .githubActions: Text(verbatim: "GitHub Actions")
+        case .homeAssistant: Text(verbatim: "Home Assistant")
+        // ja: ショートカット
+        case .shortcuts: Text("Shortcuts")
+        case .grafana: Text(verbatim: "Grafana")
+        case .uptimeKuma: Text(verbatim: "Uptime Kuma")
         }
     }
 
@@ -195,7 +196,7 @@ extension IntegrationRecipe {
             ]
         case .githubActions:
             [
-                // ja: トークンをリポジトリの secret `SIGNALARM_TOKEN` に登録します。`gh secret set` はプロンプトでトークンを貼り付けるため、シェルの履歴に残りません
+                // ja: API トークンをリポジトリの secret「SIGNALARM_TOKEN」に登録します。「gh secret set」は値の入力を求めるので、API トークンがシェルの履歴に残りません
                 Text("Store the token as the repository secret 'SIGNALARM_TOKEN'. 'gh secret set' prompts for the value, so the token stays out of your shell history."),
                 // ja: workflow の末尾にステップを追加します。`if: always()` で失敗時にも鳴り、`if: failure()` なら失敗時だけ鳴ります
                 Text("Add the step at the end of the job. 'if: always()' also rings after a failure; 'if: failure()' rings only when something broke."),

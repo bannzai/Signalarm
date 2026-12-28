@@ -1,7 +1,7 @@
 import Foundation
 
 /// 連携先ごとのセットアップ用スニペット。docs/recipes/ と同じ内容をアプリ内で表示し、API トークンを埋め込んだ状態でコピーできるようにする。
-/// 表示名・手順の文言は View 側で持ち、ここには翻訳しない技術的な内容 (コマンド・設定ファイル・URL) だけを置く
+/// 表示名・手順の文言は View 側で持ち、ここには技術的な内容 (コマンド・設定ファイル・URL) とその見出しを置く
 enum IntegrationRecipe: String, CaseIterable, Identifiable {
     case shell
     case githubActions
@@ -10,8 +10,9 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
     case grafana
     case uptimeKuma
 
-    /// コピー対象のスニペット 1 つ。label はファイル名や設定項目名などの翻訳しない識別子
+    /// コピー対象のスニペット 1 つ
     struct Snippet: Identifiable, Equatable {
+        /// 見出し。コマンド名・ファイル名・設定項目名はどの言語でも同じで、説明の文は表示言語に翻訳済みの文を持つ
         var label: String
         var body: String
 
@@ -83,7 +84,8 @@ enum IntegrationRecipe: String, CaseIterable, Identifiable {
                 Snippet(label: "gh secret set", body: """
                 gh secret set SIGNALARM_TOKEN
                 """),
-                Snippet(label: "API token (paste at the prompt)", body: Self.apiTokenMarker),
+                // ja: API トークン (入力を求められたら貼り付け)
+                Snippet(label: String(localized: "API token (paste at the prompt)"), body: Self.apiTokenMarker),
                 Snippet(label: ".github/workflows/deploy.yml", body: """
                       - name: Ring my iPhone
                         if: always()

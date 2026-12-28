@@ -15,6 +15,9 @@ final class APITokenModel {
     private let urlSession: URLSession
 
     private(set) var tokens: [APIToken] = []
+    /// `tokens` が、サーバーから取得できた今の一覧か。取得が済むまでと、取得の失敗・発行で今の一覧と言えなくなった間は false。
+    /// `tokens` が空の時に、トークンが無いのか、まだ分からないのかを見分けるために持つ
+    private var tokensFetched = false
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
     /// 操作ごとに数え、先に終わった操作が、まだ実行中の別の操作を終わったことにしないようにする
     private var runningOperationCount = 0
@@ -76,6 +79,11 @@ final class APITokenModel {
         runningOperationCount > 0
     }
 
+    /// 最初のトークンを作るよう促す空の状態を出すか。トークンが 1 つも無いと取得できていて、発行直後のトークンのカードが出ていない時だけ true
+    var showsFirstTokenPrompt: Bool {
+        tokensFetched && tokens.isEmpty && issued == nil
+    }
+
     /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
     private var client: AlarmifyAPIClient {
         clientOverride ?? session.client
@@ -125,6 +133,7 @@ final class APITokenModel {
             }
             errorMessage = nil
         } catch {
+            tokensFetched = false
             errorMessage = error.localizedDescription
         }
     }
@@ -139,6 +148,7 @@ final class APITokenModel {
             let fetchedTokens = try await client.apiTokens()
             if tokensMutationCount == mutationCountAtStart {
                 tokens = fetchedTokens
+                tokensFetched = true
                 return
             }
         }
@@ -154,6 +164,7 @@ final class APITokenModel {
             issued = issuedToken
             secretStore.save(issuedToken.secret, issuedToken.token.id)
             tokensMutationCount += 1
+            tokensFetched = false
             try await reloadTokens()
             errorMessage = nil
         } catch {
