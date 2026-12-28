@@ -13,6 +13,8 @@ final class APITokenModel {
     private let secretStoreOverride: APITokenSecretStore?
     /// 試しの送信 (`sendUsageExample`) で外部サービス向け API へ送る通信。テストは応答を差し替えられる設定の URLSession を渡す
     private let urlSession: URLSession
+    /// トークンごとの音の割り当ての保存先。失効したトークンの割り当てを消す
+    private let soundStore: AlarmSoundStore
 
     private(set) var tokens: [APIToken] = []
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
@@ -43,12 +45,13 @@ final class APITokenModel {
     /// (既定値に `.shared` を直接書くと、既定値が nonisolated な文脈で評価されて main actor 隔離の警告になる)。
     /// `clientOverride` の既定の nil は、画面が使う本来の呼び出し口 (`session.client`) を選ぶ値。
     /// `secretStoreOverride` の既定の nil は、設定に応じた置き場 (`secretStore`) を選ぶ値。
-    /// `urlSession` の既定は共有の URLSession
-    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil, secretStoreOverride: APITokenSecretStore? = nil, urlSession: URLSession = .shared) {
+    /// `urlSession` の既定は共有の URLSession。`soundStore` の既定は、アラームの登録が読むのと同じ保存先
+    init(session: AccountSession? = nil, clientOverride: AlarmifyAPIClient? = nil, secretStoreOverride: APITokenSecretStore? = nil, urlSession: URLSession = .shared, soundStore: AlarmSoundStore = .shared) {
         self.session = session ?? .shared
         self.clientOverride = clientOverride
         self.secretStoreOverride = secretStoreOverride
         self.urlSession = urlSession
+        self.soundStore = soundStore
     }
 
     /// 平文の置き場。通信をスタブに差し替えている間は保存しない (開発者メニューで切り替わるため、保持せず毎回選ぶ)
@@ -236,6 +239,7 @@ final class APITokenModel {
         // 失効させたトークンの平文を表示にも端末にも残さない
         if issued?.token.id == id { issued = nil }
         secretStore.delete(id)
+        soundStore.setName(name: nil, tokenID: id)
         tokensMutationCount += 1
         let cancelErrorMessage = cancelsAlarms ? await cancelRemainingAlarms(tokenID: id) : nil
         do {

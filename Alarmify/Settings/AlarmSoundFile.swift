@@ -21,6 +21,7 @@ enum AlarmSoundFile {
                 AVFormatIDKey: kAudioFormatLinearPCM,
                 AVSampleRateKey: source.processingFormat.sampleRate,
                 AVNumberOfChannelsKey: source.processingFormat.channelCount,
+                // 16 bit: 音の文書が受け付けると書くリニア PCM のうち、同梱の SilentAlarm.caf と同じ深さ。simulator でこの形の音を AlarmKit が読み込んだ (2026-12-28)
                 AVLinearPCMBitDepthKey: 16,
                 AVLinearPCMIsFloatKey: false,
             ])
@@ -37,7 +38,8 @@ enum AlarmSoundFile {
         return destinationURL
     }
 
-    /// 元のファイル名から作る、音の名前の入力欄の初期値。使えない文字は `_` に置き換え、使える文字が 1 つも無ければ空文字
+    /// 元のファイル名から作る、音の名前の入力欄の初期値。使えない文字は `_` に置き換えて前後の `_` を除き、
+    /// `AlarmSoundStore.maximumNameLength` で切る。使える文字が 1 つも無ければ空文字
     static func suggestedName(sourceURL: URL) -> String {
         String(
             String(sourceURL.deletingPathExtension().lastPathComponent.map { AlarmSoundStore.isValidName(name: String($0)) ? $0 : "_" })

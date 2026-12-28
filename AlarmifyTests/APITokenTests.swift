@@ -62,6 +62,30 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
+    /// 失効すると、そのトークンの音の割り当てだけを端末から消す
+    @MainActor
+    func testRevokeRemovesTheSoundAssignment() async throws {
+        let soundStore = AlarmSoundStore(
+            userDefaults: try XCTUnwrap(UserDefaults(suiteName: "APITokenTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: FileManager.default.temporaryDirectory
+        )
+        let model = APITokenModel(
+            session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)),
+            secretStoreOverride: inMemorySecretStore(),
+            soundStore: soundStore
+        )
+        await model.issue(name: "")
+        let tokenID = try XCTUnwrap(model.issued).token.id
+        soundStore.setName(name: "my_voice", tokenID: tokenID)
+        soundStore.setName(name: "my_voice", tokenID: "another")
+
+        await model.revoke(id: tokenID, cancelsAlarms: false)
+
+        XCTAssertNil(soundStore.name(tokenID: tokenID))
+        XCTAssertEqual(soundStore.name(tokenID: "another"), "my_voice")
+    }
+
     /// 発行直後の平文は、そのトークンにだけ返す (別のトークンのカードに出さない)
     @MainActor
     func testIssuedSecretIsNotReturnedForAnotherToken() async throws {

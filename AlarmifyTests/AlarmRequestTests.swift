@@ -38,6 +38,7 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertEqual(withSound.soundName, "my_voice")
         XCTAssertEqual(withSound.tokenID, "t1")
         XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload.merging(["sound": 1]) { $1 })).soundName)
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload.merging(["token_id": 1]) { $1 })).tokenID)
     }
 
     func testCancelRequestDoesNotRequireFireDate() {

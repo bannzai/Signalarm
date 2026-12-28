@@ -197,43 +197,6 @@ struct APITokenView: View {
         tokenSoundNames = model.tokens.reduce(into: [:]) { $0[$1.id] = AlarmSoundStore.shared.name(tokenID: $1.id) }
     }
 
-    /// トークンごとの音の行の見出し
-    private var soundLabel: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "speaker.wave.2")
-                .foregroundStyle(Color.paperTertiary)
-            // ja: アラーム音
-            Text("Alarm sound")
-                .font(.subheadline)
-                .foregroundStyle(Color.paper)
-        }
-    }
-
-    /// トークンに割り当てる音の選択。選ぶとすぐに保存する
-    private func soundPicker(token: APIToken) -> some View {
-        Picker(selection: Binding(
-            get: { tokenSoundNames[token.id] },
-            set: { name in
-                AlarmSoundStore.shared.setName(name: name, tokenID: token.id)
-                reloadSounds()
-            }
-        )) {
-            // ja: アプリの既定
-            Text("App default").tag(String?.none)
-            ForEach(soundNames, id: \.self) { name in
-                // 名前は利用者が付けた値のため翻訳しない
-                Text(verbatim: name).tag(String?.some(name))
-            }
-        } label: {
-            // ja: アラーム音
-            Text("Alarm sound")
-        }
-        .labelsHidden()
-        // 値が 2 行に折れて下の枠に重なるのを防ぐ。画面の幅より長い名前は末尾を省く
-        .lineLimit(1)
-        .accessibilityIdentifier("api_token_sound_\(token.id)")
-    }
-
     /// 発行直後だけ出す平文のカード
     private func issuedCard(_ issued: IssuedAPIToken) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -342,20 +305,13 @@ struct APITokenView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
-            if !soundNames.isEmpty {
-                // 大きい文字や長い名前で横に並ばない時は、選んだ音の名前を見出しの下に出す
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        soundLabel
-                        Spacer(minLength: 8)
-                        soundPicker(token: token)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        soundLabel
-                        soundPicker(token: token)
-                    }
+            APITokenSoundRow(soundNames: soundNames, tokenID: token.id, selectedName: Binding(
+                get: { tokenSoundNames[token.id] },
+                set: { name in
+                    AlarmSoundStore.shared.setName(name: name, tokenID: token.id)
+                    reloadSounds()
                 }
-            }
+            ))
             if let copySecret = model.tokenCardCopySecret(token: token) {
                 // ja: トークンをコピー
                 CopyButton(title: Text("Copy token"), style: SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight)) {
@@ -389,6 +345,64 @@ struct APITokenView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// トークンのカードに出す、そのトークンのアラーム音を選ぶ行。選べる音が無い時は何も出さない
+struct APITokenSoundRow: View {
+    /// この iPhone に登録したアラーム音の名前
+    let soundNames: [String]
+    /// 音を選ぶトークンの id
+    let tokenID: String
+    /// トークンに割り当てた音の名前。nil はアプリの既定
+    @Binding var selectedName: String?
+
+    var body: some View {
+        if !soundNames.isEmpty {
+            // 大きい文字や長い名前で横に並ばない時は、選んだ音の名前を見出しの下に出す
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    label
+                    Spacer(minLength: 8)
+                    picker
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    label
+                    picker
+                }
+            }
+        }
+    }
+
+    /// 行の見出し
+    private var label: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "speaker.wave.2")
+                .foregroundStyle(Color.paperTertiary)
+            // ja: アラーム音
+            Text("Alarm sound")
+                .font(.subheadline)
+                .foregroundStyle(Color.paper)
+        }
+    }
+
+    /// 割り当てる音の選択
+    private var picker: some View {
+        Picker(selection: $selectedName) {
+            // ja: アプリの既定
+            Text("App default").tag(String?.none)
+            ForEach(soundNames, id: \.self) { name in
+                // 名前は利用者が付けた値のため翻訳しない
+                Text(verbatim: name).tag(String?.some(name))
+            }
+        } label: {
+            // ja: アラーム音
+            Text("Alarm sound")
+        }
+        .labelsHidden()
+        // 値が 2 行に折れて下の枠に重なるのを防ぐ。画面の幅より長い名前は末尾を省く
+        .lineLimit(1)
+        .accessibilityIdentifier("api_token_sound_\(tokenID)")
     }
 }
 

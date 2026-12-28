@@ -156,6 +156,41 @@ final class AlarmSoundStoreTests: XCTestCase {
         XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: empty)) { XCTAssertEqual($0 as? AlarmSoundError, .unreadableFile) }
     }
 
+    /// 選んだファイルを変換すると、読める音声と名前の案が返る。読めないファイルは理由を投げる
+    func testConvertedPendingFileHasTheAudioAndSuggestedName() async throws {
+        let source = try makeAudioFile(seconds: 1)
+        let converted = try await PendingAlarmSoundFile.converted(sourceURL: source)
+        let pendingFile = try XCTUnwrap(converted)
+        defer { try? FileManager.default.removeItem(at: pendingFile.url) }
+        XCTAssertGreaterThan(try AVAudioFile(forReading: pendingFile.url).length, 0)
+        XCTAssertEqual(pendingFile.suggestedName, AlarmSoundFile.suggestedName(sourceURL: source))
+
+        let text = directory.appending(path: "text.wav")
+        try Data("not audio".utf8).write(to: text)
+        do {
+            _ = try await PendingAlarmSoundFile.converted(sourceURL: text)
+            XCTFail("音声でないファイルを受け付けた")
+        } catch {
+            XCTAssertEqual(error as? AlarmSoundError, .unreadableFile)
+        }
+    }
+
+    /// 変換の間に画面を離れた (タスクが取り消された) 時は nil を返し、変換したファイルを一時ディレクトリに残さない
+    func testConvertedFileIsRemovedWhenCancelled() async throws {
+        let source = try makeAudioFile(seconds: 1)
+        /// 一時ディレクトリにある、変換したファイルの名前
+        func convertedFileNames() throws -> Set<String> {
+            Set(try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path(percentEncoded: false)).filter { $0.hasSuffix(".caf") })
+        }
+        let fileNamesBefore = try convertedFileNames()
+        let pendingFile = try await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await PendingAlarmSoundFile.converted(sourceURL: source)
+        }.value
+        XCTAssertNil(pendingFile)
+        XCTAssertEqual(try convertedFileNames(), fileNamesBefore)
+    }
+
     /// 元のファイル名から、登録に使える文字と長さだけの名前の案を作る
     func testSuggestedNameUsesOnlyAllowedCharacters() {
         for (fileName, expected) in [
