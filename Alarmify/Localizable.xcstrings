@@ -1,6 +1,106 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add an audio file" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声ファイルを追加"
+          }
+        }
+      }
+    },
+    "Add audio files up to 30 seconds long. They stay on this iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 秒までの音声ファイルを追加できます。ファイルはこの iPhone の中だけに保存されます。"
+          }
+        }
+      }
+    },
+    "Alarm sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラーム音"
+          }
+        }
+      }
+    },
+    "Alarms that use '%@' will ring with your other chosen sound or the standard sound." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を使うアラームは、ほかに選んだ音か標準の音で鳴ります。"
+          }
+        }
+      }
+    },
+    "API requests refer to the sound by this name. Use up to 64 letters, digits, hyphens, and underscores." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API のリクエストでこの名前を指定します。半角の英数字・ハイフン・アンダースコアで 64 文字まで使えます。"
+          }
+        }
+      }
+    },
+    "App default" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの既定"
+          }
+        }
+      }
+    },
+    "Choose an audio file that is 30 seconds or shorter" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 秒までの音声ファイルを選んでください"
+          }
+        }
+      }
+    },
+    "Default alarm sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定のアラーム音"
+          }
+        }
+      }
+    },
+    "Delete %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を削除"
+          }
+        }
+      }
+    },
+    "Delete this sound?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この音を削除しますか？"
+          }
+        }
+      }
+    },
     "Developer" : {
       "comment" : "設定画面末尾の開発者用セクションの見出し",
       "localizations" : {
@@ -14,6 +114,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開発者"
+          }
+        }
+      }
+    },
+    "In any recipe, add the name of a sound from 'Alarm sound' in Settings to the request, like %@, to ring that alarm with it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのレシピでも、設定の「アラーム音」で追加した音の名前を %@ のようにリクエストに足すと、そのアラームをその音で鳴らせます。"
+          }
+        }
+      }
+    },
+    "Name (e.g. my_voice)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前 (例: my_voice)"
+          }
+        }
+      }
+    },
+    "Name this sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音に名前を付ける"
+          }
+        }
+      }
+    },
+    "Sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音"
+          }
+        }
+      }
+    },
+    "Standard sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準の音"
+          }
+        }
+      }
+    },
+    "This file couldn't be read. Choose another audio file" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルを読み込めませんでした。別の音声ファイルを選んでください"
+          }
+        }
+      }
+    },
+    "To change the sound of a single alarm, send its name in the request, like %@. You can also pick a sound for each token in 'API tokens'." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストに %@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「API トークン」で選べます。"
           }
         }
       }
@@ -2289,6 +2459,16 @@
         }
       }
     },
+    "Use only letters, digits, hyphens, and underscores, up to 64 characters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前には半角の英数字・ハイフン・アンダースコアだけを、64 文字まで使えます"
+          }
+        }
+      }
+    },
     "Use Test on the contact point; your iPhone should ring within a minute." : {
       "localizations" : {
         "ja" : {
@@ -2351,6 +2531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年額"
+          }
+        }
+      }
+    },
+    "You already have a sound with this name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じ名前の音がすでにあります"
           }
         }
       }

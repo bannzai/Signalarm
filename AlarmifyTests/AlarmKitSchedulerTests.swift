@@ -22,13 +22,21 @@ final class AlarmKitSchedulerTests: XCTestCase {
         userDefaults.removePersistentDomain(forName: suiteName)
     }
 
+    /// 登録した音の保存先。ファイルの置き場はテストごとに空の一時ディレクトリ
+    private lazy var sounds = AlarmSoundStore(
+        userDefaults: userDefaults,
+        lock: noLock,
+        directory: FileManager.default.temporaryDirectory.appending(path: "AlarmKitSchedulerTests.\(UUID().uuidString)", directoryHint: .isDirectory)
+    )
+
     private var dependencies: AlarmSchedulerDependencies {
         let store = store!
         let now = now
         return AlarmSchedulerDependencies(
             registeredAlarms: { try store.registeredAlarms() },
-            schedule: { id, fireDate, title, silent in try await store.schedule(id: id, fireDate: fireDate, title: title, silent: silent) },
+            schedule: { id, fireDate, title, soundFileName in try await store.schedule(id: id, fireDate: fireDate, title: title, soundFileName: soundFileName) },
             cancel: { id in store.cancel(id: id) },
+            sounds: sounds,
             userDefaults: userDefaults,
             storeLock: noLock,
             now: { now }
@@ -84,16 +92,45 @@ final class AlarmKitSchedulerTests: XCTestCase {
     /// 音の有無は指示のとおりに渡し、同じ id の登録し直しで切り替わる
     func testSilentIsPassedToTheRegistrationAndReplacedByReschedule() async throws {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), silent: true), dependencies: dependencies)
-        XCTAssertEqual(store.alarms[id]?.silent, true)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, AlarmKitScheduler.silentSoundFileName)
 
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
-        XCTAssertEqual(store.alarms[id]?.silent, false)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, .some(nil))
     }
 
-    /// 音を鳴らさない登録だけが無音の音源を使い、それ以外は標準のアラーム音のまま
-    func testSoundIsTheSilentFileOnlyForSilentAlarms() {
-        XCTAssertEqual(AlarmKitScheduler.sound(silent: true), .named(AlarmKitScheduler.silentSoundFileName))
-        XCTAssertEqual(AlarmKitScheduler.sound(silent: false), .default)
+    /// push の指示から登録までを通して、無音 → 要求の指定 → トークンの割り当て → アプリの既定 → 標準の順で音を選ぶ
+    func testSoundPriorityFromThePayloadToTheRegistration() async throws {
+        addTeardownBlock { [directory = sounds.directory] in try? FileManager.default.removeItem(at: directory) }
+        for name in ["requested", "token", "default"] {
+            // 音の選び方だけを見るため、中身は音声でなくてよい
+            let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+            try Data(name.utf8).write(to: file)
+            try sounds.register(name: name, fileURL: file)
+        }
+        sounds.setDefaultName(name: "default")
+        sounds.setName(name: "token", tokenID: "t1")
+        let payload: [String: Any] = ["id": id.uuidString, "action": "schedule", "fire_at": ISO8601DateFormatter().string(from: now.addingTimeInterval(600))]
+
+        for (extra, expected) in [
+            (["silent": true, "sound": "requested", "token_id": "t1"], nil),
+            (["sound": "requested", "token_id": "t1"], "requested"),
+            (["sound": "missing", "token_id": "t1"], "token"),
+            (["token_id": "t1"], "token"),
+            (["sound": "missing", "token_id": "t2"], "default"),
+            // token_id と sound を送らない版のサーバーからの指示
+            ([:], "default"),
+        ] as [([String: Any], String?)] {
+            try await AlarmKitScheduler.apply(AlarmRequest(payload: payload.merging(extra) { $1 })!, dependencies: dependencies)
+            XCTAssertEqual(
+                store.alarms[id]?.soundFileName,
+                expected.map { sounds.fileName(requestedName: $0, tokenID: nil) } ?? AlarmKitScheduler.silentSoundFileName,
+                "\(extra)"
+            )
+        }
+
+        sounds.remove(name: "default")
+        try await AlarmKitScheduler.apply(AlarmRequest(payload: payload)!, dependencies: dependencies)
+        XCTAssertEqual(store.alarms[id]?.soundFileName, .some(nil))
     }
 
     /// 無音の音源は、アプリと、push を受けて登録する Notification Service Extension の両方のバンドルにあり、音を 1 つも含まない。
@@ -196,8 +233,8 @@ final class FakeAlarmStore: @unchecked Sendable {
         var fireDate: Date?
         var title: String
         var isAlerting: Bool
-        /// 音を鳴らさない登録か。既定の false は、音の有無を見ないテストが省けるようにするためのもの
-        var silent = false
+        /// 鳴らす音のファイル名。標準の音なら nil
+        var soundFileName: String?
     }
 
     /// `RegisteredAlarm` として整理ロジックへ渡す形
@@ -237,11 +274,11 @@ final class FakeAlarmStore: @unchecked Sendable {
         return alarms.map { Registered(id: $0.key, entry: $0.value) }
     }
 
-    func schedule(id: UUID, fireDate: Date, title: String, silent: Bool) async throws {
+    func schedule(id: UUID, fireDate: Date, title: String, soundFileName: String?) async throws {
         scheduleCount += 1
         if let scheduleError { throw scheduleError }
         if let maximumCount, alarms.count >= maximumCount { throw AlarmManager.AlarmError.maximumLimitReached }
-        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false, silent: silent)
+        alarms[id] = Entry(fireDate: fireDate, title: title, isAlerting: false, soundFileName: soundFileName)
     }
 
     func cancel(id: UUID) {

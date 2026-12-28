@@ -199,6 +199,25 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: NavigationStack { SettingsView() }, screenName: "settings", height: 1300)
     }
 
+    /// 音を 2 つ登録し、片方を既定にしたアラーム音の画面が基準画像と一致する
+    @Test func alarmSoundsMatchesBaseline() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "AppScreenSnapshotTests.\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = AlarmSoundStore(
+            userDefaults: try #require(UserDefaults(suiteName: "AppScreenSnapshotTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: directory
+        )
+        for name in ["my_voice", "server-down"] {
+            // 画面は名前だけを出すため、中身は音声でなくてよい
+            let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+            try Data(name.utf8).write(to: file)
+            try store.register(name: name, fileURL: file)
+        }
+        store.setDefaultName(name: "my_voice")
+        try await expectMatchesBaseline(content: NavigationStack { AlarmSoundsView(store: store) }, screenName: "alarm-sounds", height: 874)
+    }
+
     /// お問い合わせの画面が基準画像と一致する
     @Test func contactUsMatchesBaseline() async throws {
         AccountSession.shared.showSampleAccount(fixedNow: sampleDate)

@@ -28,6 +28,18 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertNil(AlarmRequest(payload: payload.merging(["silent": "yes"]) { $1 }))
     }
 
+    /// 音の名前とトークンの id は、無い指示 (今までの形) では nil、文字列でない時も指示を弾かず nil にする
+    func testSoundNameAndTokenIDAreOptional() throws {
+        let payload: [String: Any] = ["id": UUID().uuidString, "action": "schedule", "fire_at": "2026-09-03T07:00:00Z"]
+        let withoutSound = try XCTUnwrap(AlarmRequest(payload: payload))
+        XCTAssertNil(withoutSound.soundName)
+        XCTAssertNil(withoutSound.tokenID)
+        let withSound = try XCTUnwrap(AlarmRequest(payload: payload.merging(["sound": "my_voice", "token_id": "t1"]) { $1 }))
+        XCTAssertEqual(withSound.soundName, "my_voice")
+        XCTAssertEqual(withSound.tokenID, "t1")
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload.merging(["sound": 1]) { $1 })).soundName)
+    }
+
     func testCancelRequestDoesNotRequireFireDate() {
         let request = AlarmRequest(payload: ["id": id.uuidString, "action": "cancel"])
 
