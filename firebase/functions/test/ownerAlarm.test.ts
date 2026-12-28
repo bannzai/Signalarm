@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crashAlarmTitle, ringCrashAlarm } from "../src/lib/crashAlarm.js";
+import { crashAlarmTitle, ringCrashAlarm, type CrashAlarmEvent } from "../src/lib/crashAlarm.js";
 import { createOwnerAlarmRinger, ownerAlarmID, ownerAlarmTitle, ringOwnerAlarmSafely } from "../src/lib/ownerAlarm.js";
 import { createAlarmRequestSchema } from "../src/schema/request.js";
 
@@ -83,14 +83,9 @@ describe("運営者のアラーム", () => {
   });
 });
 
-/** 新しい fatal issue のイベントのうち、ringCrashAlarm が読む部分。issue が null のイベントは payload を持たない */
-function crashEvent(issue: { id: string; title: string } | null) {
-  return {
-    appId: "1:123:ios:abc",
-    data: issue
-      ? { createTime: "", endTime: "", payload: { issue: { ...issue, subtitle: "", appVersion: "1.0 (1)" } } }
-      : (undefined as never),
-  };
+/** 新しい fatal issue のイベントのうち、ringCrashAlarm が読む部分。issue が null の時は issue を持たないイベントを返す */
+function crashEvent(issue: { id: string; title: string } | null): CrashAlarmEvent {
+  return issue ? { appId: "1:123:ios:abc", data: { payload: { issue } } } : { appId: "1:123:ios:abc" };
 }
 
 describe("クラッシュのアラーム", () => {

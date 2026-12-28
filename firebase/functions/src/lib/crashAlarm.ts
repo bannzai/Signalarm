@@ -7,15 +7,20 @@ export function crashAlarmTitle(issueTitle: string): string {
   return `Signalarm: 新しい致命的なクラッシュ ${issueTitle}`;
 }
 
+/** 新しい fatal issue のイベント (CrashlyticsEvent<NewFatalIssuePayload>) のうち、アラームに使う部分 */
+export interface CrashAlarmEvent {
+  /** Firebase のアプリ ID */
+  appId: string;
+  /** アラートの本体。issue を持たないイベントも受け取れるよう、途中の値を省ける形にする */
+  data?: { payload?: { issue?: { id: string; title: string } } };
+}
+
 /**
  * 新しい fatal issue のイベント 1 件について、ring で運営者のアラームを鳴らす。鳴らしたら true を返す。
  * issue を持たないイベントでは何もせず false を返す。鳴らせなかった時も例外にせず false を返す (ringOwnerAlarmSafely)。
  * アラームの id は アプリと issue から決めるため、同じイベントが重ねて届いても鳴るのは 1 回
  */
-export async function ringCrashAlarm(
-  ring: RingOwnerAlarm,
-  event: Pick<CrashlyticsEvent<NewFatalIssuePayload>, "appId" | "data">,
-): Promise<boolean> {
+export async function ringCrashAlarm(ring: RingOwnerAlarm, event: CrashAlarmEvent): Promise<boolean> {
   const issue = event.data?.payload?.issue;
   if (!issue) {
     return false;
