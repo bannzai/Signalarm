@@ -31,9 +31,11 @@ extension Alarm: RegisteredAlarm {
 struct AlarmSchedulerDependencies: @unchecked Sendable {
     /// 登録済みアラーム。取得に失敗したら throw する
     var registeredAlarms: @Sendable () throws -> [any RegisteredAlarm]
-    /// 固定日時のアラームを 1 件登録する。引数は (id, 発火日時, タイトル, 音を鳴らさないか)
-    var schedule: @Sendable (UUID, Date, String, Bool) async throws -> Void
+    /// 固定日時のアラームを 1 件登録する。引数は (id, 発火日時, タイトル, 鳴らす音のファイル名)。ファイル名が nil なら標準のアラーム音
+    var schedule: @Sendable (UUID, Date, String, String?) async throws -> Void
     var cancel: @Sendable (UUID) throws -> Void
+    /// 利用者が登録したアラーム音と、その割り当て
+    var sounds: AlarmSoundStore
     /// タイトル (`AlarmTitleStore`) と適用結果の報告キュー (`AlarmApplyReportQueue`) の保存先
     var userDefaults: UserDefaults
     /// 保存先の書き換えを app 本体と Extension の間で直列化するロック
@@ -43,7 +45,7 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
     /// 実体の AlarmKit に登録する依存
     static let live = AlarmSchedulerDependencies(
         registeredAlarms: { try AlarmManager.shared.alarms },
-        schedule: { id, fireDate, title, silent in
+        schedule: { id, fireDate, title, soundFileName in
             let attributes = AlarmAttributes<AlarmifyAlarmMetadata>(
                 presentation: AlarmPresentation(alert: AlarmKitScheduler.alert(title: title)),
                 metadata: AlarmifyAlarmMetadata(title: title),
@@ -54,11 +56,12 @@ struct AlarmSchedulerDependencies: @unchecked Sendable {
                 configuration: .alarm(
                     schedule: .fixed(fireDate),
                     attributes: attributes,
-                    sound: AlarmKitScheduler.sound(silent: silent)
+                    sound: AlarmKitScheduler.sound(fileName: soundFileName)
                 )
             )
         },
         cancel: { id in try AlarmManager.shared.cancel(id: id) },
+        sounds: .shared,
         userDefaults: AppGroup.userDefaults,
         storeLock: .appGroup,
         now: { .now }
@@ -95,7 +98,7 @@ enum AlarmKitScheduler {
             switch request.action {
             case .schedule:
                 guard let fireDate = request.fireDate else { return }
-                try await schedule(id: request.id, fireDate: fireDate, title: request.title, silent: request.silent, dependencies: dependencies)
+                try await schedule(id: request.id, fireDate: fireDate, title: request.title, silent: request.silent, soundName: request.soundName, tokenID: request.tokenID, dependencies: dependencies)
             case .cancel:
                 try cancel(id: request.id, dependencies: dependencies)
             }
@@ -126,9 +129,9 @@ enum AlarmKitScheduler {
     /// Notification Service Extension から登録した時にどちらのバンドルを探すかは文書に無いため、両方のターゲットに入れる
     static let silentSoundFileName = "SilentAlarm.caf"
 
-    /// アラームに指定する音。silent なら無音のファイル、そうでなければ AlarmKit の標準のアラーム音
-    static func sound(silent: Bool) -> AlertConfiguration.AlertSound {
-        silent ? .named(silentSoundFileName) : .default
+    /// ファイル名が指す音を AlarmKit に渡す形にする。nil なら AlarmKit の標準のアラーム音
+    static func sound(fileName: String?) -> AlertConfiguration.AlertSound {
+        fileName.map { .named($0) } ?? .default
     }
 
     /// 固定日時のアラームを登録する。同じ id が登録済みなら取り消してから登録する。
@@ -136,8 +139,10 @@ enum AlarmKitScheduler {
     /// (`.claude/rules/ios-alarmkit-constraints.md`)。整理しても上限に達した場合のエラー (`maximumLimitReached`) はそのまま投げ、
     /// 未来のアラームを勝手に消して枠を作ることはしない
     /// - Parameter title: 外部サービスが送ったタイトル。nil ならタイトル無しとして記録し、アラーム画面には `untitledAlertTitle` を出す
-    /// - Parameter silent: 音を鳴らさないか。既定の false は、アプリ内のテストアラームが標準のアラーム音を試すためのもの
-    static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, dependencies: AlarmSchedulerDependencies = .live) async throws {
+    /// - Parameter silent: 音を鳴らさないか。既定の false は、アプリ内のテストアラームがアプリの既定の音を試すためのもの。true なら `soundName` より優先する
+    /// - Parameter soundName: API の要求が指定した音の名前。既定の nil は、アプリ内からの登録に指定が無いため
+    /// - Parameter tokenID: アラームを登録した API トークンの id。既定の nil は、アプリ内からの登録がトークンを使わないため
+    static func schedule(id: UUID, fireDate: Date, title: String?, silent: Bool = false, soundName: String? = nil, tokenID: String? = nil, dependencies: AlarmSchedulerDependencies = .live) async throws {
         let titles = AlarmTitleStore(userDefaults: dependencies.userDefaults, lock: dependencies.storeLock)
         // 一覧の取得に失敗しても登録は進める (整理は次の登録で再試行できる)
         if let alarms = try? dependencies.registeredAlarms() {
@@ -147,7 +152,7 @@ enum AlarmKitScheduler {
             }
         }
         try? dependencies.cancel(id)
-        try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle, silent)
+        try await dependencies.schedule(id, fireDate, title ?? untitledAlertTitle, silent ? silentSoundFileName : dependencies.sounds.fileName(requestedName: soundName, tokenID: tokenID))
         // タイトル無しで登録し直した時に、前の登録のタイトルを残さない
         if let title {
             titles.save(title: title, id: id)

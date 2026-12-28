@@ -109,6 +109,12 @@ final class AccountSession {
     /// 接続先とスタブ利用の設定。開発者メニューから変更されたら API クライアントを作り直す
     private(set) var settings: DeveloperSettings
     private var apiClient: AlarmifyAPIClient
+    /// 発行した API トークンの平文の保存先。アカウントの切り替え・削除で空にする
+    private let secretStore: APITokenSecretStore
+    /// トークンごとの音の割り当ての保存先。アカウントの切り替え・削除で割り当てを外す
+    private let soundStore: AlarmSoundStore
+    /// Firebase Auth からのサインアウト。アカウントの削除の後に呼ぶ
+    private let signOut: () throws -> Void
     /// 実行中・実行待ちの端末登録。登録は同じ device_id を書き換えるため直列に行う
     private var registration: Task<Void, Never>?
     /// 表示中の Sign in with Apple のリクエストに設定した nonce の原文。Apple へはハッシュを渡し、Firebase Auth へは原文を渡して照合させる
@@ -121,10 +127,20 @@ final class AccountSession {
         set { PendingAnonymousMergeIDTokenStore.save(newValue) }
     }
 
-    /// 既定は保存済みの開発者設定から作る。テストは設定を直接渡して UserDefaults に触れずに組み立てる
-    init(settings: DeveloperSettings = DeveloperMenu.settings) {
+    /// 既定は保存済みの開発者設定と、アプリと Extension が使う実際の保存先から作る。テストは設定・保存先・通信・サインアウトを直接渡し、実際の保存先と Firebase に触れずに組み立てる
+    /// - Parameter apiClient: バックエンドの呼び出し口。nil なら `settings` に応じた実装を使う
+    init(
+        settings: DeveloperSettings = DeveloperMenu.settings,
+        apiClient: AlarmifyAPIClient? = nil,
+        secretStore: APITokenSecretStore = .keychain,
+        soundStore: AlarmSoundStore = .shared,
+        signOut: @escaping () throws -> Void = { try Auth.auth().signOut() }
+    ) {
         self.settings = settings
-        self.apiClient = Self.makeAPIClient(settings: settings)
+        self.secretStore = secretStore
+        self.soundStore = soundStore
+        self.signOut = signOut
+        self.apiClient = apiClient ?? Self.makeAPIClient(settings: settings)
     }
 
     /// 匿名認証でサインインする。既にサインイン済みなら既存のアカウントをそのまま使う (再インストールを跨いだ復元は Firebase Auth の keychain 永続化に任せる)。
@@ -283,10 +299,11 @@ final class AccountSession {
     /// 購入は RevenueCat の logIn だけでは元の App User ID (匿名アカウントの uid) に残るため、StoreKit の購入を送り直して
     /// プロジェクトの restore behavior (既定の Transfer to new App User ID) で Apple 側の uid へ移す
     /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する。
-    /// この端末の keychain に保存した API トークンの平文はすべて消す (切り替え先のアカウントのものも消え、レシピ等はプレースホルダになる)
-    private func switchAccount(uid newUid: String) async {
-        // 切り替え前のアカウントで発行したトークンは統合で削除されるため、その平文を端末に残さない
-        APITokenSecretStore.keychain.deleteAll()
+    /// この端末の keychain に保存した API トークンの平文はすべて消す (切り替え先のアカウントのものも消え、レシピ等はプレースホルダになる)。
+    /// トークンごとのアラーム音の割り当てもすべて外す
+    func switchAccount(uid newUid: String) async {
+        // 切り替え前のアカウントで発行したトークンは統合で削除される
+        removeAllTokenRecords()
         uid = newUid
         appleIDLinked = true
         signInError = nil
@@ -295,6 +312,12 @@ final class AccountSession {
         await mergePendingAnonymousAccount()
         await registerDeviceAndLinkPurchases(uid: newUid)
         await syncPendingPurchases(uid: newUid)
+    }
+
+    /// 使えなくなった API トークンの平文と音の割り当てを、この端末からすべて消す。登録した音とアプリの既定の音は残す (冪等)
+    private func removeAllTokenRecords() {
+        secretStore.deleteAll()
+        soundStore.removeAllTokenAssignments()
     }
 
     /// アカウントを切り替えた後の購入の送り直しが済んでいなければ行う。送り直せたら記録を消し、失敗したら次の signIn (起動・前面復帰) でやり直す。
@@ -486,7 +509,7 @@ final class AccountSession {
     /// サーバーの削除に失敗した場合はサインイン状態を変えずにエラーを投げる (削除できていないアカウントを画面から消さない)。
     /// Apple の認証情報がリンクされていれば、先に Apple のトークンを失効させる。失効できなければ削除に進まずエラーを投げる
     /// (失効させないまま Firebase のユーザーを消すと、失効させる手段が残らない)。ユーザーが Apple のシートを閉じた時も同じく中断する。
-    /// サーバーの削除に成功したら、この端末の keychain に保存した API トークンの平文をすべて消す (通信をスタブにしている間は消さない)
+    /// サーバーの削除に成功したら、この端末の keychain に保存した API トークンの平文と、トークンごとのアラーム音の割り当てをすべて消す (通信をスタブにしている間は消さない)
     func deleteAccount() async throws {
         // Sign in with Apple の途中で削除すると、確認した時とは別のアカウントを消し得る
         guard !appleSignInInProgress, !accountDeletionInProgress else { throw AppleSignInError.accountOperationInProgress }
@@ -508,10 +531,9 @@ final class AccountSession {
         }
         // スタブは実際には何も削除していないため、Firebase Auth の実アカウントを捨てない (画面のフローの確認だけに使う)
         guard !settings.stubAPIClient else { return }
-        // 削除したアカウントのトークンの平文を端末に残さない
-        APITokenSecretStore.keychain.deleteAll()
+        removeAllTokenRecords()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
-        try Auth.auth().signOut()
+        try signOut()
         DeveloperMenu.authenticatedBackend = nil
         uid = nil
         appleIDLinked = false

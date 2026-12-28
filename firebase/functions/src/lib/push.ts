@@ -33,6 +33,10 @@ export interface AlarmPushInput {
   title: string | null;
   /** 音を鳴らさないアラームか。true なら、登録・取り消しを知らせる通知の音も鳴らさない */
   silent: boolean;
+  /** 要求が指定した、アプリに登録した音の名前。指定が無ければ null */
+  sound: string | null;
+  /** 登録に使った API トークンの id。端末が、トークンに割り当てた音を選ぶのに使う */
+  tokenID: string;
   mode: PushDeliveryMode;
 }
 
@@ -101,6 +105,12 @@ export function buildAlarmMessage(input: AlarmPushInput): Message {
   }
   if (input.silent && input.action === "schedule") {
     alarm.silent = true;
+  }
+  if (input.action === "schedule") {
+    alarm.token_id = input.tokenID;
+    if (input.sound !== null) {
+      alarm.sound = input.sound;
+    }
   }
 
   const visible = input.mode === "notification-service";

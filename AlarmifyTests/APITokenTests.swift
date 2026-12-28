@@ -62,6 +62,132 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
+    /// 登録した音 "my_voice" を既定にし、トークン "t1" にも割り当てた、テスト専用の保存先を作る
+    private func makeAssignedSoundStore() throws -> AlarmSoundStore {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "APITokenTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        let soundStore = AlarmSoundStore(
+            userDefaults: try XCTUnwrap(UserDefaults(suiteName: "APITokenTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: directory
+        )
+        let fileURL = directory.appending(path: "converted.caf")
+        try Data("audio".utf8).write(to: fileURL)
+        try soundStore.register(name: "my_voice", fileURL: fileURL)
+        soundStore.setDefaultAlarmSoundName(name: "my_voice")
+        soundStore.setName(name: "my_voice", tokenID: "t1")
+        return soundStore
+    }
+
+    /// 既存の Apple アカウントへ切り替えると、トークンの平文と音の割り当てを端末から消し、登録した音と既定の音は残す
+    @MainActor
+    func testAccountSwitchRemovesTokenSecretsAndSoundAssignments() async throws {
+        let soundStore = try makeAssignedSoundStore()
+        let secretStore = inMemorySecretStore()
+        secretStore.save("alm_secret", "t1")
+
+        await AccountSession(
+            settings: DeveloperSettings(backend: .emulator, stubAPIClient: true),
+            secretStore: secretStore,
+            soundStore: soundStore
+        ).switchAccount(uid: "apple-account")
+
+        XCTAssertNil(secretStore.read("t1"))
+        XCTAssertNil(soundStore.name(tokenID: "t1"))
+        XCTAssertEqual(soundStore.names, ["my_voice"])
+        XCTAssertEqual(soundStore.defaultAlarmSoundName, "my_voice")
+    }
+
+    /// アカウントの削除に成功すると、トークンの平文と音の割り当てを端末から消し、登録した音と既定の音は残す。
+    /// サインアウトを失敗させて、実際の Firebase でサインインし直す処理へ進む前に止める
+    @MainActor
+    func testAccountDeletionRemovesTokenSecretsAndSoundAssignments() async throws {
+        let soundStore = try makeAssignedSoundStore()
+        let secretStore = inMemorySecretStore()
+        secretStore.save("alm_secret", "t1")
+
+        do {
+            try await AccountSession(
+                settings: DeveloperSettings(backend: .emulator, stubAPIClient: false),
+                apiClient: StubAlarmifyAPIClient(),
+                secretStore: secretStore,
+                soundStore: soundStore,
+                signOut: { throw CocoaError(.userCancelled) }
+            ).deleteAccount()
+            XCTFail("サインアウトに失敗したら投げるはず")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .userCancelled, "\(error)")
+        }
+
+        XCTAssertNil(secretStore.read("t1"))
+        XCTAssertNil(soundStore.name(tokenID: "t1"))
+        XCTAssertEqual(soundStore.names, ["my_voice"])
+        XCTAssertEqual(soundStore.defaultAlarmSoundName, "my_voice")
+    }
+
+    /// サーバーの削除に失敗した時と、何も削除しないスタブの削除では、トークンの平文と音の割り当てを消さない
+    @MainActor
+    func testTokenSecretsAndSoundAssignmentsStayWhenTheAccountIsNotDeleted() async throws {
+        let soundStore = try makeAssignedSoundStore()
+        let secretStore = inMemorySecretStore()
+        secretStore.save("alm_secret", "t1")
+
+        do {
+            try await AccountSession(
+                settings: DeveloperSettings(backend: .emulator, stubAPIClient: false),
+                apiClient: OrderedResponseAPIClient(),
+                secretStore: secretStore,
+                soundStore: soundStore,
+                signOut: { XCTFail("削除に失敗したらサインアウトしない") }
+            ).deleteAccount()
+            XCTFail("サーバーの削除の失敗を投げるはず")
+        } catch {
+            XCTAssertTrue(error is OrderedResponseAPIClient.UnexpectedCall, "\(error)")
+        }
+        try await AccountSession(
+            settings: DeveloperSettings(backend: .emulator, stubAPIClient: true),
+            secretStore: secretStore,
+            soundStore: soundStore,
+            signOut: { XCTFail("スタブの削除ではサインアウトしない") }
+        ).deleteAccount()
+
+        XCTAssertEqual(secretStore.read("t1"), "alm_secret")
+        XCTAssertEqual(soundStore.name(tokenID: "t1"), "my_voice")
+    }
+
+    /// トークンに音を割り当て・解除でき、失効すると、そのトークンの割り当てだけを端末から消す
+    @MainActor
+    func testSoundAssignmentIsSetClearedAndRemovedOnRevoke() async throws {
+        let soundStore = AlarmSoundStore(
+            userDefaults: try XCTUnwrap(UserDefaults(suiteName: "APITokenTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: FileManager.default.temporaryDirectory
+        )
+        let model = APITokenModel(
+            session: AccountSession(settings: DeveloperSettings(backend: .emulator, stubAPIClient: true)),
+            secretStoreOverride: inMemorySecretStore(),
+            soundStore: soundStore
+        )
+        await model.issue(name: "")
+        let tokenID = try XCTUnwrap(model.issued).token.id
+        model.setSoundName(name: "my_voice", tokenID: tokenID)
+        soundStore.setName(name: "my_voice", tokenID: "another")
+        XCTAssertEqual(soundStore.name(tokenID: tokenID), "my_voice")
+        XCTAssertEqual(model.tokenSoundNames, [tokenID: "my_voice"], "一覧にあるトークンの分だけを出す")
+        model.setSoundName(name: nil, tokenID: tokenID)
+        XCTAssertNil(soundStore.name(tokenID: tokenID))
+        XCTAssertEqual(model.tokenSoundNames, [:])
+        model.setSoundName(name: "my_voice", tokenID: tokenID)
+
+        await model.revoke(id: tokenID, cancelsAlarms: false)
+        model.reloadSounds()
+
+        XCTAssertEqual(model.tokenSoundNames, [:])
+        XCTAssertNil(soundStore.name(tokenID: tokenID))
+        XCTAssertEqual(soundStore.name(tokenID: "another"), "my_voice")
+    }
+
     /// 発行直後の平文は、そのトークンにだけ返す (別のトークンのカードに出さない)
     @MainActor
     func testIssuedSecretIsNotReturnedForAnotherToken() async throws {
@@ -1236,7 +1362,7 @@ final class OrderedResponseAPIClient: AlarmifyAPIClient, @unchecked Sendable {
     private let lock = NSLock()
 
     /// 呼ばれていない API を使った時の失敗
-    private struct UnexpectedCall: Error {}
+    struct UnexpectedCall: Error {}
     /// `failAPITokens` が一覧の取得に返す失敗
     private struct APITokensFailure: Error {}
 

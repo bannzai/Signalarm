@@ -63,6 +63,19 @@ struct SettingsView: View {
                 SectionHeader(Text("Permissions"), dense: true)
                 permissionsCard
 
+                // ja: 音
+                SectionHeader(Text("Sound"), dense: true)
+                NavigationLink {
+                    AlarmSoundsView(store: .shared)
+                } label: {
+                    // ja: アラーム音
+                    row(Text("Alarm sound"), chevron: true)
+                }
+                .buttonStyle(.plain)
+                .card()
+                .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                .accessibilityIdentifier("settings_alarm_sound")
+
                 // ja: アカウント
                 SectionHeader(Text("Account"), dense: true)
                 accountCard
