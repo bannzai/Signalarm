@@ -306,11 +306,15 @@ describe("push payload", () => {
   });
 
   it("音の名前は登録の指示にだけ載せ、通知の音は変えない", () => {
-    const input = { fcmToken: "fcm-token", id: "alarm-1", title: null, silent: false, sound: "my_voice", tokenID: "token-1", mode: "notification-service" } as const;
+    const input = { fcmToken: "fcm-token", id: "alarm-1", title: null, silent: false, sound: "my_voice", tokenID: "token-1", generation, mode: "notification-service" } as const;
     const scheduled = buildAlarmMessage({ ...input, action: "schedule", fireAt });
     expect(scheduled.apns?.payload?.alarm).toMatchObject({ sound: "my_voice", token_id: "token-1" });
     expect(scheduled.apns?.payload?.aps.sound).toBe("default");
-    expect(buildAlarmMessage({ ...input, action: "cancel", fireAt: null }).apns?.payload?.alarm).toEqual({ id: "alarm-1", action: "cancel" });
+    expect(buildAlarmMessage({ ...input, action: "cancel", fireAt: null }).apns?.payload?.alarm).toEqual({
+      id: "alarm-1",
+      action: "cancel",
+      generation: "2026-09-02T00:00:00.456Z",
+    });
   });
 
   it("background では content-available の silent push を作る", () => {
