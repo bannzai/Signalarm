@@ -80,6 +80,25 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1200)
     }
 
+    /// タイトルのあるアラームと無いアラームが並んだ、登録済みのアラームの一覧が基準画像と一致する
+    @Test func scheduledAlarmsMatchesBaseline() async throws {
+        // App Group の実体に書かず、テストごとに空の suite を使う
+        let titles = AlarmTitleStore(userDefaults: try #require(UserDefaults(suiteName: "AppScreenSnapshotTests.\(UUID().uuidString)")), lock: SharedStoreLock(fileURL: nil))
+        let alarms = [
+            // 翌日・翌々日: 行ごとに日付が変わる見本にするため
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate, title: "", isAlerting: false)),
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate.addingTimeInterval(24 * 60 * 60), title: "", isAlerting: false)),
+            FakeAlarmStore.Registered(id: UUID(), entry: FakeAlarmStore.Entry(fireDate: sampleDate.addingTimeInterval(2 * 24 * 60 * 60), title: "", isAlerting: false)),
+        ]
+        titles.save(title: "Deploy finished", id: alarms[0].id)
+        titles.save(title: "Nightly backup", id: alarms[1].id)
+        try await expectMatchesBaseline(
+            content: NavigationStack { ScheduledAlarmsList(alarms: alarms, titles: titles, errorMessage: nil, cancel: { _ in }) },
+            screenName: "scheduled-alarms",
+            height: 874
+        )
+    }
+
     /// 履歴の行が、鳴った・鳴らさない時間帯で飛ばした・取り消したの 3 つの状態で基準画像と一致する
     @Test func historyRowsMatchBaseline() async throws {
         let token = APIToken(id: "sample", name: "GitHub Actions", prefix: "alm_9f2c", createdAt: sampleDate, lastUsedAt: nil, quietHours: nil)
