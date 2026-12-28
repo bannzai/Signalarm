@@ -24,7 +24,7 @@ import { createRevenueCatWebhook } from "./api/revenueCatWebhook.js";
 import { BUDGET_PUBSUB_TOPIC, createSlackPoster, notifyBudgetThreshold } from "./lib/budgetAlert.js";
 import { deleteExpiredAlarms, EXPIRED_ALARMS_OUTLIVED_TTL_EVENT } from "./lib/cleanup.js";
 import { currentProjectId } from "./lib/crashlyticsAlert.js";
-import { createOwnerAlarmRinger, signalarmOwnerApiToken } from "./lib/ownerAlarm.js";
+import { createOwnerAlarmRinger, signalarmOwnerAPIToken } from "./lib/ownerAlarm.js";
 import { parseAppCheckEnforcementMode } from "./lib/appCheck.js";
 import type { Deps } from "./lib/deps.js";
 import { createFcmPushSender, parsePushDeliveryMode } from "./lib/push.js";
@@ -136,7 +136,7 @@ export const sweepDeletedAccountsHourly = onSchedule("every 60 minutes", async (
  * 予算が受け付ける Monitoring の通知チャンネルは email 型だけのため、Pub/Sub 経由で流す (ADR 0007)
  */
 export const budgetAlertToSlack = onMessagePublished(
-  { topic: BUDGET_PUBSUB_TOPIC, secrets: [slackBotToken, signalarmOwnerApiToken] },
+  { topic: BUDGET_PUBSUB_TOPIC, secrets: [slackBotToken, signalarmOwnerAPIToken] },
   async (event) => {
     // data が JSON でない時は json の getter が例外を投げる。形式の判定は notifyBudgetThreshold に寄せる
     let data: unknown;
@@ -149,7 +149,7 @@ export const budgetAlertToSlack = onMessagePublished(
       {
         firestore: getFirestore(),
         postSlackMessage: createSlackPoster(() => slackBotToken.value()),
-        ringOwnerAlarm: createOwnerAlarmRinger(() => signalarmOwnerApiToken.value()),
+        ringOwnerAlarm: createOwnerAlarmRinger(() => signalarmOwnerAPIToken.value()),
         now: () => new Date(),
       },
       { data, attributes: event.data.message.attributes },

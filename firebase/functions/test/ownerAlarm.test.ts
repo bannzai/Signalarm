@@ -68,6 +68,32 @@ describe("運営者のアラーム", () => {
     expect(crashAlarmTitle("AlarmKitScheduler.apply")).toBe("Signalarm: 新しい致命的なクラッシュ AlarmKitScheduler.apply");
   });
 
+  it("時刻を渡した時は fire_in の代わりに、秒までの精度の fire_at を送る", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await createOwnerAlarmRinger(
+      () => "alm_test",
+      fakeFetch(201, { delivery: { success_count: 1, failure_count: 0 } }, requests),
+    )("crash/app/issue-1", "題", new Date("2026-12-28T03:02:00.123Z"));
+
+    expect(JSON.parse(String(requests[0].init.body))).toEqual({
+      id: ownerAlarmID("crash/app/issue-1"),
+      fire_at: "2026-12-28T03:02:00Z",
+      title: "題",
+    });
+    expect(
+      createAlarmRequestSchema.safeParse({ ...JSON.parse(String(requests[0].init.body)) }).success,
+    ).toBe(true);
+  });
+
+  it("応答を待つ時間に上限を付ける (打ち切りの signal を渡す)", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await createOwnerAlarmRinger(
+      () => "alm_test",
+      fakeFetch(201, { delivery: { success_count: 1, failure_count: 0 } }, requests),
+    )("key", "題");
+    expect(requests[0].init.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("端末に渡せたかを返さない 2xx の応答 (delivery が無い) は成功として扱う", async () => {
     await expect(
       createOwnerAlarmRinger(() => "alm_test", fakeFetch(200, { id: "x", status: "scheduled" }, []))("key", "題"),
@@ -84,23 +110,27 @@ describe("運営者のアラーム", () => {
 });
 
 /** 新しい fatal issue のイベントのうち、ringCrashAlarm が読む部分。issue が null の時は issue を持たないイベントを返す */
-function crashEvent(issue: { id: string; title: string } | null): CrashAlarmEvent {
-  return issue ? { appId: "1:123:ios:abc", data: { payload: { issue } } } : { appId: "1:123:ios:abc" };
+function crashEvent(issue: { id: string; title: string } | null, time = "2026-12-28T03:00:00.123Z"): CrashAlarmEvent {
+  return issue ? { appId: "1:123:ios:abc", time, data: { payload: { issue } } } : { appId: "1:123:ios:abc", time };
 }
 
 describe("クラッシュのアラーム", () => {
-  it("新しい fatal issue のイベントで、アプリと issue から決まる鍵と issue の題で 1 回鳴らす", async () => {
-    const rung: { eventKey: string; title: string }[] = [];
+  it("新しい fatal issue のイベントで、アプリと issue から決まる鍵・issue の題・イベントの 120 秒後の時刻で 1 回鳴らす", async () => {
+    const rung: { eventKey: string; title: string; fireAt: string | undefined }[] = [];
     expect(
       await ringCrashAlarm(
-        async (eventKey, title) => {
-          rung.push({ eventKey, title });
+        async (eventKey, title, fireAt) => {
+          rung.push({ eventKey, title, fireAt: fireAt?.toISOString() });
         },
         crashEvent({ id: "issue-1", title: "AlarmKitScheduler.apply" }),
       ),
     ).toBe(true);
     expect(rung).toEqual([
-      { eventKey: "crash/1:123:ios:abc/issue-1", title: "Signalarm: 新しい致命的なクラッシュ AlarmKitScheduler.apply" },
+      {
+        eventKey: "crash/1:123:ios:abc/issue-1",
+        title: "Signalarm: 新しい致命的なクラッシュ AlarmKitScheduler.apply",
+        fireAt: "2026-12-28T03:02:00.123Z",
+      },
     ]);
   });
 
@@ -110,6 +140,16 @@ describe("クラッシュのアラーム", () => {
       await ringCrashAlarm(async () => {
         called = true;
       }, crashEvent(null)),
+    ).toBe(false);
+    expect(called).toBe(false);
+  });
+
+  it("時刻を読めないイベントでは鳴らさない", async () => {
+    let called = false;
+    expect(
+      await ringCrashAlarm(async () => {
+        called = true;
+      }, crashEvent({ id: "issue-1", title: "題" }, "not a time")),
     ).toBe(false);
     expect(called).toBe(false);
   });

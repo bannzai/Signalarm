@@ -8,7 +8,7 @@ import { MAX_ALARM_TITLE_LENGTH } from "../schema/request.js";
  * 本番の障害・予算の超過を、Slack への投稿に加えてアラームでも知らせるために使う。
  * 登録手順は documents/owner-alarm.md。未登録だと deploy が止まる (defineSecret の仕様)
  */
-export const signalarmOwnerApiToken = defineSecret("SIGNALARM_OWNER_API_TOKEN");
+export const signalarmOwnerAPIToken = defineSecret("SIGNALARM_OWNER_API_TOKEN");
 
 /** 外部サービス向け API の公開ホスト (ADR 0006)。運営者も利用者と同じ入口から鳴らす */
 const ALARMS_ENDPOINT = "https://api.signalarm.app/v1/alarms";
@@ -19,9 +19,10 @@ const REQUEST_TIMEOUT_MS = 10_000;
 /**
  * 運営者の iPhone で、題 title のアラームを鳴らす。鳴らせなかった時は例外にする。
  * eventKey は知らせる出来事を 1 つに決める文字列 (予算なら予算・集計期間・閾値、クラッシュなら issue)。
- * 同じ eventKey で続けて呼んでも、アラームは 1 件のまま置き換わる
+ * 同じ eventKey で続けて呼んでも、アラームは 1 件のまま置き換わる。
+ * fireAt を渡すとその時刻に鳴らし、省くと API が受け付ける最短の時刻 (受け付けの約 30 秒後) に鳴らす
  */
-export type RingOwnerAlarm = (eventKey: string, title: string) => Promise<void>;
+export type RingOwnerAlarm = (eventKey: string, title: string, fireAt?: Date) => Promise<void>;
 
 /**
  * eventKey から、API に送るアラームの id (UUID の形) を決める。同じ eventKey からは必ず同じ id になる。
@@ -40,20 +41,27 @@ export function ownerAlarmTitle(title: string): string {
 
 /**
  * Signalarm の API (POST /v1/alarms) で運営者のアラームを鳴らす関数を返す。
- * fire_in に 0 を送り、API が受け付ける最短の時刻 (受け付けの約 30 秒後。docs/api.md の Lead time) に鳴らす。
+ * fireAt を省いた時は fire_in に 0 を送り、API が受け付ける最短の時刻 (受け付けの約 30 秒後。docs/api.md の Lead time) に鳴らす。
+ * fireAt を渡した時は fire_at にその時刻を送る。API は、受け付けから 30 秒以内・過去の fire_at を 400 で断る (同じ Lead time の節)。
+ * 出来事の時刻から決めた fireAt を渡せば、鳴り終わった後に同じ出来事でもう一度呼ばれても断られて鳴らない。
  * id に ownerAlarmID(eventKey) を送るため、同じ出来事で短い間に 2 回呼んでも鳴るのは 1 回 (2 回目は時刻を約 30 秒後に置き換える)。
- * 冪等ではない: 鳴り終わった後に同じ eventKey でもう一度呼ぶと、もう一度鳴る。鳴らした後に呼び直さないことは呼び出し元の記録で保つ。
+ * fireAt を省いた呼び出しは冪等ではない: 鳴り終わった後に同じ eventKey でもう一度呼ぶと、もう一度鳴る。その呼び出し元は、鳴らした後に呼び直さないことを自分の記録で保つ。
  * token は Secret Manager から起動時に読むため関数で受け取る
  */
 export function createOwnerAlarmRinger(token: () => string, fetchImpl: typeof fetch = fetch): RingOwnerAlarm {
-  return async (eventKey, title) => {
+  return async (eventKey, title, fireAt) => {
     const response = await fetchImpl(ALARMS_ENDPOINT, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token()}`,
         "content-type": "application/json; charset=utf-8",
       },
-      body: JSON.stringify({ id: ownerAlarmID(eventKey), fire_in: 0, title: ownerAlarmTitle(title) }),
+      body: JSON.stringify({
+        id: ownerAlarmID(eventKey),
+        // API の fire_at は秒までの精度 (docs/api.md) のため、ミリ秒を落とす
+        ...(fireAt ? { fire_at: fireAt.toISOString().replace(/\.\d{3}Z$/, "Z") } : { fire_in: 0 }),
+        title: ownerAlarmTitle(title),
+      }),
       // 関数の実行時間の上限 (既定 60 秒) より十分に短くし、API が応答しない時も上限で強制終了されずに失敗として記録できるようにする
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -78,9 +86,10 @@ export async function ringOwnerAlarmSafely(
   eventKey: string,
   title: string,
   context: Record<string, unknown>,
+  fireAt?: Date,
 ): Promise<boolean> {
   try {
-    await ring(eventKey, title);
+    await ring(eventKey, title, fireAt);
     return true;
   } catch (error) {
     logger.error("owner alarm failed", { ...context, error: String(error) });
