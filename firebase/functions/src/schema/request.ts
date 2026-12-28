@@ -55,7 +55,7 @@ export const canonicalUuidSchema = z
 export const MAX_ALARM_TITLE_LENGTH = 200;
 
 /**
- * アプリに登録した音の名前。端末ではファイル名になるため、パスの区切りを含まない文字に限る。
+ * アプリに登録した音の名前。JSON や shell のコマンドにそのまま書け、push の容量 (4 KB) を圧迫しない文字と長さに限る。
  * アプリが登録を受け付ける名前 (Alarmify/Shared/AlarmSoundStore.swift の isValidName) と同じ条件
  */
 export const alarmSoundNameSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, {

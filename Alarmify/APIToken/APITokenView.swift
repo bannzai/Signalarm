@@ -313,6 +313,7 @@ struct APITokenView: View {
                     Text("Alarm sound")
                         .font(.subheadline)
                         .foregroundStyle(Color.paper)
+                        .fixedSize()
                     Spacer(minLength: 8)
                     Picker(selection: Binding(
                         get: { tokenSoundNames[token.id] },
@@ -332,6 +333,9 @@ struct APITokenView: View {
                         Text("Alarm sound")
                     }
                     .labelsHidden()
+                    // 狭い画面で値が 2 行に折れて下の枠に重なるのを防ぐ。長い名前は末尾を省く
+                    .lineLimit(1)
+                    .layoutPriority(1)
                     .accessibilityIdentifier("api_token_sound_\(token.id)")
                 }
             }
