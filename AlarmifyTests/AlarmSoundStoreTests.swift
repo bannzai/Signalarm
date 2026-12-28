@@ -4,6 +4,8 @@ import XCTest
 
 /// アラーム音の登録・選び方と、音声ファイルの変換のテスト。保存先と置き場はテストごとに空のものを使う
 final class AlarmSoundStoreTests: XCTestCase {
+    /// テストが作る WAV の形式。変換を確かめられれば足りるため、8 kHz モノラルでファイルを小さくする
+    private static let audioFileSettings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16]
     /// テストが作るファイルの置き場。`tearDown` で消す
     private var directory: URL!
     /// 名前と割り当ての保存先
@@ -26,8 +28,7 @@ final class AlarmSoundStoreTests: XCTestCase {
     /// 指定した長さの正弦波の WAV を書き出し、その場所を返す
     private func makeAudioFile(seconds: Double) throws -> URL {
         let url = directory.appending(path: "\(UUID().uuidString).wav")
-        // 8 kHz モノラル。変換を確かめられれば足りるため、ファイルを小さくする
-        let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        let file = try AVAudioFile(forWriting: url, settings: Self.audioFileSettings)
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(8000 * seconds)))
         buffer.frameLength = buffer.frameCapacity
         for index in 0..<Int(buffer.frameLength) {
@@ -152,7 +153,7 @@ final class AlarmSoundStoreTests: XCTestCase {
         try Data("not audio".utf8).write(to: text)
         XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: text)) { XCTAssertEqual($0 as? AlarmSoundError, .unreadableFile) }
         let empty = directory.appending(path: "empty.wav")
-        _ = try AVAudioFile(forWriting: empty, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16])
+        _ = try AVAudioFile(forWriting: empty, settings: Self.audioFileSettings)
         XCTAssertThrowsError(try AlarmSoundFile.convert(sourceURL: empty)) { XCTAssertEqual($0 as? AlarmSoundError, .unreadableFile) }
     }
 
@@ -189,6 +190,83 @@ final class AlarmSoundStoreTests: XCTestCase {
         }.value
         XCTAssertNil(pendingFile)
         XCTAssertEqual(try convertedFileNames(), fileNamesBefore)
+    }
+
+    /// アカウントの削除・切り替えでは、すべてのトークンの割り当てだけを外し、音と既定は残す
+    func testRemoveAllTokenAssignmentsKeepsSoundsAndDefault() throws {
+        try register(name: "voice")
+        store.setDefaultAlarmSoundName(name: "voice")
+        for tokenID in ["t1", "t2"] { store.setName(name: "voice", tokenID: tokenID) }
+
+        store.removeAllTokenAssignments()
+        store.removeAllTokenAssignments()
+
+        XCTAssertNil(store.name(tokenID: "t1"))
+        XCTAssertNil(store.name(tokenID: "t2"))
+        XCTAssertEqual(store.names, ["voice"])
+        XCTAssertEqual(store.defaultAlarmSoundName, "voice")
+    }
+
+    /// 画面で選んだファイルは、変換して名前を付けると一覧に出る。登録できない名前では理由を返し、一覧を変えない
+    @MainActor
+    func testModelImportsAndRegistersASelectedFile() async throws {
+        let model = AlarmSoundsModel(store: store)
+        model.selectFile(result: .success(try makeAudioFile(seconds: 0.1)))
+        XCTAssertNotNil(model.sourceURL)
+        await model.convertSelectedFile()
+        XCTAssertNil(model.sourceURL)
+        XCTAssertNil(model.importError)
+        let file = try XCTUnwrap(model.pendingFile)
+
+        XCTAssertEqual(model.register(name: "my voice", file: file), .invalidName)
+        XCTAssertTrue(model.names.isEmpty)
+        XCTAssertNil(model.register(name: "voice", file: file))
+        XCTAssertEqual(model.names, ["voice"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path(percentEncoded: false)), "一時ディレクトリから置き場へ移る")
+
+        model.selectFile(result: .success(try makeAudioFile(seconds: 0.1)))
+        await model.convertSelectedFile()
+        let duplicateFile = try XCTUnwrap(model.pendingFile)
+        XCTAssertEqual(model.register(name: "voice", file: duplicateFile), .duplicateName)
+        duplicateFile.removeConvertedFile()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: duplicateFile.url.path(percentEncoded: false)), "保存せずに閉じると消える")
+        XCTAssertEqual(model.register(name: "other", file: duplicateFile), .unreadableFile, "変換したファイルが無くなっていた")
+        XCTAssertEqual(model.names, ["voice"])
+    }
+
+    /// 選べなかったファイルと変換できないファイルは、理由だけを出して名前の入力へ進まない
+    @MainActor
+    func testModelShowsWhyAFileCannotBeImported() async throws {
+        let model = AlarmSoundsModel(store: store)
+        model.selectFile(result: .failure(CocoaError(.fileReadNoPermission)))
+        XCTAssertEqual(model.importError, .unreadableFile)
+        XCTAssertNil(model.sourceURL)
+
+        model.importError = nil
+        model.selectFile(result: .success(try makeAudioFile(seconds: 30.1)))
+        await model.convertSelectedFile()
+        XCTAssertEqual(model.importError, .tooLong)
+        XCTAssertNil(model.pendingFile)
+        XCTAssertNil(model.sourceURL, "続けて別のファイルを選べる")
+    }
+
+    /// 既定の選択と削除は、保存先と画面の状態の両方に反映する
+    @MainActor
+    func testModelReflectsDefaultAndRemoval() throws {
+        for name in ["voice", "other"] { try register(name: name) }
+        let model = AlarmSoundsModel(store: store)
+        model.reload()
+        XCTAssertEqual(model.names, ["other", "voice"])
+        XCTAssertNil(model.defaultAlarmSoundName)
+
+        model.setDefaultAlarmSoundName(name: "voice")
+        XCTAssertEqual(model.defaultAlarmSoundName, "voice")
+        XCTAssertEqual(store.defaultAlarmSoundName, "voice")
+
+        model.remove(name: "voice")
+        XCTAssertEqual(model.names, ["other"])
+        XCTAssertNil(model.defaultAlarmSoundName)
+        XCTAssertEqual(store.names, ["other"])
     }
 
     /// 元のファイル名から、登録に使える文字と長さだけの名前の案を作る

@@ -13,8 +13,12 @@ final class APITokenModel {
     private let secretStoreOverride: APITokenSecretStore?
     /// 試しの送信 (`sendUsageExample`) で外部サービス向け API へ送る通信。テストは応答を差し替えられる設定の URLSession を渡す
     private let urlSession: URLSession
-    /// トークンごとの音の割り当ての保存先。失効したトークンの割り当てを消す
+    /// 登録した音と、トークンごとの音の割り当ての保存先
     private let soundStore: AlarmSoundStore
+    /// この iPhone に登録したアラーム音の名前。空ならトークンごとの音の行を出さない
+    private(set) var soundNames: [String] = []
+    /// トークンの id ごとに割り当てた音の名前。割り当てていないトークンは含まない
+    private(set) var tokenSoundNames: [String: String] = [:]
 
     private(set) var tokens: [APIToken] = []
     /// 実行中の操作 (一覧の取得・発行・失効・時間帯の保存) の数。
@@ -82,6 +86,18 @@ final class APITokenModel {
     /// API の呼び出し口。`clientOverride` が無ければ今の `session.client`
     private var client: AlarmifyAPIClient {
         clientOverride ?? session.client
+    }
+
+    /// 登録した音とトークンごとの割り当てを、保存先から読み直す
+    func reloadSounds() {
+        soundNames = soundStore.names
+        tokenSoundNames = tokens.reduce(into: [:]) { $0[$1.id] = soundStore.name(tokenID: $1.id) }
+    }
+
+    /// トークンに音を割り当てる。nil ならアプリの既定に戻す
+    func setSoundName(name: String?, tokenID: String) {
+        soundStore.setName(name: name, tokenID: tokenID)
+        reloadSounds()
     }
 
     /// 発行直後のトークンをそのまま使える curl の例

@@ -61,6 +61,11 @@ struct AlarmSoundStore {
         }
     }
 
+    /// すべての API トークンの割り当てを外す。アカウントの削除・切り替えでトークンがまとめて無くなる時に呼ぶ
+    func removeAllTokenAssignments() {
+        lock.withLock { userDefaults.removeObject(forKey: Self.apiTokenAlarmSoundNamesKey) }
+    }
+
     /// アラームに使う登録済みの音のファイル名。要求の指定 → トークンの割り当て → アプリの既定の順で、この端末に登録がある最初の音を選ぶ。
     /// どれも無ければ nil (標準の音)
     /// - Parameters:

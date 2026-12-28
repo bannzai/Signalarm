@@ -221,7 +221,7 @@ struct AppScreenSnapshotTests {
     /// 音に名前を付けるシートと、登録に失敗した 4 つの理由の文が基準画像と一致する
     @Test func alarmSoundNameAndErrorsMatchBaseline() async throws {
         try await expectMatchesBaseline(
-            content: AlarmSoundNameView(store: .shared, file: PendingAlarmSoundFile(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf"), suggestedName: "my_voice")),
+            content: AlarmSoundNameView(model: AlarmSoundsModel(store: .shared), file: PendingAlarmSoundFile(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf"), suggestedName: "my_voice")),
             screenName: "alarm-sound-name",
             height: 437
         )

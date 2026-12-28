@@ -9,10 +9,6 @@ struct APITokenView: View {
     @State private var revoking: (token: APIToken, pendingAlarmCount: Int)?
     /// 発行するトークンに付ける名前の入力。空なら名前を送らない
     @State private var newTokenName = ""
-    /// この iPhone に登録したアラーム音の名前。空ならトークンごとの音の行を出さない
-    @State private var soundNames: [String] = []
-    /// トークンの id ごとに割り当てた音の名前。割り当てていないトークンは含まない
-    @State private var tokenSoundNames: [String: String] = [:]
 
     /// トークンカードのチップから開く連携レシピ (design_handoff/screens/api-tokens.md「Recipes」)
     private static let featuredRecipes: [IntegrationRecipe] = [.githubActions, .homeAssistant, .shortcuts]
@@ -122,8 +118,8 @@ struct APITokenView: View {
         }
         .refreshable { await model.load() }
         // 設定のアラーム音の画面で登録・削除して戻った時にも反映する
-        .onAppear { reloadSounds() }
-        .onChange(of: model.tokens) { reloadSounds() }
+        .onAppear { model.reloadSounds() }
+        .onChange(of: model.tokens) { model.reloadSounds() }
         // 無料プランの上限で発行を拒否された時のペイウォール。購入後のプランの反映は RevenueCat の webhook がサーバー側で行う
         .sheet(item: $model.paywallTrigger) { trigger in
             PaywallPage(trigger: trigger)
@@ -189,12 +185,6 @@ struct APITokenView: View {
             // ja: このトークンで登録した、まだ鳴っていないアラームが %lld 件あります。削除しますか？このトークンを使っているサービスからのリクエストは受け付けられなくなり、失効は元に戻せません。
             Text("There are \(revoking.pendingAlarmCount) alarms registered with this token that haven't rung yet. Delete them? Requests from services using this token will stop arriving, and revoking cannot be undone.")
         }
-    }
-
-    /// 登録した音とトークンごとの割り当てを、保存先から読み直す
-    private func reloadSounds() {
-        soundNames = AlarmSoundStore.shared.names
-        tokenSoundNames = model.tokens.reduce(into: [:]) { $0[$1.id] = AlarmSoundStore.shared.name(tokenID: $1.id) }
     }
 
     /// 発行直後だけ出す平文のカード
@@ -305,12 +295,9 @@ struct APITokenView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("api_token_quiet_hours_\(token.id)")
-            APITokenSoundRow(soundNames: soundNames, tokenID: token.id, selectedName: Binding(
-                get: { tokenSoundNames[token.id] },
-                set: { name in
-                    AlarmSoundStore.shared.setName(name: name, tokenID: token.id)
-                    reloadSounds()
-                }
+            APITokenSoundRow(soundNames: model.soundNames, tokenID: token.id, selectedName: Binding(
+                get: { model.tokenSoundNames[token.id] },
+                set: { model.setSoundName(name: $0, tokenID: token.id) }
             ))
             if let copySecret = model.tokenCardCopySecret(token: token) {
                 // ja: トークンをコピー

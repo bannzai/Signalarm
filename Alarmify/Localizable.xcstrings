@@ -11,12 +11,12 @@
         }
       }
     },
-    "Add audio files up to 30 seconds long. They are not sent to Signalarm's servers." : {
+    "Add audio files up to %lld seconds long. They are not sent to Signalarm's servers." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "30 秒までの音声ファイルを追加できます。ファイルは Signalarm のサーバーには送信されません。"
+            "value" : "%lld 秒までの音声ファイルを追加できます。ファイルは Signalarm のサーバーには送信されません。"
           }
         }
       }
@@ -41,12 +41,12 @@
         }
       }
     },
-    "API requests refer to the sound by this name. Use up to 64 letters, digits, hyphens, and underscores." : {
+    "API requests refer to the sound by this name. Use up to %lld letters, digits, hyphens, and underscores." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "API のリクエストでこの名前を指定します。半角の英数字・ハイフン・アンダースコアで 64 文字まで使えます。"
+            "value" : "API のリクエストでこの名前を指定します。半角の英数字・ハイフン・アンダースコアで %lld 文字まで使えます。"
           }
         }
       }
@@ -61,12 +61,12 @@
         }
       }
     },
-    "Choose an audio file that is 30 seconds or shorter" : {
+    "Choose an audio file that is %lld seconds or shorter" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "30 秒までの音声ファイルを選んでください"
+            "value" : "%lld 秒までの音声ファイルを選んでください"
           }
         }
       }
@@ -2459,12 +2459,12 @@
         }
       }
     },
-    "Use only letters, digits, hyphens, and underscores, up to 64 characters" : {
+    "Use only letters, digits, hyphens, and underscores, up to %lld characters" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名前には半角の英数字・ハイフン・アンダースコアだけを、64 文字まで使えます"
+            "value" : "名前には半角の英数字・ハイフン・アンダースコアだけを、%lld 文字まで使えます"
           }
         }
       }

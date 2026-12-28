@@ -62,9 +62,9 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
-    /// 失効すると、そのトークンの音の割り当てだけを端末から消す
+    /// トークンに音を割り当て・解除でき、失効すると、そのトークンの割り当てだけを端末から消す
     @MainActor
-    func testRevokeRemovesTheSoundAssignment() async throws {
+    func testSoundAssignmentIsSetClearedAndRemovedOnRevoke() async throws {
         let soundStore = AlarmSoundStore(
             userDefaults: try XCTUnwrap(UserDefaults(suiteName: "APITokenTests.\(UUID().uuidString)")),
             lock: SharedStoreLock(fileURL: nil),
@@ -77,11 +77,19 @@ final class APITokenTests: XCTestCase {
         )
         await model.issue(name: "")
         let tokenID = try XCTUnwrap(model.issued).token.id
-        soundStore.setName(name: "my_voice", tokenID: tokenID)
+        model.setSoundName(name: "my_voice", tokenID: tokenID)
         soundStore.setName(name: "my_voice", tokenID: "another")
+        XCTAssertEqual(soundStore.name(tokenID: tokenID), "my_voice")
+        XCTAssertEqual(model.tokenSoundNames, [tokenID: "my_voice"], "一覧にあるトークンの分だけを出す")
+        model.setSoundName(name: nil, tokenID: tokenID)
+        XCTAssertNil(soundStore.name(tokenID: tokenID))
+        XCTAssertEqual(model.tokenSoundNames, [:])
+        model.setSoundName(name: "my_voice", tokenID: tokenID)
 
         await model.revoke(id: tokenID, cancelsAlarms: false)
+        model.reloadSounds()
 
+        XCTAssertEqual(model.tokenSoundNames, [:])
         XCTAssertNil(soundStore.name(tokenID: tokenID))
         XCTAssertEqual(soundStore.name(tokenID: "another"), "my_voice")
     }
