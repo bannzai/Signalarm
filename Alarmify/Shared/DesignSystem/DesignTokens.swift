@@ -88,6 +88,10 @@ enum DesignMetrics {
     static let textButtonHeight: CGFloat = 44
     /// 小ボタンの高さ
     static let smallButtonHeight: CGFloat = 40
+    /// ホームの警告のカードと、次に鳴るアラームのカードの内側の余白
+    static let homeCardPadding: CGFloat = 18
+    /// ホームの警告のカードと、次に鳴るアラームのカードに置くボタンの高さ (主・副とも)
+    static let homeCardButtonHeight: CGFloat = secondaryButtonHeight
     /// チップの高さ
     static let chipHeight: CGFloat = 26
     /// 行の最小の高さ

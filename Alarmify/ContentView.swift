@@ -174,7 +174,7 @@ struct ContentView: View {
                         Chip(text: Text(verbatim: prefix))
                     }
                 }
-                .padding(18)
+                .padding(DesignMetrics.homeCardPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(border: .signalLine)
                 .accessibilityIdentifier("home_next_alarm")
@@ -192,10 +192,10 @@ struct ContentView: View {
                         // ja: 1 分後にテストアラームを鳴らす
                         Text("Ring a test alarm in 1 minute")
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(SecondaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
                     .accessibilityIdentifier("home_next_alarm_ring_test")
                 }
-                .padding(18)
+                .padding(DesignMetrics.homeCardPadding)
                 .frame(maxWidth: .infinity)
                 .card()
             }
@@ -331,7 +331,7 @@ struct ContentView: View {
                     .rowPadding()
                     .accessibilityIdentifier("home_history_error")
             } else if session.uid == nil, let signInError = session.signInError {
-                // サインインに失敗したまま「サインイン中」を見せ続けない (前面復帰で再試行する)。App Store 版でも分かるようにここに出す
+                // サインインに失敗したまま、サインインの途中の表示を見せ続けない (前面復帰で再試行する)。App Store 版でも分かるようにここに出す
                 Text(signInError)
                     .font(.footnote)
                     .foregroundStyle(Color.destructive)
@@ -339,11 +339,14 @@ struct ContentView: View {
                     .accessibilityIdentifier("home_sign_in_error")
             } else if session.uid == nil {
                 // 履歴はサインイン後にしか取れない。サインイン中に「履歴なし」と見せない
-                // ja: サインイン中
-                Text("Signing in")
-                    .font(.body)
-                    .foregroundStyle(Color.paperTertiary)
-                    .rowPadding()
+                HStack(spacing: 12) {
+                    ProgressView()
+                    // ja: サインインしています…
+                    Text("Signing in…")
+                        .font(.body)
+                        .foregroundStyle(Color.paperTertiary)
+                }
+                .rowPadding()
             } else if historyModel.history.isEmpty {
                 // ja: 履歴はまだありません
                 Text("No alarms yet")
@@ -373,7 +376,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home_history_all")
             }
-            if !ProEntitlement.isPro {
+            if showsHistoryUpgradeLink(isPro: ProEntitlement.isPro, historyCount: historyModel.history.count) {
                 Button {
                     paywallTrigger = .alarmHistory
                 } label: {
@@ -497,64 +500,76 @@ struct ContentView: View {
         await historyModel.load()
     }
 
-    /// 鳴らない理由 1 件のカード。理由と、直す操作 (許可を求める・設定を開く・登録し直す) を出す
+    /// 鳴らない理由 1 件のカード。警告のアイコンと理由、直す操作 (許可を求める・設定を開く・登録し直す) を出す
     private func attentionCard(attention: HomeAttention) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Group {
-                switch attention {
-                case .alarmPermissionMissing:
-                    // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
-                    Text("Alarms aren't allowed, so alarms from your services won't ring")
-                case .notificationPermissionMissing:
-                    // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
-                    Text("Notifications aren't allowed, so alarms from your services won't ring")
-                case .deviceRegistrationFailed(let error):
-                    // ja: この iPhone をアラームの受信先として登録できませんでした: %@
-                    Text("This iPhone couldn't be registered to receive alarms: \(error)")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.signalText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    switch attention {
+                    case .alarmPermissionMissing:
+                        // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
+                        Text("Alarms aren't allowed, so alarms from your services won't ring")
+                    case .notificationPermissionMissing:
+                        // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
+                        Text("Notifications aren't allowed, so alarms from your services won't ring")
+                        // ja: サービスからのアラームの依頼は、通知としてこの iPhone に届きます
+                        Text("Alarm requests from your services reach this iPhone as notifications")
+                            .font(.footnote)
+                            .foregroundStyle(Color.paperSecondary)
+                    case .deviceRegistrationFailed(let error):
+                        // ja: この iPhone をアラームの受信先として登録できませんでした: %@
+                        Text("This iPhone couldn't be registered to receive alarms: \(error)")
+                    }
                 }
+                .font(.subheadline)
+                .foregroundStyle(Color.paper)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.subheadline)
-            .foregroundStyle(Color.paper)
-            .fixedSize(horizontal: false, vertical: true)
-            Button {
-                Task { await handleAttentionAction(attention: attention) }
-            } label: {
-                switch homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization) {
-                case .requestPermission:
-                    // ja: 許可する
-                    Text("Allow")
-                case .openSettings:
-                    // ja: 設定を開く
-                    Text("Open Settings")
-                case .retryDeviceRegistration:
-                    // ja: もう一度試す
-                    Text("Try again")
-                }
-            }
-            .buttonStyle(SecondaryButtonStyle(height: DesignMetrics.smallButtonHeight))
-            .disabled(session.deviceRegistration == .registering)
-            .accessibilityIdentifier("home_attention_action_\(attention.identifier)")
+            attentionButton(attention: attention)
+                .disabled(session.deviceRegistration == .registering)
+                .accessibilityIdentifier("home_attention_action_\(attention.identifier)")
         }
-        .padding(16)
+        .padding(DesignMetrics.homeCardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(border: .signalLine)
         .accessibilityIdentifier("home_attention_\(attention.identifier)")
     }
 
+    /// 鳴らない理由を直すボタン。権限をその場で求める時だけ塗りの主ボタンにし、ほかは枠線の副ボタンにする
+    @ViewBuilder
+    private func attentionButton(attention: HomeAttention) -> some View {
+        let action = homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization)
+        let button = Button {
+            Task { await handleAttentionAction(attention: attention) }
+        } label: {
+            Text(action.title)
+        }
+        switch action {
+        case .requestAlarmPermission, .requestNotificationPermission:
+            button.buttonStyle(PrimaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
+        case .openSettings, .retryDeviceRegistration:
+            button.buttonStyle(SecondaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
+        }
+    }
+
     /// ホームの注意の直す操作を実行する。権限の要求・設定アプリを開く・端末の登録のやり直しのどれかを行い、権限の状態を読み直す
     private func handleAttentionAction(attention: HomeAttention) async {
-        switch (attention, homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization)) {
-        case (_, .openSettings):
+        switch homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization) {
+        case .openSettings:
             guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
             openURL(url)
-        case (.alarmPermissionMissing, .requestPermission):
+        case .requestAlarmPermission:
             do {
                 alarmAuthorization = try await AlarmKitScheduler.requestAuthorization()
                 permissionError = nil
             } catch {
                 permissionError = error.localizedDescription
             }
-        case (.notificationPermissionMissing, .requestPermission):
+        case .requestNotificationPermission:
             do {
                 _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
                 permissionError = nil
@@ -562,10 +577,8 @@ struct ContentView: View {
                 permissionError = error.localizedDescription
             }
             UIApplication.shared.registerForRemoteNotifications()
-        case (_, .retryDeviceRegistration):
+        case .retryDeviceRegistration:
             await session.retryDeviceRegistration()
-        case (.deviceRegistrationFailed, .requestPermission):
-            break
         }
         await refreshPermissions()
     }
@@ -866,12 +879,32 @@ enum HomeAttention: Hashable {
 
 /// 鳴らない理由を直す操作
 enum HomeAttentionAction: Equatable {
-    /// まだ聞いていない権限をその場で求める
-    case requestPermission
+    /// まだ聞いていないアラームの権限をその場で求める
+    case requestAlarmPermission
+    /// まだ聞いていない通知の権限をその場で求める
+    case requestNotificationPermission
     /// 拒否済みの権限を変えるため、OS の設定アプリを開く
     case openSettings
     /// 配送先の登録をやり直す
     case retryDeviceRegistration
+
+    /// 直すボタンの文言
+    var title: LocalizedStringResource {
+        switch self {
+        case .requestAlarmPermission:
+            // ja: アラームを許可する
+            "Allow alarms on Home"
+        case .requestNotificationPermission:
+            // ja: 通知を許可する
+            "Allow notifications on Home"
+        case .openSettings:
+            // ja: 設定を開く
+            "Open Settings"
+        case .retryDeviceRegistration:
+            // ja: もう一度試す
+            "Try again"
+        }
+    }
 }
 
 /// ホームの先頭に出す理由を、表示する順に返す。どれにも当たらなければ空。
@@ -904,9 +937,9 @@ func homeAttentionAction(
 ) -> HomeAttentionAction {
     switch attention {
     case .alarmPermissionMissing:
-        return alarmAuthorization == .notDetermined ? .requestPermission : .openSettings
+        return alarmAuthorization == .notDetermined ? .requestAlarmPermission : .openSettings
     case .notificationPermissionMissing:
-        return notificationAuthorization == .notDetermined ? .requestPermission : .openSettings
+        return notificationAuthorization == .notDetermined ? .requestNotificationPermission : .openSettings
     case .deviceRegistrationFailed:
         return .retryDeviceRegistration
     }
@@ -916,6 +949,12 @@ func homeAttentionAction(
 /// 失効の直後のように Pro でないのに古い cursor が残っている時は出さない。純粋関数で、同じ入力に同じ結果を返す (冪等)
 func showsAllHistoryLink(isPro: Bool, nextCursor: String?) -> Bool {
     isPro && nextCursor != nil
+}
+
+/// ホームの履歴の末尾に、Pro の案内の行 (それより前の履歴は Pro で見られます) を出すか。「それ」が上に並ぶ履歴の行を指すため、
+/// Pro でなく、履歴の行が 1 件以上ある時だけ出す。純粋関数で、同じ入力に同じ結果を返す (冪等)
+func showsHistoryUpgradeLink(isPro: Bool, historyCount: Int) -> Bool {
+    !isPro && historyCount > 0
 }
 
 /// 次に鳴るアラームの発火日を今日 / 明日 / それ以外に分ける
