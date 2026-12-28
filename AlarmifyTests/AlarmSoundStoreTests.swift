@@ -238,6 +238,10 @@ final class AlarmSoundStoreTests: XCTestCase {
     @MainActor
     func testModelShowsWhyAFileCannotBeImported() async throws {
         let model = AlarmSoundsModel(store: store)
+        await model.convertSelectedFile()
+        XCTAssertNil(model.importError, "ファイルを選んでいなければ何もしない")
+        XCTAssertNil(model.pendingFile)
+
         model.selectFile(result: .failure(CocoaError(.fileReadNoPermission)))
         XCTAssertEqual(model.importError, .unreadableFile)
         XCTAssertNil(model.sourceURL)

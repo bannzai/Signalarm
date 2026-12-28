@@ -62,6 +62,42 @@ final class APITokenTests: XCTestCase {
         XCTAssertNil(store.read(token.id))
     }
 
+    /// 既存の Apple アカウントへ切り替えると、トークンの平文と音の割り当てを端末から消し、登録した音と既定の音は残す。
+    /// 実際には何も削除しないスタブのアカウント削除では、どれも消さない
+    @MainActor
+    func testAccountSwitchRemovesTokenSecretsAndSoundAssignments() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "APITokenTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        let soundStore = AlarmSoundStore(
+            userDefaults: try XCTUnwrap(UserDefaults(suiteName: "APITokenTests.\(UUID().uuidString)")),
+            lock: SharedStoreLock(fileURL: nil),
+            directory: directory
+        )
+        let fileURL = directory.appending(path: "converted.caf")
+        try Data("audio".utf8).write(to: fileURL)
+        try soundStore.register(name: "my_voice", fileURL: fileURL)
+        soundStore.setDefaultAlarmSoundName(name: "my_voice")
+        soundStore.setName(name: "my_voice", tokenID: "t1")
+        let secretStore = inMemorySecretStore()
+        secretStore.save("alm_secret", "t1")
+        let session = AccountSession(
+            settings: DeveloperSettings(backend: .emulator, stubAPIClient: true),
+            secretStore: secretStore,
+            soundStore: soundStore
+        )
+
+        try await session.deleteAccount()
+        XCTAssertEqual(secretStore.read("t1"), "alm_secret")
+        XCTAssertEqual(soundStore.name(tokenID: "t1"), "my_voice")
+
+        await session.switchAccount(uid: "apple-account")
+        XCTAssertNil(secretStore.read("t1"))
+        XCTAssertNil(soundStore.name(tokenID: "t1"))
+        XCTAssertEqual(soundStore.names, ["my_voice"])
+        XCTAssertEqual(soundStore.defaultAlarmSoundName, "my_voice")
+    }
+
     /// トークンに音を割り当て・解除でき、失効すると、そのトークンの割り当てだけを端末から消す
     @MainActor
     func testSoundAssignmentIsSetClearedAndRemovedOnRevoke() async throws {

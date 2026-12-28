@@ -109,6 +109,10 @@ final class AccountSession {
     /// 接続先とスタブ利用の設定。開発者メニューから変更されたら API クライアントを作り直す
     private(set) var settings: DeveloperSettings
     private var apiClient: AlarmifyAPIClient
+    /// 発行した API トークンの平文の保存先。アカウントの切り替え・削除で空にする
+    private let secretStore: APITokenSecretStore
+    /// トークンごとの音の割り当ての保存先。アカウントの切り替え・削除で割り当てを外す
+    private let soundStore: AlarmSoundStore
     /// 実行中・実行待ちの端末登録。登録は同じ device_id を書き換えるため直列に行う
     private var registration: Task<Void, Never>?
     /// 表示中の Sign in with Apple のリクエストに設定した nonce の原文。Apple へはハッシュを渡し、Firebase Auth へは原文を渡して照合させる
@@ -121,9 +125,11 @@ final class AccountSession {
         set { PendingAnonymousMergeIDTokenStore.save(newValue) }
     }
 
-    /// 既定は保存済みの開発者設定から作る。テストは設定を直接渡して UserDefaults に触れずに組み立てる
-    init(settings: DeveloperSettings = DeveloperMenu.settings) {
+    /// 既定は保存済みの開発者設定と、アプリと Extension が使う実際の保存先から作る。テストは設定と保存先を直接渡し、UserDefaults と keychain に触れずに組み立てる
+    init(settings: DeveloperSettings = DeveloperMenu.settings, secretStore: APITokenSecretStore = .keychain, soundStore: AlarmSoundStore = .shared) {
         self.settings = settings
+        self.secretStore = secretStore
+        self.soundStore = soundStore
         self.apiClient = Self.makeAPIClient(settings: settings)
     }
 
@@ -285,10 +291,9 @@ final class AccountSession {
     /// ( https://www.revenuecat.com/docs/projects/restore-behavior )。移った購入は webhook の TRANSFER が users/{uid}.plan に反映する。
     /// この端末の keychain に保存した API トークンの平文はすべて消す (切り替え先のアカウントのものも消え、レシピ等はプレースホルダになる)。
     /// トークンごとのアラーム音の割り当てもすべて外す
-    private func switchAccount(uid newUid: String) async {
-        // 切り替え前のアカウントで発行したトークンは統合で削除されるため、その平文と音の割り当てを端末に残さない
-        APITokenSecretStore.keychain.deleteAll()
-        AlarmSoundStore.shared.removeAllTokenAssignments()
+    func switchAccount(uid newUid: String) async {
+        // 切り替え前のアカウントで発行したトークンは統合で削除される
+        removeAllTokenRecords()
         uid = newUid
         appleIDLinked = true
         signInError = nil
@@ -297,6 +302,12 @@ final class AccountSession {
         await mergePendingAnonymousAccount()
         await registerDeviceAndLinkPurchases(uid: newUid)
         await syncPendingPurchases(uid: newUid)
+    }
+
+    /// 使えなくなった API トークンの平文と音の割り当てを、この端末からすべて消す。登録した音とアプリの既定の音は残す (冪等)
+    private func removeAllTokenRecords() {
+        secretStore.deleteAll()
+        soundStore.removeAllTokenAssignments()
     }
 
     /// アカウントを切り替えた後の購入の送り直しが済んでいなければ行う。送り直せたら記録を消し、失敗したら次の signIn (起動・前面復帰) でやり直す。
@@ -510,9 +521,7 @@ final class AccountSession {
         }
         // スタブは実際には何も削除していないため、Firebase Auth の実アカウントを捨てない (画面のフローの確認だけに使う)
         guard !settings.stubAPIClient else { return }
-        // 削除したアカウントのトークンの平文と音の割り当てを端末に残さない
-        APITokenSecretStore.keychain.deleteAll()
-        AlarmSoundStore.shared.removeAllTokenAssignments()
+        removeAllTokenRecords()
         // 削除済みのユーザーの認証状態を keychain に残さない。消せなかった場合はそのユーザーで signIn() し直してしまうため先へ進まない
         try Auth.auth().signOut()
         DeveloperMenu.authenticatedBackend = nil
