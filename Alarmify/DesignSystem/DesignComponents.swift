@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 主ボタン。`signal` の塗りに `onSignal` の文字。1 画面に 1 つだけ置く。
 /// 例外はホームの警告のカードで、権限をその場で求めるボタンをカードごとに 1 つ置くため、2 枚出ると 2 つ並ぶ。
-/// `height` は主ボタン (52)・ホームのカードのボタン (48)・小ボタン (40。API トークン画面の「Copy token」) で使い分ける
+/// `height` は `DesignMetrics` の `primaryButtonHeight`・`homeCardButtonHeight` (ホームのカード)・`smallButtonHeight` (API トークン画面の「Copy token」) で使い分ける
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = DesignMetrics.primaryButtonHeight
     @Environment(\.isEnabled) private var isEnabled
