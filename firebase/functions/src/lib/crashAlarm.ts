@@ -25,7 +25,7 @@ export async function ringCrashAlarm(
   event: Pick<CrashlyticsEvent<NewFatalIssuePayload>, "appId" | "time" | "data">,
 ): Promise<boolean> {
   const issue = event.data?.payload?.issue;
-  if (!issue || Number.isNaN(Date.parse(event.time))) {
+  if (Number.isNaN(Date.parse(event.time))) {
     return false;
   }
   return ringOwnerAlarmSafely(

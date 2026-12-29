@@ -97,7 +97,7 @@ export const BUDGET_ALARM_THRESHOLD = 1;
 
 /** 予算の超過を伝える文。アラームの題と Slack の本文に共通 */
 function budgetExceededText(message: BudgetMessage, thresholdPercent: number): string {
-  return `${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% を超えました`;
+  return `${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% に達しました`;
 }
 
 /** 予算の超過を知らせるアラームの題 */
