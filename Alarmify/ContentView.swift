@@ -38,9 +38,14 @@ struct ContentView: View {
                         notificationAuthorization: notificationAuthorization,
                         deviceRegistration: session.deviceRegistration
                     ), id: \.self) { attention in
-                        attentionCard(attention: attention)
-                            .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
-                            .padding(.bottom, 12)
+                        HomeAttentionCard(
+                            attention: attention,
+                            action: homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization),
+                            isDisabled: session.deviceRegistration == .registering,
+                            perform: handleAttentionAction
+                        )
+                        .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
+                        .padding(.bottom, 12)
                     }
                     if let permissionError {
                         Text(permissionError)
@@ -435,85 +440,17 @@ struct ContentView: View {
         await historyModel.load()
     }
 
-    /// 鳴らない理由 1 件のカード。警告のアイコンと理由、直す操作 (許可を求める・設定を開く・登録し直す) を出す
-    private func attentionCard(attention: HomeAttention) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.signalText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    switch attention {
-                    case .alarmPermissionMissing:
-                        // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
-                        Text("Alarms aren't allowed, so alarms from your services won't ring")
-                    case .notificationPermissionMissing:
-                        // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
-                        Text("Notifications aren't allowed, so alarms from your services won't ring")
-                        // ja: サービスからのアラームの依頼は、通知としてこの iPhone に届きます
-                        Text("Alarm requests from your services reach this iPhone as notifications")
-                            .font(.footnote)
-                            .foregroundStyle(Color.paperSecondary)
-                    case .deviceRegistrationFailed(let error):
-                        // ja: この iPhone をアラームの受信先として登録できませんでした: %@
-                        Text("This iPhone couldn't be registered to receive alarms: \(error)")
-                    }
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color.paper)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            attentionButton(attention: attention)
-                .disabled(session.deviceRegistration == .registering)
-                .accessibilityIdentifier("home_attention_action_\(attention.identifier)")
-        }
-        .padding(DesignMetrics.homeCardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(border: .signalLine)
-        .accessibilityIdentifier("home_attention_\(attention.identifier)")
-    }
-
-    /// 鳴らない理由を直すボタン。権限をその場で求める時だけ塗りの主ボタンにし、ほかは枠線の副ボタンにする
-    @ViewBuilder
-    private func attentionButton(attention: HomeAttention) -> some View {
-        let action = homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization)
-        let button = Button {
-            Task { await handleAttentionAction(attention: attention) }
-        } label: {
-            Text(action.title)
-        }
-        if action.requestsPermission {
-            button.buttonStyle(PrimaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
-        } else {
-            button.buttonStyle(SecondaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
-        }
-    }
-
-    /// ホームの注意の直す操作を実行する。権限の要求・設定アプリを開く・端末の登録のやり直しのどれかを行い、権限の状態を読み直す
-    private func handleAttentionAction(attention: HomeAttention) async {
-        switch homeAttentionAction(attention: attention, alarmAuthorization: alarmAuthorization, notificationAuthorization: notificationAuthorization) {
-        case .openSettings:
-            guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-            openURL(url)
-        case .requestAlarmPermission:
-            do {
-                alarmAuthorization = try await AlarmKitScheduler.requestAuthorization()
-                permissionError = nil
-            } catch {
-                permissionError = error.localizedDescription
-            }
-        case .requestNotificationPermission:
-            do {
-                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                permissionError = nil
-            } catch {
-                permissionError = error.localizedDescription
-            }
-            UIApplication.shared.registerForRemoteNotifications()
-        case .retryDeviceRegistration:
-            await session.retryDeviceRegistration()
-        }
+    /// 鳴らない理由を直す操作を実行し、権限の状態を読み直す
+    private func handleAttentionAction(action: HomeAttentionAction) async {
+        await performHomeAttentionAction(
+            action: action,
+            openURL: { openURL($0) },
+            requestAlarmAuthorization: { try await AlarmKitScheduler.requestAuthorization() },
+            requestNotificationAuthorization: { try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) },
+            registerForRemoteNotifications: { UIApplication.shared.registerForRemoteNotifications() },
+            retryDeviceRegistration: { await session.retryDeviceRegistration() },
+            setPermissionError: { permissionError = $0 }
+        )
         await refreshPermissions()
     }
 
@@ -935,6 +872,71 @@ enum HomeAttentionAction: Equatable {
     }
 }
 
+/// 鳴らない理由 1 件のカード。警告のアイコンと理由、直す操作 (許可を求める・設定を開く・登録し直す) を出す
+struct HomeAttentionCard: View {
+    /// カードに出す、鳴らない理由
+    let attention: HomeAttention
+    /// ボタンで行う、理由を直す操作
+    let action: HomeAttentionAction
+    /// ボタンを押せなくするか
+    let isDisabled: Bool
+    /// ボタンで呼ぶ、`action` の実行
+    let perform: @MainActor (HomeAttentionAction) async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.signalText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    switch attention {
+                    case .alarmPermissionMissing:
+                        // ja: アラームが許可されていないため、サービスからのアラームが鳴りません
+                        Text("Alarms aren't allowed, so alarms from your services won't ring")
+                    case .notificationPermissionMissing:
+                        // ja: 通知が許可されていないため、サービスからのアラームが鳴りません
+                        Text("Notifications aren't allowed, so alarms from your services won't ring")
+                        // ja: サービスからのアラームの依頼は、通知としてこの iPhone に届きます
+                        Text("Alarm requests from your services reach this iPhone as notifications")
+                            .font(.footnote)
+                            .foregroundStyle(Color.paperSecondary)
+                    case .deviceRegistrationFailed(let error):
+                        // ja: この iPhone をアラームの受信先として登録できませんでした: %@
+                        Text("This iPhone couldn't be registered to receive alarms: \(error)")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.paper)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            actionButton
+                .disabled(isDisabled)
+                .accessibilityIdentifier("home_attention_action_\(attention.identifier)")
+        }
+        .padding(DesignMetrics.homeCardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(border: .signalLine)
+        .accessibilityIdentifier("home_attention_\(attention.identifier)")
+    }
+
+    /// 鳴らない理由を直すボタン。権限をその場で求める時だけ塗りの主ボタンにし、ほかは枠線の副ボタンにする
+    @ViewBuilder
+    private var actionButton: some View {
+        let button = Button {
+            Task { await perform(action) }
+        } label: {
+            Text(action.title)
+        }
+        if action.requestsPermission {
+            button.buttonStyle(PrimaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
+        } else {
+            button.buttonStyle(SecondaryButtonStyle(height: DesignMetrics.homeCardButtonHeight))
+        }
+    }
+}
+
 /// ホームの先頭に出す理由を、表示する順に返す。どれにも当たらなければ空。
 /// 通知の権限は取得前 (nil) なら出さない (取得前に「許可が無い」と見せないため)。
 /// 純粋関数で、同じ入力に同じ結果を返す (冪等)
@@ -970,6 +972,43 @@ func homeAttentionAction(
         return notificationAuthorization == .notDetermined ? .requestNotificationPermission : .openSettings
     case .deviceRegistrationFailed:
         return .retryDeviceRegistration
+    }
+}
+
+/// 鳴らない理由を直す操作 1 つを実行し、終わるまで待つ。
+/// 権限の要求の結果は `setPermissionError` に渡す (失敗ならその理由、成功なら nil)。通知の権限は、結果にかかわらず APNs へ登録する。
+/// OS の処理は型がすべて違う引数で受け取り、渡し間違いをコンパイルで止める
+@MainActor
+func performHomeAttentionAction(
+    action: HomeAttentionAction,
+    openURL: @MainActor (URL) -> Void,
+    requestAlarmAuthorization: @MainActor () async throws -> AlarmManager.AuthorizationState,
+    requestNotificationAuthorization: @MainActor () async throws -> Bool,
+    registerForRemoteNotifications: @MainActor () -> Void,
+    retryDeviceRegistration: @MainActor () async -> Void,
+    setPermissionError: @MainActor (String?) -> Void
+) async {
+    switch action {
+    case .openSettings:
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(url)
+    case .requestAlarmPermission:
+        do {
+            _ = try await requestAlarmAuthorization()
+            setPermissionError(nil)
+        } catch {
+            setPermissionError(error.localizedDescription)
+        }
+    case .requestNotificationPermission:
+        do {
+            _ = try await requestNotificationAuthorization()
+            setPermissionError(nil)
+        } catch {
+            setPermissionError(error.localizedDescription)
+        }
+        registerForRemoteNotifications()
+    case .retryDeviceRegistration:
+        await retryDeviceRegistration()
     }
 }
 

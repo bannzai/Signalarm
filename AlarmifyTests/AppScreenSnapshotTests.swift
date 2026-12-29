@@ -80,6 +80,23 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1200)
     }
 
+    /// ホームの警告のカードが、アラームの拒否・通知の拒否・端末の登録の失敗 (直すボタンが枠線の副ボタンになる 3 つ) で基準画像と一致する。
+    /// 権限を求める主ボタンのカードは `homeMatchesBaseline` が撮る
+    @Test func homeAttentionCardsMatchBaseline() async throws {
+        try await expectMatchesBaseline(
+            content: VStack(spacing: 12) {
+                HomeAttentionCard(attention: .alarmPermissionMissing, action: .openSettings, isDisabled: false, perform: { _ in })
+                HomeAttentionCard(attention: .notificationPermissionMissing, action: .openSettings, isDisabled: false, perform: { _ in })
+                HomeAttentionCard(attention: .deviceRegistrationFailed("offline"), action: .retryDeviceRegistration, isDisabled: false, perform: { _ in })
+            }
+            .padding()
+            .frame(maxHeight: .infinity)
+            .screenBackground(),
+            screenName: "home-attentions",
+            height: 600
+        )
+    }
+
     /// タイトルのあるアラームと無いアラームが並んだ、登録済みのアラームの一覧が基準画像と一致する
     @Test func scheduledAlarmsMatchesBaseline() async throws {
         // App Group の実体に書かず、テストごとに空の suite を使う

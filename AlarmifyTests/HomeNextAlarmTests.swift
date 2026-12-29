@@ -155,6 +155,62 @@ final class HomeAttentionActionTests: XCTestCase {
         }
     }
 
+    /// 設定を開く操作は、このアプリの設定の URL だけを開く
+    @MainActor
+    func testOpenSettingsOpensOnlySettingsURL() async {
+        await assertCalls(expected: ["openURL app-settings:"], action: .openSettings, authorizationError: nil)
+    }
+
+    /// アラームの権限は、求めるのに成功すれば前のエラーを消し、失敗すれば理由を出す
+    @MainActor
+    func testRequestAlarmPermissionAsksOnlyForAlarms() async {
+        await assertCalls(expected: ["requestAlarm", "error nil"], action: .requestAlarmPermission, authorizationError: nil)
+        await assertCalls(expected: ["requestAlarm", "error denied by test"], action: .requestAlarmPermission, authorizationError: AuthorizationFailure())
+    }
+
+    /// 通知の権限は、求めるのに成功しても失敗しても APNs へ登録する
+    @MainActor
+    func testRequestNotificationPermissionAsksOnlyForNotificationsAndAlwaysRegisters() async {
+        await assertCalls(expected: ["requestNotification", "error nil", "register"], action: .requestNotificationPermission, authorizationError: nil)
+        await assertCalls(expected: ["requestNotification", "error denied by test", "register"], action: .requestNotificationPermission, authorizationError: AuthorizationFailure())
+    }
+
+    /// 端末の登録のやり直しは、権限を求めず、登録だけをやり直す
+    @MainActor
+    func testRetryDeviceRegistrationOnlyRetries() async {
+        await assertCalls(expected: ["retry"], action: .retryDeviceRegistration, authorizationError: nil)
+    }
+
+    /// 権限の要求の失敗
+    private struct AuthorizationFailure: LocalizedError {
+        /// 画面に出す理由
+        var errorDescription: String? { "denied by test" }
+    }
+
+    /// `action` を実行した時に、`expected` の処理だけがその順に呼ばれることを確かめる。`authorizationError` があれば権限の要求を失敗させる
+    @MainActor
+    private func assertCalls(expected: [String], action: HomeAttentionAction, authorizationError: AuthorizationFailure?, line: UInt = #line) async {
+        var calls: [String] = []
+        await performHomeAttentionAction(
+            action: action,
+            openURL: { calls.append("openURL \($0.absoluteString)") },
+            requestAlarmAuthorization: {
+                calls.append("requestAlarm")
+                if let authorizationError { throw authorizationError }
+                return .authorized
+            },
+            requestNotificationAuthorization: {
+                calls.append("requestNotification")
+                if let authorizationError { throw authorizationError }
+                return true
+            },
+            registerForRemoteNotifications: { calls.append("register") },
+            retryDeviceRegistration: { calls.append("retry") },
+            setPermissionError: { calls.append("error \($0 ?? "nil")") }
+        )
+        XCTAssertEqual(calls, expected, line: line)
+    }
+
     /// テストを動かす端末の言語によらず、アプリの language の訳を引く
     private func localizedText(resource: LocalizedStringResource, language: String) throws -> String {
         try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
