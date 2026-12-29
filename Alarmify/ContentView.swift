@@ -444,39 +444,14 @@ struct ContentView: View {
     private func handleAttentionAction(action: HomeAttentionAction) async {
         await performHomeAttentionAction(
             action: action,
-            openSettings: openSettings,
-            requestAlarmPermission: requestAlarmPermission,
-            requestNotificationPermission: requestNotificationPermission,
-            retryDeviceRegistration: session.retryDeviceRegistration
+            openURL: { openURL($0) },
+            requestAlarmAuthorization: { try await AlarmKitScheduler.requestAuthorization() },
+            requestNotificationAuthorization: { try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) },
+            registerForRemoteNotifications: { UIApplication.shared.registerForRemoteNotifications() },
+            retryDeviceRegistration: { await session.retryDeviceRegistration() },
+            setPermissionError: { permissionError = $0 }
         )
         await refreshPermissions()
-    }
-
-    /// OS の設定アプリのこのアプリの画面を開く
-    private func openSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        openURL(url)
-    }
-
-    /// アラームの権限をその場で求める。失敗したら `permissionError` に理由を出す
-    private func requestAlarmPermission() async {
-        do {
-            alarmAuthorization = try await AlarmKitScheduler.requestAuthorization()
-            permissionError = nil
-        } catch {
-            permissionError = error.localizedDescription
-        }
-    }
-
-    /// 通知の権限をその場で求め、結果にかかわらず APNs へ登録する。失敗したら `permissionError` に理由を出す
-    private func requestNotificationPermission() async {
-        do {
-            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-            permissionError = nil
-        } catch {
-            permissionError = error.localizedDescription
-        }
-        UIApplication.shared.registerForRemoteNotifications()
     }
 
     /// 権限の状態を取り直す
@@ -1000,22 +975,38 @@ func homeAttentionAction(
     }
 }
 
-/// 鳴らない理由を直す操作 1 つを実行する。渡した 4 つの処理のうち、`action` に対応する 1 つだけを呼び、終わるまで待つ
+/// 鳴らない理由を直す操作 1 つを実行し、終わるまで待つ。
+/// 権限の要求の結果は `setPermissionError` に渡す (失敗ならその理由、成功なら nil)。通知の権限は、結果にかかわらず APNs へ登録する。
+/// OS の処理は型がすべて違う引数で受け取り、渡し間違いをコンパイルで止める
 @MainActor
 func performHomeAttentionAction(
     action: HomeAttentionAction,
-    openSettings: @MainActor () -> Void,
-    requestAlarmPermission: @MainActor () async -> Void,
-    requestNotificationPermission: @MainActor () async -> Void,
-    retryDeviceRegistration: @MainActor () async -> Void
+    openURL: @MainActor (URL) -> Void,
+    requestAlarmAuthorization: @MainActor () async throws -> AlarmManager.AuthorizationState,
+    requestNotificationAuthorization: @MainActor () async throws -> Bool,
+    registerForRemoteNotifications: @MainActor () -> Void,
+    retryDeviceRegistration: @MainActor () async -> Void,
+    setPermissionError: @MainActor (String?) -> Void
 ) async {
     switch action {
     case .openSettings:
-        openSettings()
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(url)
     case .requestAlarmPermission:
-        await requestAlarmPermission()
+        do {
+            _ = try await requestAlarmAuthorization()
+            setPermissionError(nil)
+        } catch {
+            setPermissionError(error.localizedDescription)
+        }
     case .requestNotificationPermission:
-        await requestNotificationPermission()
+        do {
+            _ = try await requestNotificationAuthorization()
+            setPermissionError(nil)
+        } catch {
+            setPermissionError(error.localizedDescription)
+        }
+        registerForRemoteNotifications()
     case .retryDeviceRegistration:
         await retryDeviceRegistration()
     }
