@@ -74,8 +74,14 @@ struct AppScreenSnapshotTests {
         try await expectMatchesBaseline(content: OnboardingView(), screenName: "onboarding", height: 874)
     }
 
-    /// サインイン済みで、権限をまだ許可していないホームが、履歴と連携の行まで基準画像と一致する
+    /// 新機能の説明の画面が、設定へ進むボタンまで基準画像と一致する
+    @Test func releaseNoteMatchesBaseline() async throws {
+        try await expectMatchesBaseline(content: ReleaseNotePage(), screenName: "release-note", height: 874)
+    }
+
+    /// サインイン済みで、権限をまだ許可しておらず、新機能のお知らせが未読のホームが、履歴と連携の行まで基準画像と一致する
     @Test func homeMatchesBaseline() async throws {
+        UserDefaults.standard.removeObject(forKey: .latestReadReleaseNoteVersion)
         AccountSession.shared.showSampleAccount(fixedNow: sampleDate)
         try await expectMatchesBaseline(content: ContentView(), screenName: "home", height: 1200)
     }

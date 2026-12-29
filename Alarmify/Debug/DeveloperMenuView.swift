@@ -18,6 +18,8 @@ struct DeveloperMenuView: View {
     @AppStorage(.developerAppearance) private var developerAppearance = ""
     /// オンボーディングの完了フラグ。false に戻すとホームの代わりにオンボーディングが出る
     @AppStorage(.onboardingCompleted) private var onboardingCompleted = false
+    /// 最後に読んだリリースノートの版。消すと新機能のお知らせがもう一度出る
+    @AppStorage(.latestReadReleaseNoteVersion) private var latestReadReleaseNoteVersion: String?
     /// 表示言語の上書き。反映には再起動が要るため、保存後に案内を出す
     @State private var languageOverride = DeveloperMenu.languageOverride
     @State private var authorizationState = AlarmKitScheduler.authorizationState
@@ -90,6 +92,13 @@ struct DeveloperMenuView: View {
                     Text("Show onboarding again")
                 }
                 .accessibilityIdentifier("debug_show_onboarding")
+                Button {
+                    latestReadReleaseNoteVersion = nil
+                } label: {
+                    // ja: 新機能のお知らせをもう一度表示する
+                    Text("Show the new feature announcement again")
+                }
+                .accessibilityIdentifier("debug_show_release_note")
             } header: {
                 // ja: 画面の確認
                 Text("Screen verification")
