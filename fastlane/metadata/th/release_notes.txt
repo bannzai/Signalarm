@@ -1,1 +1,8 @@
-รุ่นแรก
+You can now choose your alarm sound.
+
+- Add your own audio files (up to 30 seconds) in Settings > Alarm sound
+- Set one of them as the default alarm sound
+- Assign a sound to each API token, so each sender rings differently
+- Add "sound" to an API request to pick the sound for that alarm only
+
+Audio files stay on your iPhone.
