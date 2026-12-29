@@ -26,6 +26,10 @@ struct ContentView: View {
     @State private var notificationAuthorization: UNAuthorizationStatus?
     /// 権限の要求に失敗した時のエラー
     @State private var permissionError: String?
+    /// 最後に読んだリリースノートの版。今の版より古い間、新機能のお知らせのカードを出す
+    @AppStorage(.latestReadReleaseNoteVersion) private var latestReadReleaseNoteVersion: String?
+    /// 新機能の説明の画面を出しているか
+    @State private var releaseNotePresented = false
     /// 設定アプリを開く (権限が拒否された時の直す操作)
     @Environment(\.openURL) private var openURL
 
@@ -52,6 +56,11 @@ struct ContentView: View {
                             .font(.footnote)
                             .foregroundStyle(Color.destructive)
                             .padding(.horizontal, DesignMetrics.textHorizontalPadding)
+                            .padding(.bottom, 12)
+                    }
+                    if hasUnreadReleaseNote(releaseNoteVersion: ReleaseNotePage.version, latestReadReleaseNoteVersion: latestReadReleaseNoteVersion) {
+                        ReleaseNoteCard { releaseNotePresented = true }
+                            .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
                             .padding(.bottom, 12)
                     }
                     nextAlarmCard
@@ -125,6 +134,9 @@ struct ContentView: View {
                 Task { await historyModel.load() }
             }) { trigger in
                 PaywallPage(trigger: trigger)
+            }
+            .fullScreenCover(isPresented: $releaseNotePresented) {
+                ReleaseNotePage()
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
                 refresh()

@@ -90,6 +90,13 @@ struct DeveloperMenuView: View {
                     Text("Show onboarding again")
                 }
                 .accessibilityIdentifier("debug_show_onboarding")
+                Button {
+                    markReleaseNoteUnread(userDefaults: .standard)
+                } label: {
+                    // ja: 新機能のお知らせをもう一度表示する
+                    Text("Show the new feature announcement again")
+                }
+                .accessibilityIdentifier("debug_show_release_note")
             } header: {
                 // ja: 画面の確認
                 Text("Screen verification")

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		350000000000000000000005 /* ReleaseNoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350000000000000000000006 /* ReleaseNoteTests.swift */; };
+		350000000000000000000003 /* ReleaseNoteAlarmSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350000000000000000000004 /* ReleaseNoteAlarmSound.swift */; };
+		350000000000000000000001 /* ReleaseNotePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350000000000000000000002 /* ReleaseNotePage.swift */; };
 		A245000000000000000000B4 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1D59240FA08DA6A59E19F97 /* Localizable.xcstrings */; };
 		A245000000000000000000B1 /* AlarmNotificationContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A245000000000000000000F1 /* AlarmNotificationContent.swift */; };
 		A245000000000000000000B2 /* AlarmNotificationContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A245000000000000000000F1 /* AlarmNotificationContent.swift */; };
@@ -189,6 +192,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		350000000000000000000006 /* ReleaseNoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNoteTests.swift; sourceTree = "<group>"; };
+		350000000000000000000004 /* ReleaseNoteAlarmSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNoteAlarmSound.swift; sourceTree = "<group>"; };
+		350000000000000000000002 /* ReleaseNotePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotePage.swift; sourceTree = "<group>"; };
 		A245000000000000000000F1 /* AlarmNotificationContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmNotificationContent.swift; sourceTree = "<group>"; };
 		A245000000000000000000F2 /* AlarmNotificationContentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmNotificationContentTests.swift; sourceTree = "<group>"; };
 		640000000000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -332,6 +338,23 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		350000000000000000000007 /* ReleaseNote */ = {
+			isa = PBXGroup;
+			children = (
+				350000000000000000000002 /* ReleaseNotePage.swift */,
+				350000000000000000000008 /* ReleaseNotes */,
+			);
+			path = ReleaseNote;
+			sourceTree = "<group>";
+		};
+		350000000000000000000008 /* ReleaseNotes */ = {
+			isa = PBXGroup;
+			children = (
+				350000000000000000000004 /* ReleaseNoteAlarmSound.swift */,
+			);
+			path = ReleaseNotes;
+			sourceTree = "<group>";
+		};
 		2CCE9BAB00EC0990C832B23C /* AlarmifyWidget */ = {
 			isa = PBXGroup;
 			children = (
@@ -475,6 +498,7 @@
 				28800000000000000000F005 /* DeveloperMenuTests.swift */,
 				36124CAE4A04440814C4E92A /* IntegrationRecipeTests.swift */,
 				640EC4E9A1B51AB996206052 /* HomeNextAlarmTests.swift */,
+				350000000000000000000006 /* ReleaseNoteTests.swift */,
 				CD1A57C323AA34848EEE3795 /* AlarmifyAPIClientTests.swift */,
 				FA085358AAEA03A5EF70727B /* APITokenTests.swift */,
 				A1B2C3D4E5F60718293A4B5D /* UsageExamplePrerequisiteTests.swift */,
@@ -687,6 +711,7 @@
 			isa = PBXGroup;
 			children = (
 				8B2098D2148A1EC74F194BDA /* Purchase */,
+				350000000000000000000007 /* ReleaseNote */,
 				DBBF5B49C2B6E704C28BE1CA /* Settings */,
 			);
 			path = Features;
@@ -1018,6 +1043,7 @@
 			files = (
 				52B414563077803D00F258B2 /* IntegrationRecipeTests.swift in Sources */,
 				C2252D2B1E8E559D2C8D3B34 /* HomeNextAlarmTests.swift in Sources */,
+				350000000000000000000005 /* ReleaseNoteTests.swift in Sources */,
 				E8296264F834F5E31A843445 /* AccountDeletionTests.swift in Sources */,
 				E4599BEF3F7E471EB1A2D035 /* ProEntitlementTests.swift in Sources */,
 				B7E4C2A19D3F4E6A8C1B2D31 /* PurchaseSignInGateTests.swift in Sources */,
@@ -1109,6 +1135,8 @@
 				7C1E4A9B2D3F4E5A8B6C0D01 /* DebugAlarmLimitProbe.swift in Sources */,
 				1A45C87910DFB1EEA8EA2A7C /* LegalLinks.swift in Sources */,
 				68E2E12244AD3B798F163CF7 /* PaywallPage.swift in Sources */,
+				350000000000000000000003 /* ReleaseNoteAlarmSound.swift in Sources */,
+				350000000000000000000001 /* ReleaseNotePage.swift in Sources */,
 				A98E513F72C65D9A9D6491D3 /* ProEntitlement.swift in Sources */,
 				374EED1D71657E5180388D53 /* RuntimeEnvironment.swift in Sources */,
 			);
