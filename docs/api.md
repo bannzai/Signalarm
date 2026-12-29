@@ -108,7 +108,7 @@ curl -X POST https://api.signalarm.app/v1/alarms \
   -d '{"fire_in":60,"title":"Server is down","sound":"my_voice"}'
 ```
 
-- The audio files stay on the iPhone; the server receives only the name in `sound`. It cannot tell whether the iPhone has a sound with that name, so an unknown name is still accepted, and the alarm rings with the next choice in the list above.
+- The audio files are not sent to Signalarm; the server receives only the name in `sound`. It cannot tell whether the iPhone has a sound with that name, so an unknown name is still accepted, and the alarm rings with the next choice in the list above.
 - Sounds, and the choices made in the app, belong to one iPhone. If alarms go to several iPhones, add the sound under the same name on each of them.
 - The sound is chosen when the alarm is registered on the iPhone. Changing the choice in the app does not change alarms that are already registered.
 - Names are case-sensitive. Sending the same `id` with a different `sound` replaces the alarm and counts once toward the monthly limit.
