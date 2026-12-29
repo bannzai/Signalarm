@@ -155,6 +155,27 @@ final class HomeAttentionActionTests: XCTestCase {
         }
     }
 
+    /// 操作ごとに、対応する処理だけが 1 回呼ばれる
+    @MainActor
+    func testPerformsOnlyMatchingOperation() async {
+        for (action, expected) in [
+            (HomeAttentionAction.openSettings, "openSettings"),
+            (.requestAlarmPermission, "requestAlarmPermission"),
+            (.requestNotificationPermission, "requestNotificationPermission"),
+            (.retryDeviceRegistration, "retryDeviceRegistration"),
+        ] {
+            var calls: [String] = []
+            await performHomeAttentionAction(
+                action: action,
+                openSettings: { calls.append("openSettings") },
+                requestAlarmPermission: { calls.append("requestAlarmPermission") },
+                requestNotificationPermission: { calls.append("requestNotificationPermission") },
+                retryDeviceRegistration: { calls.append("retryDeviceRegistration") }
+            )
+            XCTAssertEqual(calls, [expected])
+        }
+    }
+
     /// テストを動かす端末の言語によらず、アプリの language の訳を引く
     private func localizedText(resource: LocalizedStringResource, language: String) throws -> String {
         try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
