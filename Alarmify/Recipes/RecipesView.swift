@@ -49,7 +49,7 @@ struct RecipesView: View {
                 .padding(.horizontal, DesignMetrics.screenHorizontalPadding)
 
                 // ja: どのレシピでも、設定の「%1$@」で追加した音の名前を %2$@ のようにリクエストに足すと、そのアラームをその音で鳴らせます。
-                Text("In any recipe, add the name of a sound from '\(Text("Alarm sound"))' in Settings to the request, like \(Text(verbatim: "\"sound\": \"my_voice\"").font(.footnote.monospaced())), to ring that alarm with it.")
+                Text("In any recipe, add the name of a sound from '\(Text("Alarm sound"))' in Settings to the request, like \(Text(verbatim: "\"sound\": \"\(AlarmSoundFile.exampleName)\"").font(.footnote.monospaced())), to ring that alarm with it.")
                     .font(.footnote)
                     .foregroundStyle(Color.paperTertiary)
                     .fixedSize(horizontal: false, vertical: true)

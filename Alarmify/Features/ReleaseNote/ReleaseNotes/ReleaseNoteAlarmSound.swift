@@ -41,9 +41,8 @@ struct ReleaseNoteAlarmSound: View {
                     systemImage: "curlybraces",
                     // ja: リクエストでも音を指定できます
                     title: Text("Choose a sound in the request"),
-                    // "my_voice" はアラーム音の画面・API の説明と同じ例に揃える
                     // ja: %@ のように名前を付けると、そのアラームだけ音が変わります。
-                    detail: Text("Send its name, like \(Text(verbatim: "\"sound\": \"my_voice\"").font(.footnote.monospaced())), to change the sound of that alarm only.")
+                    detail: Text("Send its name, like \(Text(verbatim: "\"sound\": \"\(AlarmSoundFile.exampleName)\"").font(.footnote.monospaced())), to change the sound of that alarm only.")
                 )
             }
             .card()
