@@ -42,7 +42,7 @@ struct ReleaseNoteAlarmSound: View {
                     // ja: リクエストでも音を指定できます
                     title: Text("Choose a sound in the request"),
                     // ja: %@ のように名前を付けると、そのアラームだけ音が変わります。
-                    detail: Text("Send its name, like \(Text(verbatim: "\"sound\": \"\(AlarmSoundFile.exampleName)\"").font(.footnote.monospaced())), to change the sound of that alarm only.")
+                    detail: Text("Send its name, like \(Text(verbatim: AlarmSoundFile.requestExample(name: nil)).font(.footnote.monospaced())), to change the sound of that alarm only.")
                 )
             }
             .card()
