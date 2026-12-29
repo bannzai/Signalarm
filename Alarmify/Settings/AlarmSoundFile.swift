@@ -6,6 +6,12 @@ enum AlarmSoundFile {
     /// (30 秒を超える音は標準の音に替わる。https://developer.apple.com/documentation/usernotifications/unnotificationsound )
     static let maximumDuration: TimeInterval = 30
 
+    /// リクエストに書く `sound` の書き方の例。渡された音の名前で返し、名前が無い時は、公開している API の説明 (`docs/`) の例と同じ名前を使う
+    static func requestExample(name: String?) -> String {
+        // 公開している API の説明と例を揃え、読み比べた利用者が同じものだと分かるようにするため
+        "\"sound\": \"\(name ?? "my_voice")\""
+    }
+
     /// 1 回に読む長さ (フレーム数)。30 秒の音をまとめてメモリに載せないための大きさで、48 kHz で約 1.4 秒分
     private static let chunkFrameCount: AVAudioFrameCount = 65_536
 

@@ -74,9 +74,8 @@ struct AlarmSoundsView: View {
                 Group {
                     // ja: %lld 秒までの音声ファイルを追加できます。ファイルは Signalarm のサーバーには送信されません。
                     Text("Add audio files up to \(Int(AlarmSoundFile.maximumDuration)) seconds long. They are not sent to Signalarm's servers.")
-                    // "my_voice" は、音が 1 つも無い時に書き方だけを見せる例。名前の入力欄・連携レシピ・API の説明と同じ例に揃える
                     // ja: リクエストに %1$@ のように名前を付けると、そのアラームだけ音を変えられます。API トークンごとの音は「%2$@」で選べます。
-                    Text("To change the sound of a single alarm, send its name in the request, like \(Text(verbatim: "\"sound\": \"\(model.names.first ?? "my_voice")\"").font(.footnote.monospaced())). You can also pick a sound for each token in '\(Text("API tokens"))'.")
+                    Text("To change the sound of a single alarm, send its name in the request, like \(Text(verbatim: AlarmSoundFile.requestExample(name: model.names.first)).font(.footnote.monospaced())). You can also pick a sound for each token in '\(Text("API tokens"))'.")
                 }
                 .font(.footnote)
                 .foregroundStyle(Color.paperTertiary)

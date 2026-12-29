@@ -3821,6 +3821,126 @@
           }
         }
       }
+    },
+    "New feature" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新機能"
+          }
+        }
+      }
+    },
+    "You can now choose the alarm sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラーム音を選べるようになりました"
+          }
+        }
+      }
+    },
+    "Add your own audio files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好きな音声ファイルを追加できます"
+          }
+        }
+      }
+    },
+    "Up to %lld seconds each. The files stay on this iPhone and are not sent to Signalarm's servers." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 つ %lld 秒までです。ファイルはこの iPhone の中だけに保存され、Signalarm のサーバーには送信されません。"
+          }
+        }
+      }
+    },
+    "Set a default alarm sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定のアラーム音を選べます"
+          }
+        }
+      }
+    },
+    "Alarms ring with this sound unless another one is chosen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの音を指定していないアラームは、この音で鳴ります。"
+          }
+        }
+      }
+    },
+    "Pick a sound for each API token" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API トークンごとに音を変えられます"
+          }
+        }
+      }
+    },
+    "Tell by ear which service an alarm came from. Choose the sounds in '%@'." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのサービスからのアラームかを、音で聞き分けられます。音は「%@」で選びます。"
+          }
+        }
+      }
+    },
+    "Choose a sound in the request" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストでも音を指定できます"
+          }
+        }
+      }
+    },
+    "Send its name, like %@, to change the sound of that alarm only." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のように名前を付けると、そのアラームだけ音が変わります。"
+          }
+        }
+      }
+    },
+    "Set up alarm sounds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラーム音を設定する"
+          }
+        }
+      }
+    },
+    "Show the new feature announcement again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新機能のお知らせをもう一度表示する"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
