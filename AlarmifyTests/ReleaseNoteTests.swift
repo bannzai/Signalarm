@@ -28,8 +28,20 @@ struct ReleaseNoteTests {
         #expect(hasUnreadReleaseNote(releaseNoteVersion: ReleaseNotePage.version, latestReadReleaseNoteVersion: userDefaults.string(forKey: .latestReadReleaseNoteVersion)))
         for _ in 0..<2 {
             markReleaseNoteRead(userDefaults: userDefaults)
-            #expect(userDefaults.string(forKey: .latestReadReleaseNoteVersion) == "1.1")
+            #expect(userDefaults.string(forKey: .latestReadReleaseNoteVersion) == ReleaseNotePage.version)
             #expect(!hasUnreadReleaseNote(releaseNoteVersion: ReleaseNotePage.version, latestReadReleaseNoteVersion: userDefaults.string(forKey: .latestReadReleaseNoteVersion)))
+        }
+    }
+
+    /// 読んだ後に開発者メニューの操作で未読に戻すと、お知らせがもう一度出る。2 回戻しても同じ
+    @Test func markingUnreadShowsAnnouncementAgain() throws {
+        let suiteName = "ReleaseNoteTests.\(UUID().uuidString)"
+        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { userDefaults.removePersistentDomain(forName: suiteName) }
+        markReleaseNoteRead(userDefaults: userDefaults)
+        for _ in 0..<2 {
+            markReleaseNoteUnread(userDefaults: userDefaults)
+            #expect(hasUnreadReleaseNote(releaseNoteVersion: ReleaseNotePage.version, latestReadReleaseNoteVersion: userDefaults.string(forKey: .latestReadReleaseNoteVersion)))
         }
     }
 }

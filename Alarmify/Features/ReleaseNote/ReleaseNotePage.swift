@@ -20,6 +20,12 @@ func markReleaseNoteRead(userDefaults: UserDefaults) {
     userDefaults.set(ReleaseNotePage.version, forKey: .latestReadReleaseNoteVersion)
 }
 
+/// リリースノートを一度も読んでいない状態に戻す (開発者メニュー用)。値を消すだけのため冪等
+/// - Parameter userDefaults: 保存先。`markReleaseNoteRead` と同じものを渡す
+func markReleaseNoteUnread(userDefaults: UserDefaults) {
+    userDefaults.removeObject(forKey: .latestReadReleaseNoteVersion)
+}
+
 /// 新機能の説明の画面。ホームのお知らせのカード (`ReleaseNoteCard`) から全画面で開く。
 /// 次の新機能を知らせる時は、`ReleaseNotes/` に中身の View を足し、この型の `version`・`title`・`content` が指す View を差し替える
 struct ReleaseNotePage: View {
