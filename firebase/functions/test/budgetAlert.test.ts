@@ -97,8 +97,7 @@ describe("Slack の本文", () => {
       0.5,
       ATTRIBUTES,
     );
-    expect(text).toContain("budget-alarmify-prod");
-    expect(text).toContain("50%");
+    expect(text.split("\n")[0]).toBe(":warning: 予算アラート: budget-alarmify-prod の支出が予算の 50% を超えました");
     expect(text).toContain("5,123");
     expect(text).toContain("10,000");
     expect(text).toContain("2026-09-01T00:00:00Z");

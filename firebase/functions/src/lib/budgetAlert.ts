@@ -95,9 +95,14 @@ function isEarlierInterval(storedIntervalStart: string, messageIntervalStart: st
  */
 export const BUDGET_ALARM_THRESHOLD = 1;
 
+/** 予算の超過を伝える文。アラームの題と Slack の本文に共通 */
+function budgetExceededText(message: BudgetMessage, thresholdPercent: number): string {
+  return `${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% を超えました`;
+}
+
 /** 予算の超過を知らせるアラームの題 */
 export function budgetAlarmTitle(message: BudgetMessage, thresholdPercent: number): string {
-  return `Signalarm: ${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% を超えました`;
+  return `Signalarm: ${budgetExceededText(message, thresholdPercent)}`;
 }
 
 /** Slack へ投稿する本文。閾値・支出・予算・集計期間と、予算画面へのリンクを 1 通にまとめる */
@@ -107,7 +112,7 @@ export function formatBudgetSlackText(
   attributes: BudgetMessageAttributes,
 ): string {
   const lines = [
-    `:warning: 予算アラート: ${message.budgetDisplayName} の支出が予算の ${Math.round(thresholdPercent * 100)}% を超えました`,
+    `:warning: 予算アラート: ${budgetExceededText(message, thresholdPercent)}`,
     `支出 ${formatAmount(message.costAmount, message.currencyCode)} / 予算 ${formatAmount(message.budgetAmount, message.currencyCode)} (集計開始 ${message.costIntervalStart})`,
   ];
   if (attributes.billingAccountId) {
