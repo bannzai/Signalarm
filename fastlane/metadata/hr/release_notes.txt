@@ -5,4 +5,4 @@ You can now choose your alarm sound.
 - Assign a sound to each API token, so each sender rings differently
 - Add "sound" to an API request to pick the sound for that alarm only
 
-Audio files stay on your iPhone.
+Audio files are not sent to Signalarm's servers.
