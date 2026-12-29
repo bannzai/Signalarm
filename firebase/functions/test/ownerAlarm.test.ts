@@ -1,5 +1,6 @@
+import type { Issue } from "firebase-functions/v2/alerts/crashlytics";
 import { describe, expect, it } from "vitest";
-import { crashAlarmTitle, ringCrashAlarm, type CrashAlarmEvent } from "../src/lib/crashAlarm.js";
+import { crashAlarmTitle, ringCrashAlarm } from "../src/lib/crashAlarm.js";
 import { createOwnerAlarmRinger, ownerAlarmID, ownerAlarmTitle, ringOwnerAlarmSafely } from "../src/lib/ownerAlarm.js";
 import { createAlarmRequestSchema } from "../src/schema/request.js";
 
@@ -109,9 +110,26 @@ describe("運営者のアラーム", () => {
   });
 });
 
-/** 新しい fatal issue のイベントのうち、ringCrashAlarm が読む部分。issue が null の時は issue を持たないイベントを返す */
-function crashEvent(issue: { id: string; title: string } | null, time = "2026-12-28T03:00:00.123Z"): CrashAlarmEvent {
-  return issue ? { appId: "1:123:ios:abc", time, data: { payload: { issue } } } : { appId: "1:123:ios:abc", time };
+/** ringCrashAlarm に渡すイベント。issue が null の時は、SDK の型では必須の data を持たないイベントを返す */
+function crashEvent(
+  issue: Pick<Issue, "id" | "title"> | null,
+  time = "2026-12-28T03:00:00.123Z",
+): Parameters<typeof ringCrashAlarm>[1] {
+  if (!issue) {
+    return { appId: "1:123:ios:abc", time } as Parameters<typeof ringCrashAlarm>[1];
+  }
+  return {
+    appId: "1:123:ios:abc",
+    time,
+    data: {
+      createTime: time,
+      endTime: time,
+      payload: {
+        "@type": "type.googleapis.com/google.events.firebase.firebasealerts.v1.CrashlyticsNewFatalIssuePayload",
+        issue: { ...issue, subtitle: "", appVersion: "1.1.0" },
+      },
+    },
+  };
 }
 
 describe("クラッシュのアラーム", () => {
