@@ -9,23 +9,58 @@ import Foundation
 struct SharedStoreLock: Sendable {
     /// ロックファイルの場所。nil ならロックせずに実行する (ユニットテストの単独実行など、競合する相手がいない場合)
     let fileURL: URL?
+    /// `withLockAcrossSuspension` が待つ上限。10 秒は、待った後も、Notification Service Extension が通知を書き換えられる約 30 秒
+    /// (https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension ) の中に反映の時間を残すための値
+    var suspensionTimeout: Duration = .seconds(10)
 
     /// App Group コンテナのロック。コンテナが解決できない構成 (entitlements 不足) ではロックなしで動かす
     /// (ロックが無くても単体の読み書きは成立するため、`AppGroup.userDefaults` のように落とさない)
     static let appGroup = SharedStoreLock(
-        fileURL: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.identifier)?
-            .appending(path: "shared-store.lock")
+        fileURL: AppGroup.containerFileURL(fileName: "shared-store.lock")
+    )
+
+    /// アラームの指示の反映 (`AlarmKitScheduler.apply`) を、app 本体と Extension の間で 1 件ずつにするロック。
+    /// 反映の途中で共有ストアを書き換える (`appGroup` のロックを取る) ため、別のファイルにする
+    static let alarmApply = SharedStoreLock(
+        fileURL: AppGroup.containerFileURL(fileName: "alarm-apply.lock")
     )
 
     /// body をロックの中で実行する。ロックファイルを開けない・ロックできない場合はロックなしで実行する
     /// (書き込みを止めるより、まれな競合で 1 件を失う方を選ぶ)。同じロックの中で再びこの関数を呼ぶと自分を待ち続けるため、入れ子にしない
     func withLock<T>(_ body: () throws -> T) rethrows -> T {
-        guard let fileURL else { return try body() }
-        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-        guard descriptor >= 0 else { return try body() }
+        guard let descriptor = openLockFile() else { return try body() }
         defer { close(descriptor) }
         guard flock(descriptor, LOCK_EX) == 0 else { return try body() }
         defer { flock(descriptor, LOCK_UN) }
         return try body()
+    }
+
+    /// 途中で中断 (await) する body をロックの中で実行する。待つ間もスレッドを塞がない。
+    /// ロックファイルを開けない時と、`suspensionTimeout` まで待ってもロックできない時は、ロックなしで実行する (アラームを登録しないより、まれな競合を許す方を選ぶ)。
+    /// 待ちきれずに実行すると、ロックを持つ側と body が重なる。重なっても正しい結果になる処理だけを渡す
+    func withLockAcrossSuspension<T, E: Error>(body: () async throws(E) -> T) async throws(E) -> T {
+        guard let descriptor = openLockFile() else { return try await body() }
+        // 閉じるとロックも外れる
+        defer { close(descriptor) }
+        _ = await acquire(descriptor: descriptor)
+        return try await body()
+    }
+
+    /// 開いたロックファイル descriptor のロックを、`suspensionTimeout` まで待って取る。取れたら true
+    private func acquire(descriptor: Int32) async -> Bool {
+        let deadline = ContinuousClock.now + suspensionTimeout
+        while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+            // 20 ミリ秒は、`suspensionTimeout` に対して無視できる遅れで、待つ間の再試行を 1 秒に 50 回に抑える値
+            guard errno == EWOULDBLOCK || errno == EINTR, ContinuousClock.now < deadline,
+                  (try? await Task.sleep(for: .milliseconds(20))) != nil else { return false }
+        }
+        return true
+    }
+
+    /// ロックファイルを開き (無ければ作り)、呼び出し側が閉じる記述子を返す。ロックファイルが無い構成か、開けない時は nil
+    private func openLockFile() -> Int32? {
+        guard let fileURL else { return nil }
+        let descriptor = open(fileURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        return descriptor >= 0 ? descriptor : nil
     }
 }

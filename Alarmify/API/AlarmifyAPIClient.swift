@@ -36,8 +36,9 @@ protocol AlarmifyAPIClient: Sendable {
     /// `cursor` は前のページの `AlarmHistoryPage.nextCursor`。nil なら先頭のページ
     func alarmHistory(limit: Int, cursor: String?) async throws -> AlarmHistoryPage
     /// アプリで取り消したアラームを、サーバーの取り消しとして記録する。サーバーはこの端末以外の登録済みの全端末へ取り消しの push を送る。
-    /// サーバーが知らないアラーム (テストアラーム等) は `AlarmifyAPIError.server` の 404 を投げる
-    func cancelAlarm(id: UUID) async throws
+    /// サーバーが知らないアラーム (テストアラーム等) は `AlarmifyAPIError.server` の 404 を投げる。
+    /// 返すのは取り消しの世代 (`AlarmRequest.generation` と比べる値)。取り消しの直後に同じ id で登録し直されていた時と、世代を返さない前の版のサーバーでは nil
+    func cancelAlarm(id: UUID) async throws -> Date?
     /// 今月 (UTC) の登録数と、今のプランの月の上限を返す
     func monthlyUsage() async throws -> MonthlyUsage
     /// この端末が AlarmRequest を AlarmKit へ反映した結果を報告する
@@ -162,8 +163,12 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
     }
 
     /// 取り消した端末 (この端末) を送り、サーバーがこの端末へ取り消しの push を送り返さないようにする
-    func cancelAlarm(id: UUID) async throws {
-        _ = try await send(method: "POST", path: "/v1/alarms/\(id.uuidString.lowercased())/cancel", body: ["device_id": deviceID])
+    func cancelAlarm(id: UUID) async throws -> Date? {
+        let response = try decode(
+            CancelAlarmResponse.self,
+            from: try await send(method: "POST", path: "/v1/alarms/\(id.uuidString.lowercased())/cancel", body: ["device_id": deviceID])
+        )
+        return response.status == .canceled ? response.generation : nil
     }
 
     /// 今月 (UTC) の登録数とプランの月の上限を返す
@@ -237,6 +242,14 @@ struct URLSessionAlarmifyAPIClient: AlarmifyAPIClient {
     static func escaped(_ pathComponent: String) -> String {
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
         return pathComponent.addingPercentEncoding(withAllowedCharacters: allowed) ?? pathComponent
+    }
+
+    /// `POST /v1/alarms/{id}/cancel` の応答のうち、取り消しの世代を知るのに使う分
+    private struct CancelAlarmResponse: Decodable {
+        /// 応答の時点のアラームの状態。取り消しの直後に登録し直されていれば scheduled
+        let status: AlarmHistoryEntry.Status
+        /// status の状態の世代。世代を返さない前の版のサーバーの応答では nil
+        let generation: Date?
     }
 
     /// 一覧の応答。`nextCursor` は続きのページを指し、最後のページでは nil になる

@@ -567,7 +567,11 @@ export function createAppApi(deps: Deps): Express {
     if (!canceled) {
       throw new ApiError(404, "alarm_not_found", "Alarm not found");
     }
-    res.status(200).json(alarmResponse(alarmID, canceled.state, canceled.delivery));
+    // 取り消した端末には push を送らないため、端末が後から届いた古い登録を捨てられるよう、push と同じ世代を応答で返す
+    res.status(200).json({
+      ...alarmResponse(alarmID, canceled.state, canceled.delivery),
+      generation: canceled.state.generation.toDate().toISOString(),
+    });
   });
 
   // 端末が push で届いた AlarmRequest を AlarmKit へ反映した結果を報告する。同じ device_id の再送は上書きになる (冪等)

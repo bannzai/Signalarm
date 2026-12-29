@@ -9,6 +9,11 @@ export const alarmDeliverySchema = z.object({
   successCount: z.number().int().nonnegative(),
   failureCount: z.number().int().nonnegative(),
   errors: z.array(z.string()),
+  /**
+   * この配送結果を得た指示の世代 (送った時のアラームの generation)。未配送 (sentAt が null) では、これから配送する登録の世代。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は sentAt を世代の代わりに使う
+   */
+  generation: timestampSchema.optional(),
 });
 export type AlarmDelivery = z.infer<typeof alarmDeliverySchema>;
 
@@ -38,7 +43,13 @@ export const alarmSchema = z.object({
   status: alarmStatusSchema,
   tokenId: z.string(),
   createdAt: timestampSchema,
+  /** 指示を最後に書き換えた時刻。generation を進める書き込みで一緒に更新する。指示の新旧を比べるのには使わない */
   updatedAt: timestampSchema,
+  /**
+   * 端末へ送る指示の世代。同じアラームの指示の新旧を、サーバーと端末が比べるのに使う。書き換えるたびに必ず前の値より進める (nextGeneration)。
+   * 既存ドキュメントには無いフィールドのため optional。無い時は updatedAt を世代の代わりに使う (generationOf)
+   */
+  generation: timestampSchema.optional(),
   expiresAt: timestampSchema,
   delivery: alarmDeliverySchema,
   // 既存ドキュメントには無いフィールドのため optional。新規作成 (externalApi.ts の POST /v1/alarms) は {} で初期化する

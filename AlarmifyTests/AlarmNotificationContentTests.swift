@@ -11,6 +11,8 @@ final class AlarmNotificationContentTests: XCTestCase {
     private let applyFailure = NSError(domain: "AlarmNotificationContentTests", code: 1, userInfo: [NSLocalizedDescriptionKey: "boom"])
     /// 報告キューとタイトルの保存先。テストごとに空の suite
     private var userDefaults: UserDefaults!
+    /// 反映した指示の世代の記録。テストごとに空のファイル
+    private var generations: AlarmGenerationStore!
 
     override func setUp() {
         super.setUp()
@@ -18,17 +20,24 @@ final class AlarmNotificationContentTests: XCTestCase {
         let suiteName = "AlarmNotificationContentTests.\(UUID().uuidString)"
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
+        generations = AlarmGenerationStore(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "\(suiteName).json"),
+            lock: SharedStoreLock(fileURL: nil)
+        )
     }
 
-    /// 登録・取消が failure を投げる (nil なら成功する) 外部リソース
+    /// 登録・取消・登録済みの一覧の取得が failure を投げる (nil なら成功する) 外部リソース。
+    /// 一覧に無いと確かめられた取り消しは成功として扱われるため、取り消しの失敗を作るには一覧の取得も失敗させる
     private func dependencies(failure: Error?) -> AlarmSchedulerDependencies {
         AlarmSchedulerDependencies(
-            registeredAlarms: { [] },
+            registeredAlarms: { if let failure { throw failure } else { return [] } },
             schedule: { _, _, _, _ in if let failure { throw failure } },
             cancel: { _ in if let failure { throw failure } },
             sounds: .shared,
             userDefaults: userDefaults,
             storeLock: SharedStoreLock(fileURL: nil),
+            applyLock: SharedStoreLock(fileURL: nil),
+            generations: generations,
             now: { Date(timeIntervalSince1970: 1_788_418_800) }
         )
     }
@@ -99,6 +108,20 @@ final class AlarmNotificationContentTests: XCTestCase {
 
         XCTAssertEqual(content.subtitle, "\(scheduleRequest.fireDate!.formatted(fireDateFormat(language: "ja_JP"))) に鳴ります")
         XCTAssertTrue(content.subtitle.contains("9月3日"), content.subtitle)
+    }
+
+    /// 取り消しより古い登録が後から届いて捨てた通知には、鳴らない日時を書かない
+    func testStaleScheduleLeavesSubtitleEmpty() async {
+        let content = UNMutableNotificationContent()
+        var cancel = cancelRequest
+        cancel.generation = Date(timeIntervalSince1970: 1_788_418_801)
+        var staleSchedule = scheduleRequest
+        staleSchedule.generation = Date(timeIntervalSince1970: 1_788_418_800)
+
+        await applyAlarmRequest(request: cancel, notificationContent: UNMutableNotificationContent(), dependencies: dependencies(failure: nil))
+        await applyAlarmRequest(request: staleSchedule, notificationContent: content, dependencies: dependencies(failure: nil))
+
+        XCTAssertEqual(content.subtitle, "")
     }
 
     /// 表示言語が English の端末では、反映できなかった通知の副題が英語の文とエラーの説明になる

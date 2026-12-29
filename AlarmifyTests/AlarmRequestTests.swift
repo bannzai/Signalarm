@@ -28,6 +28,18 @@ final class AlarmRequestTests: XCTestCase {
         XCTAssertNil(AlarmRequest(payload: payload.merging(["silent": "yes"]) { $1 }))
     }
 
+    /// generation はミリ秒まで読む (1 秒以内に続いた指示の新旧を比べるため)。無い時は nil、日時でない時は形式不正として弾く
+    func testGenerationIsReadWithMilliseconds() throws {
+        let payload: [String: Any] = ["id": id.uuidString, "action": "cancel"]
+        let earlier = try XCTUnwrap(AlarmRequest(payload: payload.merging(["generation": "2026-09-03T07:00:00.123Z"]) { $1 })?.generation)
+
+        XCTAssertEqual(earlier.timeIntervalSince1970, 1_788_418_800.123, accuracy: 0.0001)
+        XCTAssertLessThan(earlier, try XCTUnwrap(AlarmRequest(payload: payload.merging(["generation": "2026-09-03T07:00:00.124Z"]) { $1 })?.generation))
+        XCTAssertNil(try XCTUnwrap(AlarmRequest(payload: payload)).generation)
+        XCTAssertNil(AlarmRequest(payload: payload.merging(["generation": "yesterday"]) { $1 }))
+        XCTAssertNil(AlarmRequest(payload: payload.merging(["generation": 1_788_418_800]) { $1 }))
+    }
+
     /// 音の名前とトークンの id は、無い指示 (今までの形) では nil、文字列でない時も指示を弾かず nil にする
     func testSoundNameAndTokenIDAreOptional() throws {
         let payload: [String: Any] = ["id": UUID().uuidString, "action": "schedule", "fire_at": "2026-09-03T07:00:00Z"]

@@ -11,6 +11,7 @@ import {
   deliverCurrentState,
   deliveryTargets,
   deliveryResponse,
+  nextGeneration,
   pendingCancelOnReschedule,
   recordDelivery,
   sendToDevices,
@@ -327,16 +328,15 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
     const userDocRef = userRef(deps.firestore, uid);
     const alarmRef = userDocRef.collection(collections.alarms).doc(alarmId);
 
-    // この要求の世代。文書の updatedAt に書き、配送結果を記録する時に別の要求が書き換えていないかを比べる
-    const generation = Timestamp.fromDate(now);
-
     // 月間上限の判定と書き込みを同じトランザクションで行う。
     // 上限を消費しないのは「同じ内容の再送」と鳴らさない時間帯に入る登録 (端末では鳴らさない) で、内容が変わる再スケジュールと取り消しからの再登録は消費する。
     // 時間帯に入る登録を数えないのは owner の決定 (https://github.com/bannzai/Signalarm/issues/224#issuecomment-7660580100)
     // 最初の送信の配送先に使うプランは、月間上限と同じスナップショットから決める。読み直すのは、確定の後に別の要求が書き換えた時だけ (deliverCurrentState の呼び出し)
-    const { limitExceeded, created, plan, deliveredToDevices, sendableDevices } = await deps.firestore.runTransaction(async (transaction) => {
+    const { limitExceeded, created, plan, deliveredToDevices, sendableDevices, generation } = await deps.firestore.runTransaction(async (transaction) => {
       const user = await activeUser(transaction, userDocRef, tokenId);
       const alarmSnapshot = await transaction.get(alarmRef);
+      // この要求の世代。文書の generation に書き、配送結果を記録する時に別の要求が書き換えていないかを比べる
+      const generation = nextGeneration(alarmSnapshot, now);
       // 未達の記録と push の送り先を同じ端末から決め、最初に読んだ後に登録された端末も漏らさないよう、同じトランザクションで読み直す
       const deviceDocs = await listDeviceDocs(deps.firestore, uid, transaction);
       const deviceIDs = deviceDocs.map((doc) => doc.id);
@@ -365,7 +365,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         // 同じ内容でも push は送り直すため、送り先の変化 (端末の追加・プランの変更) を未達の記録に反映する。
         // 先に送った push の遅れて届いた結果で、この再送の未達を消さないよう世代も進める
         transaction.update(alarmRef, {
-          updatedAt: generation,
+          updatedAt: Timestamp.fromDate(now),
+          generation,
           ...pendingCancelOnReschedule(alarmSnapshot, deviceIDs, sendableDevices, plan, suppressedByQuietHours, deliveredToDevices),
         });
         return {
@@ -374,13 +375,14 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           plan,
           deliveredToDevices,
           sendableDevices,
+          generation,
         };
       }
 
       if (!suppressedByQuietHours) {
         const limitExceeded = consumeMonthlyLimit(transaction, userDocRef, user, plan, now);
         if (limitExceeded) {
-          return { limitExceeded, created: false, plan, deliveredToDevices, sendableDevices };
+          return { limitExceeded, created: false, plan, deliveredToDevices, sendableDevices, generation };
         }
       }
 
@@ -401,7 +403,8 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           status: "scheduled",
           // 履歴の出どころを、その登録を行ったトークンに合わせる
           tokenId,
-          updatedAt: generation,
+          updatedAt: Timestamp.fromDate(now),
+          generation,
           // 前の登録が鳴り得る間は取り消しを送り直せるよう、未達の記録を新しい発火時刻より先まで残す
           expiresAt: expiresAtOf(
             now,
@@ -411,14 +414,14 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
           deviceReports: {},
           // 前の登録の配送結果を新しい登録のものとして GET /v1/alarms に見せないため。
           // 直後の recordDelivery が失敗した時に、前の push の成否で新しい登録が説明されるのを防ぐ
-          delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+          delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [], generation },
           suppressedByQuietHours,
           deliveredToDevices,
           ...pendingCancel,
           // 取り消し前の状態に戻すため、前の取り消しの送り先は持ち越さない
           cancelTargetDeviceIDs: [],
         });
-        return { limitExceeded: null, created: false, plan, deliveredToDevices, sendableDevices };
+        return { limitExceeded: null, created: false, plan, deliveredToDevices, sendableDevices, generation };
       }
       const alarm: Alarm = {
         title,
@@ -428,15 +431,16 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
         status: "scheduled",
         tokenId,
         createdAt: Timestamp.fromDate(now),
-        updatedAt: generation,
+        updatedAt: Timestamp.fromDate(now),
+        generation,
         expiresAt: expiresAtOf(now, fireAt),
-        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [] },
+        delivery: { sentAt: null, successCount: 0, failureCount: 0, errors: [], generation },
         deviceReports: {},
         suppressedByQuietHours,
         deliveredToDevices,
       };
       transaction.set(alarmRef, alarm);
-      return { limitExceeded: null, created: true, plan, deliveredToDevices, sendableDevices };
+      return { limitExceeded: null, created: true, plan, deliveredToDevices, sendableDevices, generation };
     });
     if (limitExceeded) {
       await rejectLimitExceeded(deps, devices, plan, limitExceeded);
@@ -451,7 +455,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       tokenID: tokenId,
       suppressedByQuietHours,
       deliveredToDevices,
-      updatedAt: generation,
+      generation,
     });
     // 抑止したか・送ったことがあるかは、読み直した同じ文書から決める (間に別の要求が書き換えた時に食い違わないため)。
     // 端末へ送ったことの無い抑止は、取り消す登録も無いため push しない (受け付けた結果だけを返す)。
@@ -463,7 +467,7 @@ export function createExternalApi(deps: Deps, options: ExternalApiOptions = {}):
       return;
     }
     // 確定の後に別の要求が書き換えていたら、その要求の登録をこの要求の時点の端末とプランで取り消さないよう読み直す
-    const overwritten = !state.updatedAt.isEqual(generation);
+    const overwritten = !state.generation.isEqual(generation);
     const delivered = await deliverCurrentState(
       deps,
       uid,

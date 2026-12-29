@@ -4,7 +4,7 @@ import Foundation
 /// push payload の `alarm` キー配下の JSON を表す。schedule は fire_at 必須、cancel は id だけで足りる
 ///
 /// ```json
-/// { "alarm": { "id": "<UUID>", "action": "schedule", "fire_at": "2026-09-03T07:00:00Z", "title": "Deploy finished", "sound": "my_voice", "token_id": "<API トークンの id>" } }
+/// { "alarm": { "id": "<UUID>", "action": "schedule", "fire_at": "2026-09-03T07:00:00Z", "title": "Deploy finished", "sound": "my_voice", "token_id": "<API トークンの id>", "generation": "2026-09-02T00:00:00.123Z" } }
 /// ```
 struct AlarmRequest: Equatable, Sendable {
     /// Codable は適用結果の報告 (`AlarmApplyReport`) の保存と、履歴 (`AlarmHistoryEntry`) の受信で使う
@@ -22,6 +22,9 @@ struct AlarmRequest: Equatable, Sendable {
     var title: String?
     /// 音を鳴らさず、画面とバイブだけで知らせるアラームか。payload の `silent` が無い時は false (`AlarmSoundStore.fileName` が選ぶ音で鳴らす)
     var silent: Bool
+    /// この指示を決めた、サーバー側のアラームの状態の世代 (ミリ秒までの ISO 8601 の `generation`)。同じ id の指示の新旧を比べるのに使う。
+    /// 世代を送らないサーバーの payload では nil
+    var generation: Date?
     /// API の要求が指定した、アプリに登録した音の名前。指定が無ければ nil
     var soundName: String?
     /// アラームを登録した API トークンの id。payload の `token_id` が無い時は nil (トークンに割り当てた音を使わない)
@@ -48,11 +51,18 @@ struct AlarmRequest: Equatable, Sendable {
             guard let isSilent = silentValue as? Bool else { return nil }
             silent = isSilent
         }
+        var generation: Date?
+        if let generationValue = payload["generation"] {
+            guard let generationString = generationValue as? String,
+                  let date = try? Date(generationString, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) else { return nil }
+            generation = date
+        }
         self.id = id
         self.action = action
         self.fireDate = fireDate
         self.title = payload["title"] as? String
         self.silent = silent
+        self.generation = generation
         // 音を選ぶ手掛かりだけの値のため、文字列でなくても指示を弾かず、次の優先の音で鳴らす
         self.soundName = payload["sound"] as? String
         self.tokenID = payload["token_id"] as? String

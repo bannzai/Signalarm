@@ -2,7 +2,7 @@ import type { DocumentSnapshot, Query } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { FieldPath } from "firebase-admin/firestore";
 import type { Message } from "firebase-admin/messaging";
-import { collections, type Alarm, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
+import { collections, type Alarm, type AlarmDelivery, type AlarmStatus, type DeviceReport, type Plan } from "../schema/index.js";
 import type { Deps } from "./deps.js";
 import { planLimits } from "./plan.js";
 import { alarmActionOf, buildAlarmMessage, type PushResult } from "./push.js";
@@ -82,6 +82,7 @@ export async function deliver(deps: Deps, uid: string, pushes: DevicePush[]): Pr
         fireAt: alarm.fireAt,
         title: alarm.title,
         silent: alarm.silent,
+        generation: alarm.generation,
         sound: alarm.sound,
         tokenID: alarm.tokenID,
         mode,
@@ -137,8 +138,8 @@ export interface AlarmState {
   suppressedByQuietHours: boolean;
   /** この id の登録を端末へ送ったことがあるか (alarms の deliveredToDevices)。抑止した登録に取り消しを送るかを決める */
   deliveredToDevices: boolean;
-  /** この状態を書いた要求の世代 (alarms の updatedAt)。内容の変わらない再送でも進む */
-  updatedAt: Timestamp;
+  /** この状態を書いた要求の世代 (alarms の generation)。内容の変わらない再送でも進む */
+  generation: Timestamp;
 }
 
 /**
@@ -158,6 +159,11 @@ export async function currentAlarmState(
   return snapshot.exists ? alarmStateOf(snapshot) : fallback;
 }
 
+/** アラームの文書 snapshot (存在するもの) の指示の世代。generation の無い既存の文書では updatedAt で代える */
+function generationOf(snapshot: DocumentSnapshot): Timestamp {
+  return (snapshot.get("generation") as Timestamp | undefined) ?? (snapshot.get("updatedAt") as Timestamp);
+}
+
 /** アラームの文書 snapshot (存在するもの) が表す、アラームの状態 */
 function alarmStateOf(snapshot: DocumentSnapshot): AlarmState {
   return {
@@ -169,8 +175,21 @@ function alarmStateOf(snapshot: DocumentSnapshot): AlarmState {
     tokenID: snapshot.get("tokenId") as string,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
-    updatedAt: snapshot.get("updatedAt") as Timestamp,
+    generation: generationOf(snapshot),
   };
+}
+
+/** アラームの状態 a と b が、世代 (generation) を除いて同じ指示を表すか */
+function hasSameContent(a: AlarmState, b: AlarmState): boolean {
+  return (
+    a.status === b.status &&
+    a.fireAt.getTime() === b.fireAt.getTime() &&
+    a.title === b.title &&
+    a.silent === b.silent &&
+    a.sound === b.sound &&
+    a.tokenID === b.tokenID &&
+    a.suppressedByQuietHours === b.suppressedByQuietHours
+  );
 }
 
 /** 端末へ送るアラームの指示の内容 */
@@ -185,6 +204,8 @@ export interface AlarmPush {
   title: string | null;
   /** 音を鳴らさないアラームか */
   silent: boolean;
+  /** この指示を決めた、アラームの状態の世代 (AlarmState の generation) */
+  generation: Date;
   /** 要求が指定した音の名前。指定が無ければ null */
   sound: string | null;
   /** 登録に使った API トークンの id */
@@ -200,9 +221,24 @@ export function alarmPushOf(alarmID: string, state: AlarmState): AlarmPush {
     fireAt: action === "cancel" ? null : state.fireAt,
     title: state.title,
     silent: state.silent,
+    generation: state.generation.toDate(),
     sound: state.sound,
     tokenID: state.tokenID,
   };
+}
+
+/**
+ * アラームの文書 alarmSnapshot を時刻 now に受けた要求が書き換える時の、新しい世代 (alarms の generation)。純粋関数。
+ * 通常は now。書き換える前の世代が now 以上の時は、その 1 ミリ秒後にする。now は要求を受けた時刻のため、先に受けた要求が後に確定した時や
+ * 同じミリ秒に続いた時に now のまま書くと、後に確定した指示を、端末が古い指示として捨てるか、新旧を比べられなくなる。
+ * 文書を読んだのと同じトランザクションの中で書く。文書が無ければ now
+ */
+export function nextGeneration(alarmSnapshot: DocumentSnapshot, now: Date): Timestamp {
+  return Timestamp.fromMillis(
+    alarmSnapshot.exists
+      ? Math.max(now.getTime(), generationOf(alarmSnapshot).toMillis() + 1)
+      : now.getTime(),
+  );
 }
 
 /** 最後に送った指示と、その配送結果 (`deliverUntilCurrent` の戻り値) */
@@ -248,16 +284,7 @@ async function deliverUntilCurrent(
   };
   for (let attempt = 1; ; attempt += 1) {
     const latest = await currentAlarmState(deps, uid, alarmID, current.state);
-    if (
-      latest.updatedAt.isEqual(current.state.updatedAt) &&
-      latest.status === current.state.status &&
-      latest.fireAt.getTime() === current.state.fireAt.getTime() &&
-      latest.title === current.state.title &&
-      latest.silent === current.state.silent &&
-      latest.sound === current.state.sound &&
-      latest.tokenID === current.state.tokenID &&
-      latest.suppressedByQuietHours === current.state.suppressedByQuietHours
-    ) {
+    if (latest.generation.isEqual(current.state.generation) && hasSameContent(latest, current.state)) {
       return current;
     }
     if (attempt >= MAX_DELIVERY_ATTEMPTS) {
@@ -330,19 +357,24 @@ export function deliveryResponse(delivery: PushResult): { success_count: number;
   return { success_count: delivery.successCount, failure_count: delivery.failureCount };
 }
 
-/** 配送結果を、アラームの delivery に保存する形にする */
-function deliveryRecordOf(deps: Deps, delivery: PushResult) {
+/** 最後に送った指示の配送結果 delivered を、アラームの delivery に保存する形にする */
+function deliveryRecordOf(deps: Deps, { delivery, state }: CurrentDelivery): AlarmDelivery {
   return {
     sentAt: Timestamp.fromDate(deps.now()),
     successCount: delivery.successCount,
     failureCount: delivery.failureCount,
     errors: delivery.errors,
+    generation: state.generation,
   };
 }
 
 /**
  * 登録の要求で最後に送った push の配送結果 delivered を、アラームの delivery に上書きで記録する (冪等)。
  * その後に別の要求が文書を書き換えていた時は、後の世代の配送結果を古い結果で上書きしないよう、delivery は書かない。
+ * ただし、内容が同じまま世代だけが進み、文書の配送結果がこの登録より前のもの (配送結果の世代が送った状態の世代より前か、未配送で、その登録の世代が送った状態の世代以前) の時は書く。
+ * 未配送の世代も比べるのは、別の内容への登録し直しを挟んで同じ内容に戻った時に、先の登録の結果を後の登録のものとして書かないため。
+ * 端末の登録し直しでの送り直し (resendPendingPushesOfScheduledAlarm) は delivery を書かずに世代を進めるため、書かないと、
+ * この登録の結果がどの要求からも記録されず、同じ内容の再送では前の配送結果が残る。
  * 取り消しの未達の記録 (pendingCancelAfterDelivery) も更新する。文書が無ければ例外を投げる
  */
 export async function recordDelivery(deps: Deps, uid: string, alarmID: string, delivered: CurrentDelivery): Promise<void> {
@@ -352,9 +384,17 @@ export async function recordDelivery(deps: Deps, uid: string, alarmID: string, d
     if (!current.exists) {
       throw new Error(`alarm ${alarmID} was deleted before its delivery was recorded`);
     }
+    const recorded = current.get("delivery") as AlarmDelivery;
+    const recordedGeneration = recorded.generation ?? recorded.sentAt;
+    const deliveredMillis = delivered.state.generation.toMillis();
+    const isRecordedEarlier =
+      recordedGeneration === null ||
+      recordedGeneration.toMillis() < deliveredMillis ||
+      (recorded.sentAt === null && recordedGeneration.toMillis() === deliveredMillis);
     const update = {
-      ...((current.get("updatedAt") as Timestamp).isEqual(delivered.state.updatedAt)
-        ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
+      ...(generationOf(current).isEqual(delivered.state.generation) ||
+      (isRecordedEarlier && hasSameContent(alarmStateOf(current), delivered.state))
+        ? { delivery: deliveryRecordOf(deps, delivered) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
     };
@@ -371,7 +411,7 @@ function pendingDeviceIDsOf(alarmSnapshot: DocumentSnapshot): string[] {
 
 /**
  * アラームの文書 alarmSnapshot の取り消しの未達の記録を、最後に送った指示の結果 delivered で更新する分。純粋関数。
- * 未達から外すのは、文書が最後に送った状態の世代 (updatedAt。同じ内容の再送でも進む) のままの時だけにする。
+ * 未達から外すのは、文書が最後に送った状態の世代 (generation。同じ内容の再送でも進む) のままの時だけにする。
  * その後に別の要求が登録し直した・取り消した時は、後の世代の未達を消さないよう、足す端末と時刻だけを更新し、無ければ空にする。
  * 送り直しを打ち切った時 (reachedAttemptLimit) は、どの指示が最後に届いたか分からないため、送った端末をすべて未達に足し、
  * 送った登録と今の登録のうち最も遅い鳴る時刻まで、今の指示を送り直す。
@@ -401,7 +441,7 @@ function pendingCancelAfterDelivery(
       ),
     };
   }
-  const isCurrentGeneration = (alarmSnapshot.get("updatedAt") as Timestamp).isEqual(state.updatedAt);
+  const isCurrentGeneration = generationOf(alarmSnapshot).isEqual(state.generation);
   const undelivered = pushes.filter(({ device }) => !delivery.deliveredFCMTokens.includes(device.fcmToken));
   const remaining = superseded.filter(
     ({ device, alarm }) =>
@@ -510,7 +550,7 @@ export interface CanceledAlarm {
  * resendOnly が true なら、取り消し済みのアラームへの push の送り直しだけを行い、取り消し済みでなければ (同じ id で登録し直された時を含む)
  * 取り消さずに null を返す。push を送れる端末のうち届いていないものがもう無い時 (並行した送り直しが先に届けた時) も、送らずに null を返す。既定を false にするのは、端末の登録し直し (resendPendingCancels) 以外の呼び出し元
  * (外部の API・アプリ・トークンの失効) は、アラームを取り消すこと自体が目的のため。
- * 配送結果は、取り消した時の世代 (updatedAt) のままの時だけ書く (送っている間に登録し直された時は書かない)。
+ * 配送結果は、取り消した時の世代 (generation) のままの時だけ書く (送っている間に登録し直された時は書かない)。
  * 取り消しの未達の記録も更新する (pendingCancelAfterDelivery)。
  * アラームが無ければ null を返す
  */
@@ -550,6 +590,11 @@ export async function cancelAlarm(
     if (resendOnly && sendablePendingDeviceIDs.length === 0) {
       return null;
     }
+    // 取り消した登録の世代。登録し直す・取り消すたびに変わるため、配送結果を書く時にこの値と比べる
+    const generation =
+      alarmSnapshot.get("status") !== "canceled"
+        ? nextGeneration(alarmSnapshot, now)
+        : generationOf(alarmSnapshot);
     transaction.update(alarmRef, {
       cancelPushPendingDeviceIDs: pendingDeviceIDs,
       ...(pendingDeviceIDs.length === 0 ? { cancelPushPendingFireAt: null } : {}),
@@ -559,6 +604,7 @@ export async function cancelAlarm(
         status: "canceled",
         cancelTargetDeviceIDs: deviceIDs,
         updatedAt: Timestamp.fromDate(now),
+        generation,
         // 取り消したアラームを発火予定まで残す理由はないため、保持期間を取り消し時点から数え直す
         expiresAt: expiresAfter(now),
       });
@@ -581,9 +627,7 @@ export async function cancelAlarm(
           : alarmSnapshot.get("status") !== "canceled"
             ? deviceIDs
             : (alarmSnapshot.get("cancelTargetDeviceIDs") as string[] | undefined),
-      // 取り消した登録の世代。登録し直す・取り消すたびに updatedAt が変わるため、配送結果を書く時にこの値と比べる
-      generation:
-        alarmSnapshot.get("status") !== "canceled" ? Timestamp.fromDate(now) : (alarmSnapshot.get("updatedAt") as Timestamp),
+      generation,
     };
   });
   if (!canceled) {
@@ -599,7 +643,7 @@ export async function cancelAlarm(
     tokenID: snapshot.get("tokenId") as string,
     suppressedByQuietHours: snapshot.get("suppressedByQuietHours") === true,
     deliveredToDevices: snapshot.get("deliveredToDevices") === true,
-    updatedAt: generation,
+    generation,
   });
   const devices = await listDevices(deps.firestore, uid);
   const delivered = await deliverCurrentState(
@@ -627,8 +671,8 @@ export async function cancelAlarm(
       return;
     }
     const update = {
-      ...(delivered.state.updatedAt.isEqual(generation) && (current.get("updatedAt") as Timestamp).isEqual(generation)
-        ? { delivery: deliveryRecordOf(deps, delivered.delivery) }
+      ...(delivered.state.generation.isEqual(generation) && generationOf(current).isEqual(generation)
+        ? { delivery: deliveryRecordOf(deps, delivered) }
         : {}),
       ...pendingCancelAfterDelivery(current, delivered),
     };
@@ -799,6 +843,7 @@ function resendPushesOf(
  * 今の指示 (resendPushesOf) を送り、届いた端末を未達の記録から外す。アラーム自体は取り消さない。
  * devices は push を送れる全端末、plan は今のプラン。
  * delivery は書かない (配送先への登録の結果を、別の端末への送り直しの結果で上書きしないため)。
+ * 前に取り消しを送った端末へ今の登録を送ることがあるため、送る前に世代 (generation) を進め、遅れて届いた前の取り消しを端末が古い指示として捨てられるようにする。
  * 送っている間に別の要求がアラームを書き換えた時は、その要求の登録を後から届いた取り消しで消さないよう、書き換えた後の指示を同じ端末へ送る (deliverUntilCurrent)。
  * 何度送っても端末の状態は同じになる (冪等)
  */
@@ -810,7 +855,17 @@ async function resendPendingPushesOfScheduledAlarm(
   plan: Plan,
 ): Promise<void> {
   const recipients = devices.filter((device) => pendingDeviceIDsOf(snapshot).includes(device.deviceId));
-  const state = alarmStateOf(snapshot);
+  const state = await deps.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(snapshot.ref);
+    // 読んだ後に消された・取り消された・登録し直された時は進めない。送った後の読み直し (deliverUntilCurrent) が今の指示を送る
+    if (!current.exists || !generationOf(current).isEqual(generationOf(snapshot))) {
+      return alarmStateOf(snapshot);
+    }
+    const now = deps.now();
+    const generation = nextGeneration(current, now);
+    transaction.update(snapshot.ref, { updatedAt: Timestamp.fromDate(now), generation });
+    return { ...alarmStateOf(snapshot), generation };
+  });
   const delivered = await deliverUntilCurrent(
     deps,
     uid,
@@ -843,7 +898,7 @@ async function resendPendingPushesOfScheduledAlarm(
  * 前の登録より早い時刻へ登録し直すと、今の鳴る時刻を過ぎた後にも前の登録が鳴り得るため、後者は今の鳴る時刻を問わない。
  * 取り消し前のアラームは後者だけで選び、前の登録が鳴り終わった後に取り消しの通知を出さない。
  * 送り先は、アラームを読んだ後に読み直した端末とプランで決める。先に読んだ端末で決めると、間に端末の登録と登録し直しが確定した時に、
- * 配送先から外れた端末へ登録を送って未達から外してしまう。アラームを読んだ後の登録し直しは世代 (updatedAt) の違いで分かる。
+ * 配送先から外れた端末へ登録を送って未達から外してしまう。アラームを読んだ後の登録し直しは世代 (generation) の違いで分かる。
  * それぞれ早い順に最大 PENDING_ALARM_PAGE_SIZE 件ずつ送る。端末が登録された時に呼ぶ。
  * push を送れない端末にだけ届いていない間の失効は、残りを 0 件と数えてアプリのやり直しを終わらせる (countPendingAlarms) ため、
  * ここで送り直さないと取り消しが届かない。届いたアラームは対象から外れるため、何度呼んでも残りだけを送り直す (冪等)

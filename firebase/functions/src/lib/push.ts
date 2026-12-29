@@ -33,6 +33,8 @@ export interface AlarmPushInput {
   title: string | null;
   /** 音を鳴らさないアラームか。true なら、登録・取り消しを知らせる通知の音も鳴らさない */
   silent: boolean;
+  /** この指示を決めた、アラームの状態の世代 (alarms の generation)。端末が、届いた順と逆の古い指示を捨てるのに使う */
+  generation: Date;
   /** 要求が指定した、アプリに登録した音の名前。指定が無ければ null */
   sound: string | null;
   /** 登録に使った API トークンの id。端末が、トークンに割り当てた音を選ぶのに使う */
@@ -96,7 +98,12 @@ export function toIso8601Seconds(date: Date): string {
  * FCM の data メッセージは値が文字列に限られるため、APNs の payload を直接指定する
  */
 export function buildAlarmMessage(input: AlarmPushInput): Message {
-  const alarm: Record<string, string | boolean> = { id: input.id, action: input.action };
+  const alarm: Record<string, string | boolean> = {
+    id: input.id,
+    action: input.action,
+    // 1 秒以内に続いた指示の新旧も比べられるよう、toIso8601Seconds を使わずミリ秒まで送る
+    generation: input.generation.toISOString(),
+  };
   if (input.fireAt) {
     alarm.fire_at = toIso8601Seconds(input.fireAt);
   }
