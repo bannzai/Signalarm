@@ -4420,6 +4420,7 @@ describe("トークンの失効とアラームの取り消し", () => {
     { name: "送った世代と同じなら書かない", sentAt: new Date(TEST_NOW.getTime() + 1000), isWritten: false },
     { name: "送った世代より後なら書かない", sentAt: new Date(TEST_NOW.getTime() + 1001), isWritten: false },
   ])("世代の無い既存の配送結果は、同じ内容のまま文書の世代が進んでいる時、送った日時を世代の代わりに比べる: $name", async ({ sentAt, isWritten }) => {
+    await registerDevice("device-a", "fcm-token-a");
     const issued = await issueApiToken();
     const alarmID = await postAlarm(issued.token, FIRE_AT);
     await (await alarmSnapshot(alarmID)).ref.update({
