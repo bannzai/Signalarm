@@ -4415,6 +4415,42 @@ describe("トークンの失効とアラームの取り消し", () => {
     expect((await alarmSnapshot(alarmID)).get("delivery")).toMatchObject({ successCount: 1, failureCount: 0 });
   });
 
+  it.each([
+    { name: "送った世代より前なら書く", sentAt: new Date(TEST_NOW.getTime() + 999), isWritten: true },
+    { name: "送った世代と同じなら書かない", sentAt: new Date(TEST_NOW.getTime() + 1000), isWritten: false },
+    { name: "送った世代より後なら書かない", sentAt: new Date(TEST_NOW.getTime() + 1001), isWritten: false },
+  ])("世代の無い既存の配送結果は、同じ内容のまま文書の世代が進んでいる時、送った日時を世代の代わりに比べる: $name", async ({ sentAt, isWritten }) => {
+    await registerDevice("device-a", "fcm-token-a");
+    const issued = await issueApiToken();
+    const alarmID = await postAlarm(issued.token, FIRE_AT);
+    await (await alarmSnapshot(alarmID)).ref.update({
+      generation: Timestamp.fromMillis(TEST_NOW.getTime() + 2000),
+      delivery: { sentAt: Timestamp.fromDate(sentAt), successCount: 0, failureCount: 1, errors: [] },
+    });
+
+    await recordDelivery(context.deps, context.uid, alarmID, {
+      state: {
+        status: "scheduled",
+        fireAt: FIRE_AT,
+        title: "Deploy finished",
+        silent: false,
+        sound: null,
+        tokenID: issued.id,
+        suppressedByQuietHours: false,
+        deliveredToDevices: true,
+        generation: Timestamp.fromMillis(TEST_NOW.getTime() + 1000),
+      },
+      delivery: { successCount: 1, failureCount: 0, errors: [], deliveredFCMTokens: ["fcm-token-a"], unregisteredFCMTokens: [] },
+      pushes: [],
+      superseded: [],
+      reachedAttemptLimit: false,
+    });
+
+    expect((await alarmSnapshot(alarmID)).get("delivery")).toMatchObject(
+      isWritten ? { successCount: 1, failureCount: 0 } : { successCount: 0, failureCount: 1 },
+    );
+  });
+
   it("送り直した取り消しが届かず、結果を書く直前にさらに別の要求が書き換えても、端末に残り得る登録の時刻を未達に残す", async () => {
     await registerDevice("device-a", "fcm-token-a");
     const issued = await issueQuietToken();

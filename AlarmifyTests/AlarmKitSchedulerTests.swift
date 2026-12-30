@@ -157,6 +157,20 @@ final class AlarmKitSchedulerTests: XCTestCase {
         XCTAssertEqual(store.alarms[id]?.fireDate, request.fireDate)
     }
 
+    /// 反映できて記録が残った後の、同じ世代の送り直しも、古い指示として捨てずに反映する
+    func testSameGenerationIsAppliedAgainAfterItSucceeded() async throws {
+        let request = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
+        try await AlarmKitScheduler.apply(request, dependencies: dependencies)
+        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, request.generation)
+
+        guard try await AlarmKitScheduler.apply(request, dependencies: dependencies) else {
+            return XCTFail("Expected the resent request to be applied")
+        }
+
+        XCTAssertEqual(store.scheduleCount, 2)
+        XCTAssertEqual(store.alarms[id]?.fireDate, request.fireDate)
+    }
+
     /// 世代の無い指示 (世代を送らないサーバーからの push) は、世代を記録した後でも反映する
     func testRequestWithoutGenerationIsAlwaysApplied() async throws {
         try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
@@ -508,17 +522,36 @@ final class AlarmKitSchedulerTests: XCTestCase {
 
     /// 前の登録を取り消せずに残っている時は、同じ日時でも、登録のエラーを失敗として投げる (音の有無などの変更は反映されていないため)
     func testScheduleFailureIsReportedWhenThePreviousAlarmRemains() async throws {
-        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
+        try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z"), dependencies: dependencies)
         store.scheduleError = .unavailable
         var dependencies = dependencies
         dependencies.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
 
         do {
-            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600)), dependencies: dependencies)
+            try await AlarmKitScheduler.apply(scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.124Z"), dependencies: dependencies)
             XCTFail("Expected the schedule error to be rethrown")
         } catch {}
 
         XCTAssertEqual(AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending.map(\.result), [.failed])
+    }
+
+    /// 登録に失敗した時に残っているのが、同じ id の違う日時のアラームと、同じ日時の別の id のアラームだけなら、失敗した指示は登録されていないため、記録を前の指示へ戻す
+    func testFailedScheduleRevertsTheRecordWhenOnlyDifferentAlarmsAreRegistered() async throws {
+        let previous = scheduleRequest(fireDate: now.addingTimeInterval(600), generation: "2026-09-03T06:00:00.123Z")
+        let failed = scheduleRequest(fireDate: now.addingTimeInterval(1200), generation: "2026-09-03T06:00:00.125Z")
+        try await AlarmKitScheduler.apply(previous, dependencies: dependencies)
+        store.alarms[UUID()] = .init(fireDate: failed.fireDate, title: "Another alarm", isAlerting: false)
+        store.scheduleError = .unavailable
+        var failingCancel = dependencies
+        failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+
+        do {
+            try await AlarmKitScheduler.apply(failed, dependencies: failingCancel)
+            XCTFail("Expected the schedule error to be rethrown")
+        } catch {}
+
+        XCTAssertEqual(store.alarms[id]?.fireDate, previous.fireDate)
+        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, previous.generation)
     }
 
     /// 新しい登録が、重なった古い登録の途中で失敗しても、古い登録の側が新しい登録を反映できたら、その指示を記録し、適用できたと報告する
@@ -680,6 +713,20 @@ final class AlarmKitSchedulerTests: XCTestCase {
         let pending = AlarmApplyReportQueue(userDefaults: userDefaults, lock: noLock).pending
         XCTAssertEqual(pending.map(\.action), [.cancel])
         XCTAssertEqual(pending.map(\.result), [.failed])
+    }
+
+    /// 取り消しの失敗でアラームが残った後に、同じ世代の取り消しの確定をもう一度受けたら、古い指示として捨てずに消す
+    func testAppCancelWithTheSameGenerationIsAppliedAgain() async throws {
+        store.alarms[id] = .init(fireDate: now.addingTimeInterval(600), title: "Deploy finished", isAlerting: false)
+        var failingCancel = dependencies
+        failingCancel.cancel = { _ in throw FakeAlarmStore.Failure.unavailable }
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: now, dependencies: failingCancel)
+        XCTAssertEqual(store.alarms[id]?.fireDate, now.addingTimeInterval(600))
+        XCTAssertEqual(generations.latest(id: id.uuidString)?.date, now)
+
+        await AlarmKitScheduler.confirmAppCancel(id: id, generation: now, dependencies: dependencies)
+
+        XCTAssertTrue(store.alarms.isEmpty)
     }
 
     /// アプリでの取り消しの後に登録し直した指示が先に届いていれば、遅れた取り消しの応答で消さない
